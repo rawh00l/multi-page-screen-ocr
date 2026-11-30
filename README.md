@@ -57,3 +57,9 @@ multi-page-ocr/
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File ".\tests\ocr.test.ps1"
 ```
+
+---
+
+## Support, Privacy & License
+- **Support / Contact:** Rahul Patel — `pr918120@gmail.com`
+- **[User Guide](GUIDE.md)** • **[Privacy Policy & Legal Disclaimer](PRIVACY.md)** • **[MIT License](LICENSE)**

@@ -206,6 +206,7 @@ function Select-ScreenRegion {
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
           <Button x:Name="BtnAbout" Content="About" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
           <Button x:Name="BtnGuide" Content="How to Use" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
+          <Button x:Name="BtnHelp" Content="Help &amp; Support" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
           <Button x:Name="BtnPrivacy" Content="Privacy &amp; Terms" Style="{StaticResource BtnNav}"/>
         </StackPanel>
       </Grid>
@@ -346,6 +347,7 @@ $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader
 # Bind named elements
 $BtnAbout         = $window.FindName("BtnAbout")
 $BtnGuide         = $window.FindName("BtnGuide")
+$BtnHelp          = $window.FindName("BtnHelp")
 $BtnPrivacy       = $window.FindName("BtnPrivacy")
 $BtnRegion        = $window.FindName("BtnRegion")
 $LblRegion        = $window.FindName("LblRegion")
@@ -701,6 +703,19 @@ $BtnPrivacy.Add_Click({
         @{
             Heading = "3. Disclaimer of Warranty (MIT License)"
             Body = "Provided 'AS IS', without warranty of any kind. OCR accuracy depends on screen DPI, fonts, watermarks, and mathematical formatting. Authors and contributors are not liable for any claim or damages arising from use of this software."
+        }
+    )
+})
+
+$BtnHelp.Add_Click({
+    Show-FormattedDialog -Title "Help, Troubleshooting & Support" -Subtitle "v1.0.0 • Support Contact: pr918120@gmail.com" -Sections @(
+        @{
+            Heading = "Contact & Support"
+            Body = "Maintainer: Rahul Patel`nSupport Email: pr918120@gmail.com`nVersion: v1.0.0 (MIT License)`n`nFor bug reports or feature requests, email pr918120@gmail.com with your Windows version, browser/viewer name, and a brief description of the issue."
+        },
+        @{
+            Heading = "Common Troubleshooting (FAQs)"
+            Body = "• Pages are not turning automatically: Make sure you switch to your browser/PDF window during the 3-second countdown, or change 'Next-Page Action' from Page Down to Mouse Wheel Scroll Down.`n• Text lines or diagrams look incomplete: Increase Wait (ms) to 1800–2000 for slow pages, and check the high-res PNGs saved in captures/.`n• OCR engine error on startup: Open Windows Settings -> Time & Language -> Language & Region and verify English (US) / OCR language features are installed."
         }
     )
 })
