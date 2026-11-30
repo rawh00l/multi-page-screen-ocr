@@ -203,12 +203,17 @@ function Select-ScreenRegion {
             <TextBlock Text="Offline Windows WinRT OCR  •  2x Bicubic Upscale  •  Layout Reconstruction" Foreground="#94A3B8" FontSize="12"/>
           </StackPanel>
         </StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-          <Button x:Name="BtnAbout" Content="About" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
-          <Button x:Name="BtnGuide" Content="How to Use" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
-          <Button x:Name="BtnHelp" Content="Help &amp; Support" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
-          <Button x:Name="BtnPrivacy" Content="Privacy &amp; Terms" Style="{StaticResource BtnNav}"/>
-        </StackPanel>
+        <Button x:Name="BtnMenu" Grid.Column="1" Content="Menu  ▾" Style="{StaticResource BtnNav}" VerticalAlignment="Center" Padding="14,6">
+          <Button.ContextMenu>
+            <ContextMenu x:Name="HeaderContextMenu" FontFamily="Segoe UI" FontSize="13">
+              <MenuItem x:Name="MenuAbout" Header="About"/>
+              <MenuItem x:Name="MenuGuide" Header="How to Use"/>
+              <MenuItem x:Name="MenuHelp" Header="Help &amp; Support"/>
+              <Separator/>
+              <MenuItem x:Name="MenuPrivacy" Header="Privacy Policy &amp; Terms"/>
+            </ContextMenu>
+          </Button.ContextMenu>
+        </Button>
       </Grid>
     </Border>
 
@@ -345,10 +350,18 @@ function Select-ScreenRegion {
 $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
 
 # Bind named elements
-$BtnAbout         = $window.FindName("BtnAbout")
-$BtnGuide         = $window.FindName("BtnGuide")
-$BtnHelp          = $window.FindName("BtnHelp")
-$BtnPrivacy       = $window.FindName("BtnPrivacy")
+$BtnMenu          = $window.FindName("BtnMenu")
+$HeaderMenu       = $BtnMenu.ContextMenu
+$BtnAbout         = $HeaderMenu.Items[0]
+$BtnGuide         = $HeaderMenu.Items[1]
+$BtnHelp          = $HeaderMenu.Items[2]
+$BtnPrivacy       = $HeaderMenu.Items[4]
+
+$BtnMenu.Add_Click({
+    $HeaderMenu.PlacementTarget = $BtnMenu
+    $HeaderMenu.Placement = [System.Windows.Controls.Primitives.PlacementMode]::Bottom
+    $HeaderMenu.IsOpen = $true
+})
 $BtnRegion        = $window.FindName("BtnRegion")
 $LblRegion        = $window.FindName("LblRegion")
 $ChkDuplicateStop = $window.FindName("ChkDuplicateStop")
