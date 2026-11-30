@@ -1,0 +1,48 @@
+package com.example.multipagescreenocr
+
+import com.example.multipagescreenocr.ocr.OcrEngineCore
+import com.example.multipagescreenocr.ocr.OcrWordBox
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OcrEngineCoreTest {
+
+  @Test
+  fun reconstructLayout_alignsRowsLeftToRight() {
+    val words = listOf(
+      OcrWordBox("Question", left = 90f, right = 180f, yCenter = 20f, height = 16f),
+      OcrWordBox("1.", left = 10f, right = 30f, yCenter = 21f, height = 16f),
+      OcrWordBox("Answer", left = 90f, right = 160f, yCenter = 60f, height = 16f),
+      OcrWordBox("2.", left = 10f, right = 30f, yCenter = 59f, height = 16f)
+    )
+    val text = OcrEngineCore.reconstructLayoutByCoordinates(words)
+    val lines = text.lines()
+    assertEquals(2, lines.size)
+    assertTrue(lines[0].startsWith("1.") && lines[0].contains("Question"))
+    assertTrue(lines[1].startsWith("2.") && lines[1].contains("Answer"))
+  }
+
+  @Test
+  fun removeRepeatedWatermarks_stripsFooterAcrossThreePages() {
+    val pages = listOf(
+      "Q1 content here\nCoaching Footer 99999",
+      "Q2 content here\nCoaching Footer 99999",
+      "Q3 content here\nCoaching Footer 99999"
+    )
+    val cleaned = OcrEngineCore.removeRepeatedWatermarks(pages, minPageOccurrences = 3)
+    assertFalse(cleaned.joinToString("\n").contains("Coaching Footer"))
+    assertTrue(cleaned[0].contains("Q1 content here"))
+  }
+
+  @Test
+  fun formatCombinedOutput_formatsPagesWithHeaders() {
+    val out = OcrEngineCore.formatCombinedOutput(
+      labels = listOf("Page 1", "Page 2"),
+      pageTexts = listOf("Hello", "")
+    )
+    assertTrue(out.contains("===== Page 1 =====\nHello"))
+    assertTrue(out.contains("===== Page 2 =====\n[No text detected]"))
+  }
+}

@@ -1,0 +1,226 @@
+package com.example.multipagescreenocr.ocr
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ImageDecoder
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+data class OcrWordBox(
+  val text: String,
+  val left: Float,
+  val right: Float,
+  val yCenter: Float,
+  val height: Float
+)
+
+data class CapturedPage(
+  val label: String,
+  val bitmap: Bitmap
+)
+
+object OcrEngineCore {
+
+  fun reconstructLayoutByCoordinates(words: List<OcrWordBox>): String {
+    if (words.isEmpty()) return ""
+    val sorted = words.sortedWith(compareBy<OcrWordBox> { it.yCenter }.thenBy { it.left })
+
+    val rows = mutableListOf<MutableList<OcrWordBox>>()
+    var currentRow = mutableListOf<OcrWordBox>()
+    var anchorY = sorted[0].yCenter
+    var tol = max(8f, sorted[0].height) * 0.65f
+
+    for (w in sorted) {
+      if (abs(w.yCenter - anchorY) <= tol) {
+        currentRow.add(w)
+      } else {
+        rows.add(currentRow)
+        currentRow = mutableListOf(w)
+        anchorY = w.yCenter
+        tol = max(8f, w.height) * 0.65f
+      }
+    }
+    if (currentRow.isNotEmpty()) rows.add(currentRow)
+
+    return rows.joinToString(separator = "\n") { row ->
+      val ordered = row.sortedBy { it.left }
+      val sb = StringBuilder()
+      var prevRight: Float? = null
+      for (w in ordered) {
+        if (prevRight != null) {
+          val gap = w.left - prevRight
+          if (gap > max(8f, w.height) * 1.8f) {
+            sb.append("    ")
+          } else {
+            sb.append(" ")
+          }
+        }
+        sb.append(w.text)
+        prevRight = w.right
+      }
+      sb.toString()
+    }
+  }
+
+  fun mlKitTextToWordBoxes(result: Text): List<OcrWordBox> {
+    val words = mutableListOf<OcrWordBox>()
+    for (block in result.textBlocks) {
+      for (line in block.lines) {
+        for (el in line.elements) {
+          val box = el.boundingBox ?: continue
+          words.add(
+            OcrWordBox(
+              text = el.text,
+              left = box.left.toFloat(),
+              right = box.right.toFloat(),
+              yCenter = (box.top + box.bottom) / 2f,
+              height = max(8f, box.height().toFloat())
+            )
+          )
+        }
+      }
+    }
+    return words
+  }
+
+  fun removeRepeatedWatermarks(pageTexts: List<String>, minPageOccurrences: Int = 3): List<String> {
+    if (pageTexts.size < minPageOccurrences) return pageTexts
+
+    val lineCounts = mutableMapOf<String, Int>()
+    val optionOrNumberRegex = Regex("""^(\([a-dA-D]\)|[0-9]+\.)""")
+
+    for (page in pageTexts) {
+      val seenOnPage = HashSet<String>()
+      for (rawLine in page.lines()) {
+        val norm = rawLine.trim().replace(Regex("""\s+"""), " ")
+        if (norm.length >= 8 && !optionOrNumberRegex.containsMatchIn(norm)) {
+          if (seenOnPage.add(norm)) {
+            lineCounts[norm] = (lineCounts[norm] ?: 0) + 1
+          }
+        }
+      }
+    }
+
+    val noiseLines = lineCounts.filterValues { it >= minPageOccurrences }.keys
+    if (noiseLines.isEmpty()) return pageTexts
+
+    return pageTexts.map { page ->
+      page.lines()
+        .filter { rawLine ->
+          val norm = rawLine.trim().replace(Regex("""\s+"""), " ")
+          norm !in noiseLines
+        }
+        .joinToString("\n")
+    }
+  }
+
+  fun formatCombinedOutput(labels: List<String>, pageTexts: List<String>): String {
+    val sb = StringBuilder()
+    for (i in labels.indices) {
+      sb.appendLine("===== ${labels[i]} =====")
+      val body = pageTexts.getOrNull(i).orEmpty().trim()
+      sb.appendLine(if (body.isEmpty()) "[No text detected]" else body)
+      sb.appendLine()
+    }
+    return sb.toString().trim()
+  }
+
+  fun upscaleForOcr(bitmap: Bitmap, scale: Float = 2f, maxDim: Int = 3200): Bitmap {
+    val newW = (bitmap.width * scale).toInt()
+    val newH = (bitmap.height * scale).toInt()
+    if (newW <= bitmap.width || newW > maxDim || newH > maxDim) return bitmap
+    return Bitmap.createScaledBitmap(bitmap, newW, newH, true)
+  }
+
+  fun bitmapSignature(bitmap: Bitmap): String {
+    val thumb = Bitmap.createScaledBitmap(bitmap, 16, 16, true)
+    return try {
+      val sb = StringBuilder(256)
+      for (y in 0 until 16) {
+        for (x in 0 until 16) {
+          val p = thumb.getPixel(x, y)
+          val gray = (Color.red(p) + Color.green(p) + Color.blue(p)) / 48
+          sb.append(gray.toString(16).uppercase())
+        }
+      }
+      sb.toString()
+    } finally {
+      thumb.recycle()
+    }
+  }
+
+  suspend fun recognizeBitmapOffline(bitmap: Bitmap, upscale2x: Boolean): String =
+    withContext(Dispatchers.Default) {
+      val target = if (upscale2x) upscaleForOcr(bitmap) else bitmap
+      try {
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        try {
+          val image = InputImage.fromBitmap(target, 0)
+          val result = recognizer.process(image).await()
+          val words = mlKitTextToWordBoxes(result)
+          if (words.isNotEmpty()) reconstructLayoutByCoordinates(words) else result.text
+        } finally {
+          recognizer.close()
+        }
+      } finally {
+        if (target !== bitmap) target.recycle()
+      }
+    }
+
+  suspend fun decodeUriBitmap(context: Context, uri: Uri): Bitmap =
+    withContext(Dispatchers.IO) {
+      val raw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val src = ImageDecoder.createSource(context.contentResolver, uri)
+        ImageDecoder.decodeBitmap(src) { decoder, _, _ ->
+          decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+      } else {
+        @Suppress("DEPRECATION")
+        MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
+      }
+      if (raw.config != Bitmap.Config.ARGB_8888) {
+        val copy = raw.copy(Bitmap.Config.ARGB_8888, false)
+        raw.recycle()
+        copy
+      } else {
+        raw
+      }
+    }
+
+  suspend fun renderPdfPages(context: Context, pdfUri: Uri, maxPages: Int = 50): List<CapturedPage> =
+    withContext(Dispatchers.IO) {
+      val out = mutableListOf<CapturedPage>()
+      context.contentResolver.openFileDescriptor(pdfUri, "r")?.use { pfd ->
+        PdfRenderer(pfd).use { renderer ->
+          val count = min(renderer.pageCount, maxPages)
+          for (i in 0 until count) {
+            renderer.openPage(i).use { page ->
+              val scale = max(2f, 1600f / max(1, page.width))
+              val w = (page.width * scale).toInt().coerceIn(800, 2400)
+              val h = (page.height * scale).toInt().coerceIn(800, 3200)
+              val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+              val canvas = Canvas(bmp)
+              canvas.drawColor(Color.WHITE)
+              page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+              out.add(CapturedPage("PDF Page ${i + 1}", bmp))
+            }
+          }
+        }
+      }
+      out
+    }
+}

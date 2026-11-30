@@ -23,14 +23,22 @@ A fast, offline, zero-dependency Windows desktop utility that overcomes the sing
 
 ---
 
-## Download & Quick Start (Windows 10/11)
+## Download & Quick Start (Windows & Android)
 
-### Option A: Direct Download & 1-Click Install (Recommended)
+### Option A: Windows 10/11 — Direct Download & 1-Click Install
 1. Download **[Multi-Page-Screen-OCR-v1.0.0-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.0.0/Multi-Page-Screen-OCR-v1.0.0-win.zip)** from [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest).
 2. Extract the ZIP folder.
 3. Double-click **`Install-MultiPageOCR.bat`** to install to `%LOCALAPPDATA%\MultiPageScreenOCR` and add **Desktop + Start Menu** shortcuts *(or double-click **`Launch-MultiPageOCR.bat`** to run portably without installing)*.
 
-### Option B: Run From Source
+### Option B: Android 8.0+ — Direct APK Download
+1. Download **[MultiPageScreenOCR-v1.0.0-android.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.0.0/MultiPageScreenOCR-v1.0.0-android.apk)** on your phone from [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest).
+2. Open the `.apk` to install (allow *Install unknown apps* if prompted).
+3. **Android Capabilities:**
+   - **Floating Screen Capture Bubble** over Brave, Chrome, or any viewer (`Snap` per page or `Auto 2s` while scrolling, with duplicate-page skipping).
+   - **Multi-Image Batch Picker** (`PickMultipleVisualMedia`) + **Built-in Multi-Page PDF Renderer** (`PdfRenderer`).
+   - **100% Offline On-Device OCR** via Google ML Kit + 2x upscaling + `(Y, X)` layout sorting + repeated watermark filter + Copy All / Share / Save `.txt`.
+
+### Option C: Run Windows Version From Source
 - Windows 10 or Windows 11 with PowerShell 5.1+ (built-in)
 - English (or user profile) Windows OCR language pack installed (default on Windows 10/11)
 
@@ -49,6 +57,7 @@ multi-page-ocr/
 ├── Install-MultiPageOCR.bat     # 1-click Windows installer (Desktop + Start Menu shortcuts)
 ├── Launch-MultiPageOCR.bat      # Portable 1-click launcher
 ├── Uninstall-MultiPageOCR.bat   # Clean uninstaller
+├── android/                     # Jetpack Compose Android app (ML Kit offline OCR + Floating Bubble + PDF)
 ├── tests/
 │   └── ocr.test.ps1             # Automated syntax, OCR & watermark filter verification
 ├── README.md

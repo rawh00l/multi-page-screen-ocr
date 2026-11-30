@@ -6,9 +6,9 @@
 
 **Multi-Page Screen & Image OCR Extractor** operates exclusively on your local Windows machine:
 
-- **Offline Built-in OCR:** Text recognition uses Microsoft's native `Windows.Media.Ocr` WinRT API built into Windows 10/11.
-- **Zero Network Activity:** This utility does not connect to the internet, upload screenshots, call external OCR APIs, or transmit telemetry/analytics.
-- **Local Files Only:** Optional page PNGs saved inside `captures/` and exported `.txt` files remain strictly on your device.
+- **Offline Built-in OCR:** Windows uses Microsoft's native `Windows.Media.Ocr` WinRT API; Android uses Google ML Kit's on-device offline Text Recognition model.
+- **Zero Network Activity:** Neither app connects to external OCR servers, uploads screenshots, or transmits telemetry/analytics.
+- **Local Files & Permissions:** On Windows, optional PNGs in `captures/` and `.txt` exports stay locally on your PC. On Android, Screen Capture (`MediaProjection`) and Overlay (`SYSTEM_ALERT_WINDOW`) operate strictly while the Floating Capture notification is active and stop immediately when you tap `OCR` or `Close`.
 
 ---
 
