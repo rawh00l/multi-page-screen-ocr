@@ -1,8 +1,10 @@
-﻿# Multi-Page Screen & Image OCR Extractor
-# Captures multiple pages/slides from screen (auto page-turn or manual queue) + image files,
-# extracts text using Windows Built-in OCR, and copies combined text to Clipboard.
+﻿# Multi-Page Screen & Image OCR Extractor (Modern WPF Edition)
+# DPI-safe, responsive Windows 10/11 desktop app powered by Windows.Media.Ocr
 
 $ErrorActionPreference = "Stop"
+Add-Type -AssemblyName PresentationFramework
+Add-Type -AssemblyName PresentationCore
+Add-Type -AssemblyName WindowsBase
 . (Join-Path $PSScriptRoot "ocr-core.ps1")
 
 [NativeInput]::SetProcessDPIAware() | Out-Null
@@ -10,11 +12,10 @@ $ErrorActionPreference = "Stop"
 
 $script:OcrEngine = Get-WindowsOcrEngine
 if (-not $script:OcrEngine) {
-    [System.Windows.Forms.MessageBox]::Show("Windows OCR Engine could not be initialized on this system.", "Error", "OK", "Error") | Out-Null
+    [System.Windows.MessageBox]::Show("Windows OCR Engine could not be initialized on this system.", "Error", "OK", "Error") | Out-Null
     exit 1
 }
 
-# Captured bitmap queue: List of @{ Label = "..."; Bitmap = [System.Drawing.Bitmap] }
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 
@@ -39,18 +40,15 @@ function Select-ScreenRegion {
     $hint.Text = "Drag a rectangle over the Slide / PDF area (Press ESC to cancel)"
     $hint.ForeColor = [System.Drawing.Color]::Yellow
     $hint.BackColor = [System.Drawing.Color]::Black
-    $hint.Font = New-Object System.Drawing.Font("Segoe UI", 13, [System.Drawing.FontStyle]::Bold)
+    $hint.Font = New-Object System.Drawing.Font("Segoe UI", 14, [System.Drawing.FontStyle]::Bold)
     $hint.AutoSize = $true
-    $hint.Location = New-Object System.Drawing.Point(30, 30)
+    $hint.Location = New-Object System.Drawing.Point(32, 32)
     $overlay.Controls.Add($hint)
 
     $overlay.Add_KeyDown({
         param($s, $e)
-        if ($e.KeyCode -eq [System.Windows.Forms.Keys]::Escape) {
-            $overlay.Close()
-        }
+        if ($e.KeyCode -eq [System.Windows.Forms.Keys]::Escape) { $overlay.Close() }
     })
-
     $overlay.Add_MouseDown({
         param($s, $e)
         if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) {
@@ -58,7 +56,6 @@ function Select-ScreenRegion {
             $script:dragRect = New-Object System.Drawing.Rectangle($e.X, $e.Y, 0, 0)
         }
     })
-
     $overlay.Add_MouseMove({
         param($s, $e)
         if ($script:dragStart) {
@@ -70,7 +67,6 @@ function Select-ScreenRegion {
             $overlay.Invalidate()
         }
     })
-
     $overlay.Add_Paint({
         param($s, $e)
         if ($script:dragRect.Width -gt 4 -and $script:dragRect.Height -gt 4) {
@@ -78,11 +74,9 @@ function Select-ScreenRegion {
             $fill = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(70, 0, 255, 120))
             $e.Graphics.FillRectangle($fill, $script:dragRect)
             $e.Graphics.DrawRectangle($pen, $script:dragRect)
-            $pen.Dispose()
-            $fill.Dispose()
+            $pen.Dispose(); $fill.Dispose()
         }
     })
-
     $overlay.Add_MouseUp({
         param($s, $e)
         if ($script:dragStart) {
@@ -104,318 +98,365 @@ function Select-ScreenRegion {
     return $script:picked
 }
 
-# ==================== MAIN WINDOW ====================
-$form = New-Object System.Windows.Forms.Form
-$form.Text = "Multi-Page Screen & Image OCR Extractor (Windows Built-in OCR)"
-$form.Size = New-Object System.Drawing.Size(920, 680)
-$form.StartPosition = "CenterScreen"
-$form.Font = New-Object System.Drawing.Font("Segoe UI", 9.5)
+# ==================== WPF XAML MAIN WINDOW ====================
+[xml]$xaml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Multi-Page Screen &amp; Image OCR Extractor"
+        Width="1060" Height="760" MinWidth="900" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        Background="#F1F5F9" FontFamily="Segoe UI" UseLayoutRounding="True">
+  <Window.Resources>
+    <Style x:Key="CardStyle" TargetType="Border">
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="16,12"/>
+    </Style>
+    <Style x:Key="BtnBase" TargetType="Button">
+      <Setter Property="Padding" Value="14,7"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="Foreground" Value="#0F172A"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="bd" Property="Opacity" Value="0.9"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="bd" Property="Opacity" Value="0.5"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="BtnPrimary" TargetType="Button" BasedOn="{StaticResource BtnBase}">
+      <Setter Property="Background" Value="#2563EB"/>
+      <Setter Property="BorderBrush" Value="#1D4ED8"/>
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+    </Style>
+    <Style x:Key="BtnSuccess" TargetType="Button" BasedOn="{StaticResource BtnBase}">
+      <Setter Property="Background" Value="#16A34A"/>
+      <Setter Property="BorderBrush" Value="#15803D"/>
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+    </Style>
+    <Style x:Key="BtnTeal" TargetType="Button" BasedOn="{StaticResource BtnBase}">
+      <Setter Property="Background" Value="#0F766E"/>
+      <Setter Property="BorderBrush" Value="#0D5E57"/>
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+    </Style>
+    <Style x:Key="BtnDark" TargetType="Button" BasedOn="{StaticResource BtnBase}">
+      <Setter Property="Background" Value="#1E3A5F"/>
+      <Setter Property="BorderBrush" Value="#172E4D"/>
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+    </Style>
+    <Style x:Key="BtnNav" TargetType="Button" BasedOn="{StaticResource BtnBase}">
+      <Setter Property="Background" Value="#334155"/>
+      <Setter Property="BorderBrush" Value="#475569"/>
+      <Setter Property="Foreground" Value="#F8FAFC"/>
+      <Setter Property="Padding" Value="12,5"/>
+      <Setter Property="FontSize" Value="12.5"/>
+    </Style>
+    <Style x:Key="InputBox" TargetType="TextBox">
+      <Setter Property="Padding" Value="8,5"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+  </Window.Resources>
 
-$lblHeader = New-Object System.Windows.Forms.Label
-$lblHeader.Text = "Capture multiple slides / online PDF pages or batch images and copy all text at once"
-$lblHeader.Location = New-Object System.Drawing.Point(16, 12)
-$lblHeader.Size = New-Object System.Drawing.Size(570, 22)
-$lblHeader.Font = New-Object System.Drawing.Font("Segoe UI", 10, [System.Drawing.FontStyle]::Bold)
-$lblHeader.ForeColor = [System.Drawing.Color]::FromArgb(30, 58, 95)
-$form.Controls.Add($lblHeader)
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
 
-$btnAbout = New-Object System.Windows.Forms.Button
-$btnAbout.Text = "About"
-$btnAbout.Location = New-Object System.Drawing.Point(600, 8)
-$btnAbout.Size = New-Object System.Drawing.Size(72, 26)
-$btnAbout.Anchor = "Top,Right"
-$form.Controls.Add($btnAbout)
+    <!-- Header Bar -->
+    <Border Grid.Row="0" Background="#0F172A" Padding="20,12">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Border Background="#2563EB" CornerRadius="6" Padding="10,4" Margin="0,0,12,0" VerticalAlignment="Center">
+            <TextBlock Text="OCR" Foreground="White" FontWeight="Bold" FontSize="14"/>
+          </Border>
+          <StackPanel>
+            <TextBlock Text="Multi-Page Screen &amp; Image OCR Extractor" Foreground="White" FontSize="16" FontWeight="Bold"/>
+            <TextBlock Text="Offline Windows WinRT OCR  •  2x Bicubic Upscale  •  Layout Reconstruction" Foreground="#94A3B8" FontSize="12"/>
+          </StackPanel>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="BtnAbout" Content="About" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
+          <Button x:Name="BtnGuide" Content="How to Use" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
+          <Button x:Name="BtnPrivacy" Content="Privacy &amp; Terms" Style="{StaticResource BtnNav}"/>
+        </StackPanel>
+      </Grid>
+    </Border>
 
-$btnGuide = New-Object System.Windows.Forms.Button
-$btnGuide.Text = "How to Use"
-$btnGuide.Location = New-Object System.Drawing.Point(678, 8)
-$btnGuide.Size = New-Object System.Drawing.Size(92, 26)
-$btnGuide.Anchor = "Top,Right"
-$form.Controls.Add($btnGuide)
+    <!-- Card 1: Auto Multi-Page Capture -->
+    <Border Grid.Row="1" Style="{StaticResource CardStyle}" Margin="16,12,16,8">
+      <StackPanel>
+        <TextBlock Text="1. Auto Multi-Page Capture (Online PDFs, Slides &amp; Scrollable Pages)"
+                   FontWeight="Bold" FontSize="13.5" Foreground="#1E3A5F" Margin="0,0,0,10"/>
 
-$btnPrivacy = New-Object System.Windows.Forms.Button
-$btnPrivacy.Text = "Privacy & Terms"
-$btnPrivacy.Location = New-Object System.Drawing.Point(776, 8)
-$btnPrivacy.Size = New-Object System.Drawing.Size(112, 26)
-$btnPrivacy.Anchor = "Top,Right"
-$form.Controls.Add($btnPrivacy)
+        <Grid Margin="0,0,0,10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <Button x:Name="BtnRegion" Grid.Column="0" Content="Select Slide / PDF Area" Style="{StaticResource BtnPrimary}"/>
+          <Border Grid.Column="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6"
+                  Padding="10,5" Margin="12,0" VerticalAlignment="Center">
+            <TextBlock x:Name="LblRegion" Text="Area: Full Primary Screen" Foreground="#334155" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+          </Border>
+          <StackPanel Grid.Column="2" Orientation="Vertical" VerticalAlignment="Center">
+            <CheckBox x:Name="ChkDuplicateStop" Content="Auto-stop when page stops changing" IsChecked="True" FontSize="12.5" Margin="0,0,0,3"/>
+            <CheckBox x:Name="ChkAutoDetectEnd" Content="Auto-detect total pages (capture until end, max 50)" IsChecked="False" FontSize="12.5"/>
+          </StackPanel>
+        </Grid>
 
-function Show-InfoDialog {
-    param([string]$Title, [string]$BodyText)
-    $dlg = New-Object System.Windows.Forms.Form
-    $dlg.Text = $Title
-    $dlg.Size = New-Object System.Drawing.Size(640, 440)
-    $dlg.StartPosition = "CenterParent"
-    $dlg.Font = New-Object System.Drawing.Font("Segoe UI", 9.5)
-    $box = New-Object System.Windows.Forms.TextBox
-    $box.Multiline = $true
-    $box.ReadOnly = $true
-    $box.ScrollBars = "Vertical"
-    $box.BackColor = [System.Drawing.Color]::White
-    $box.Location = New-Object System.Drawing.Point(14, 14)
-    $box.Size = New-Object System.Drawing.Size(596, 336)
-    $box.Anchor = "Top,Bottom,Left,Right"
-    $box.Text = $BodyText
-    $dlg.Controls.Add($box)
-    $ok = New-Object System.Windows.Forms.Button
-    $ok.Text = "Close"
-    $ok.Location = New-Object System.Drawing.Point(515, 360)
-    $ok.Size = New-Object System.Drawing.Size(95, 30)
-    $ok.Anchor = "Bottom,Right"
-    $ok.Add_Click({ $dlg.Close() })
-    $dlg.Controls.Add($ok)
-    [void]$dlg.ShowDialog($form)
-    $dlg.Dispose()
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="70"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="220"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="80"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Text="Pages:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,8,0"/>
+          <TextBox x:Name="TxtPages" Grid.Column="1" Text="5" Style="{StaticResource InputBox}" Margin="0,0,16,0"/>
+
+          <TextBlock Grid.Column="2" Text="Next-Page Action:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,8,0"/>
+          <ComboBox x:Name="CmbAction" Grid.Column="3" SelectedIndex="0" FontSize="13" Padding="8,5" Margin="0,0,16,0">
+            <ComboBoxItem Content="Page Down ({PGDN})"/>
+            <ComboBoxItem Content="Right Arrow ({RIGHT})"/>
+            <ComboBoxItem Content="Down Arrow ({DOWN})"/>
+            <ComboBoxItem Content="Spacebar ( )"/>
+            <ComboBoxItem Content="Mouse Wheel Scroll Down"/>
+          </ComboBox>
+
+          <TextBlock Grid.Column="4" Text="Wait (ms):" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,8,0"/>
+          <TextBox x:Name="TxtDelay" Grid.Column="5" Text="1200" Style="{StaticResource InputBox}" Margin="0,0,16,0"/>
+
+          <Button x:Name="BtnAutoCapture" Grid.Column="7" Content="Start Auto-Capture + OCR (3s delay)" Style="{StaticResource BtnSuccess}" Padding="18,8"/>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <!-- Card 2: Manual Queue & Smart Processing -->
+    <Border Grid.Row="2" Style="{StaticResource CardStyle}" Margin="16,0,16,8">
+      <StackPanel>
+        <TextBlock Text="2. Manual Multi-Snap, Clipboard &amp; Image Files Queue"
+                   FontWeight="Bold" FontSize="13.5" Foreground="#1E3A5F" Margin="0,0,0,10"/>
+        <Grid Margin="0,0,0,8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <Button x:Name="BtnSnapAdd" Grid.Column="0" Content="+ Snap Area (3s delay)" Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
+          <Button x:Name="BtnPasteAdd" Grid.Column="1" Content="+ Paste Clipboard Image" Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
+          <Button x:Name="BtnLoadFiles" Grid.Column="2" Content="+ Load Image Files..." Style="{StaticResource BtnBase}"/>
+
+          <Border Grid.Column="4" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="12" Padding="12,4" Margin="0,0,10,0" VerticalAlignment="Center">
+            <TextBlock x:Name="LblQueue" Text="Queued: 0" FontWeight="Bold" Foreground="#1E40AF" FontSize="12.5"/>
+          </Border>
+          <Button x:Name="BtnRunQueue" Grid.Column="5" Content="OCR Queue &amp; Copy" Style="{StaticResource BtnTeal}" Margin="0,0,8,0"/>
+          <Button x:Name="BtnClearQueue" Grid.Column="6" Content="Clear" Style="{StaticResource BtnBase}"/>
+        </Grid>
+
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <CheckBox x:Name="ChkStripWatermarks" Grid.Column="0" Content="Auto-remove repeated headers/watermarks across 3+ pages" IsChecked="True" FontSize="12.5" Margin="0,0,20,0" VerticalAlignment="Center"/>
+          <CheckBox x:Name="ChkSavePngs" Grid.Column="1" Content="Save captured page PNGs in captures/ (for diagrams)" IsChecked="True" FontSize="12.5" VerticalAlignment="Center"/>
+          <Button x:Name="BtnOpenCaptures" Grid.Column="3" Content="Open captures/ Folder" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12"/>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <!-- Card 3: Output Text Box -->
+    <Border Grid.Row="3" Style="{StaticResource CardStyle}" Margin="16,0,16,8" Padding="14,10">
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <DockPanel Grid.Row="0" Margin="0,0,0,6">
+          <TextBlock Text="Extracted Text Output (Auto-copied to Clipboard)" FontWeight="Bold" FontSize="13" Foreground="#1E3A5F"/>
+          <TextBlock x:Name="LblStats" Text="0 chars" HorizontalAlignment="Right" Foreground="#64748B" FontSize="12"/>
+        </DockPanel>
+        <TextBox x:Name="TxtOut" Grid.Row="1" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                 HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="13" Padding="10"
+                 BorderBrush="#CBD5E1" BorderThickness="1" Background="#FAFAFA"/>
+      </Grid>
+    </Border>
+
+    <!-- Bottom Status & Actions -->
+    <Border Grid.Row="4" Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="0,1,0,0" Padding="16,10">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock x:Name="LblStatus" Text="Ready. Select your PDF/slide area, configure pages, and click Start Auto-Capture."
+                   VerticalAlignment="Center" Foreground="#475569" FontSize="12.5" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+        <StackPanel Grid.Column="1" Orientation="Horizontal">
+          <Button x:Name="BtnCopyAll" Content="Copy All Text" Style="{StaticResource BtnDark}" Margin="0,0,8,0"/>
+          <Button x:Name="BtnSaveTxt" Content="Save .txt..." Style="{StaticResource BtnBase}"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>
+"@
+
+$window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
+
+# Bind named elements
+$BtnAbout         = $window.FindName("BtnAbout")
+$BtnGuide         = $window.FindName("BtnGuide")
+$BtnPrivacy       = $window.FindName("BtnPrivacy")
+$BtnRegion        = $window.FindName("BtnRegion")
+$LblRegion        = $window.FindName("LblRegion")
+$ChkDuplicateStop = $window.FindName("ChkDuplicateStop")
+$ChkAutoDetectEnd = $window.FindName("ChkAutoDetectEnd")
+$TxtPages         = $window.FindName("TxtPages")
+$CmbAction        = $window.FindName("CmbAction")
+$TxtDelay         = $window.FindName("TxtDelay")
+$BtnAutoCapture   = $window.FindName("BtnAutoCapture")
+$BtnSnapAdd       = $window.FindName("BtnSnapAdd")
+$BtnPasteAdd      = $window.FindName("BtnPasteAdd")
+$BtnLoadFiles     = $window.FindName("BtnLoadFiles")
+$LblQueue         = $window.FindName("LblQueue")
+$BtnRunQueue      = $window.FindName("BtnRunQueue")
+$BtnClearQueue    = $window.FindName("BtnClearQueue")
+$ChkStripWatermarks = $window.FindName("ChkStripWatermarks")
+$ChkSavePngs      = $window.FindName("ChkSavePngs")
+$BtnOpenCaptures  = $window.FindName("BtnOpenCaptures")
+$LblStats         = $window.FindName("LblStats")
+$TxtOut           = $window.FindName("TxtOut")
+$LblStatus        = $window.FindName("LblStatus")
+$BtnCopyAll       = $window.FindName("BtnCopyAll")
+$BtnSaveTxt       = $window.FindName("BtnSaveTxt")
+
+$LblRegion.Text = "Area: Full Primary Screen ($($script:SelectedRegion.Width)x$($script:SelectedRegion.Height))"
+
+# ==================== FORMATTED WPF INFO DIALOG ====================
+function Show-FormattedDialog {
+    param(
+        [string]$Title,
+        [string]$Subtitle,
+        [hashtable[]]$Sections
+    )
+    [xml]$dlgXml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="$Title" Width="680" Height="500" MinWidth="520" MinHeight="380"
+        WindowStartupLocation="CenterOwner" Background="#F1F5F9" FontFamily="Segoe UI">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <Border Grid.Row="0" Background="#0F172A" Padding="18,12">
+      <StackPanel>
+        <TextBlock Text="$Title" Foreground="White" FontSize="15.5" FontWeight="Bold"/>
+        <TextBlock Text="$Subtitle" Foreground="#94A3B8" FontSize="12" Margin="0,2,0,0"/>
+      </StackPanel>
+    </Border>
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="16">
+      <StackPanel x:Name="ContentHost"/>
+    </ScrollViewer>
+    <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="0,1,0,0" Padding="16,10">
+      <Button x:Name="BtnCloseDlg" Content="Close" HorizontalAlignment="Right" Padding="18,6" FontWeight="SemiBold" Cursor="Hand"/>
+    </Border>
+  </Grid>
+</Window>
+"@
+    $dlg = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $dlgXml))
+    $dlg.Owner = $window
+    $hostPanel = $dlg.FindName("ContentHost")
+
+    foreach ($sec in $Sections) {
+        $card = New-Object System.Windows.Controls.Border
+        $card.Background = [System.Windows.Media.Brushes]::White
+        $card.BorderBrush = ([System.Windows.Media.BrushConverter]::new()).ConvertFromString("#CBD5E1")
+        $card.BorderThickness = New-Object System.Windows.Thickness(1)
+        $card.CornerRadius = New-Object System.Windows.CornerRadius(6)
+        $card.Padding = New-Object System.Windows.Thickness(14, 10, 14, 10)
+        $card.Margin = New-Object System.Windows.Thickness(0, 0, 0, 10)
+
+        $sp = New-Object System.Windows.Controls.StackPanel
+        $hdr = New-Object System.Windows.Controls.TextBlock
+        $hdr.Text = $sec.Heading
+        $hdr.FontWeight = [System.Windows.FontWeights]::Bold
+        $hdr.FontSize = 13.5
+        $hdr.Foreground = ([System.Windows.Media.BrushConverter]::new()).ConvertFromString("#1E3A5F")
+        $hdr.Margin = New-Object System.Windows.Thickness(0, 0, 0, 6)
+        $sp.Children.Add($hdr) | Out-Null
+
+        $body = New-Object System.Windows.Controls.TextBlock
+        $body.Text = $sec.Body
+        $body.TextWrapping = [System.Windows.TextWrapping]::Wrap
+        $body.FontSize = 13
+        $body.LineHeight = 20
+        $body.Foreground = ([System.Windows.Media.BrushConverter]::new()).ConvertFromString("#334155")
+        $sp.Children.Add($body) | Out-Null
+
+        $card.Child = $sp
+        $hostPanel.Children.Add($card) | Out-Null
+    }
+
+    $btnClose = $dlg.FindName("BtnCloseDlg")
+    $btnClose.Add_Click({ $dlg.Close() })
+    [void]$dlg.ShowDialog()
 }
 
-$btnAbout.Add_Click({
-    Show-InfoDialog -Title "About Multi-Page Screen & Image OCR Extractor" -BodyText (@"
-Multi-Page Screen & Image OCR Extractor (Windows 10/11)
+# ==================== HELPERS ====================
+function Update-QueueUI {
+    $LblQueue.Text = "Queued: $($script:Queue.Count)"
+}
 
-What it does:
-Unlike built-in single-screen text extractors that only read the currently visible frame, this utility captures multi-page slides, scrolling web documents, or image queues in one batch and copies all extracted text to your Clipboard.
-
-Key Capabilities:
-- Native Windows Built-in OCR (Windows.Media.Ocr) — zero external downloads.
-- 2x High-Quality Bicubic Upscaling for sharper math & small option text.
-- Coordinate-Sorted Layout Reconstruction (keeps line numbers and columns aligned).
-- Auto-Detect End mode (stops automatically when the page stops changing).
-- Automatic Repeated-Watermark / Footer Filter across multi-page captures.
-- Optional PNG archiving in captures/ for reviewing diagrams & equations.
-
-License: MIT License (Open Source)
-"@)
-})
-
-$btnGuide.Add_Click({
-    Show-InfoDialog -Title "How to Use — Multi-Page Screen & Image OCR" -BodyText (@"
-METHOD 1: Auto Multi-Page Capture (Browser PDFs / Slides)
-1. Open your document/slides in a browser and zoom out slightly (Ctrl + -) so one full page fits comfortably.
-2. Click 'Select Slide / PDF Area' and drag a rectangle over the content area.
-3. Set 'Pages' (or tick 'Auto-detect total pages') and choose 'Next-Page Action' (Page Down, Right Arrow, Spacebar, or Mouse Wheel Scroll Down).
-4. Click 'Start Auto-Capture + OCR (3s delay)' and switch to your browser window within 3 seconds.
-5. Wait until capture + OCR completes. All text is automatically copied to your Clipboard.
-
-METHOD 2: Manual Multi-Snap / Image Files Queue
-- Use '+ Snap Area (3s delay)' repeatedly while scrolling manually.
-- Or use '+ Paste Clipboard Image' / '+ Load Image Files...' to batch-OCR existing screenshots.
-- Click 'OCR Queue & Copy' to combine all pages into Clipboard.
-
-Tip: Complex diagrams and equations are preserved as PNGs in captures/ when 'Also save captured page PNGs' is checked.
-"@)
-})
-
-$btnPrivacy.Add_Click({
-    Show-InfoDialog -Title "Privacy Policy, Copyright & Legal Disclaimer" -BodyText (@"
-1. PRIVACY POLICY (100% OFFLINE & LOCAL)
-- This tool executes strictly on your local Windows computer.
-- It uses Microsoft's built-in Windows.Media.Ocr API offline.
-- Zero network requests, zero telemetry, zero analytics, and zero cloud uploads.
-- Any screenshots saved in captures/ and extracted text remain exclusively on your machine.
-
-2. USER RESPONSIBILITY & COPYRIGHT NOTICE
-- You are solely responsible for ensuring you have the legal right or permission to capture, OCR, or reproduce any documents, slides, or images you process with this tool.
-- Do not bypass DRM or distribute copyrighted third-party materials without authorization.
-
-3. DISCLAIMER OF WARRANTY (MIT LICENSE)
-- Provided 'AS IS', without warranty of any kind. OCR accuracy depends on screen resolution, fonts, and visual complexity. In no event shall the author(s) be liable for any claim or damages arising from use of this software.
-"@)
-})
-
-# Group 1: Auto Multi-Page Capture
-$grpAuto = New-Object System.Windows.Forms.GroupBox
-$grpAuto.Text = "1. Auto Multi-Page Capture (For Online PDFs, Slides & Protected Viewers)"
-$grpAuto.Location = New-Object System.Drawing.Point(16, 40)
-$grpAuto.Size = New-Object System.Drawing.Size(872, 130)
-$form.Controls.Add($grpAuto)
-
-$btnRegion = New-Object System.Windows.Forms.Button
-$btnRegion.Text = "Select Slide / PDF Area"
-$btnRegion.Location = New-Object System.Drawing.Point(14, 28)
-$btnRegion.Size = New-Object System.Drawing.Size(170, 32)
-$btnRegion.BackColor = [System.Drawing.Color]::FromArgb(37, 99, 235)
-$btnRegion.ForeColor = [System.Drawing.Color]::White
-$btnRegion.FlatStyle = "Flat"
-$grpAuto.Controls.Add($btnRegion)
-
-$lblRegion = New-Object System.Windows.Forms.Label
-$lblRegion.Text = "Area: Full Primary Screen ($($script:SelectedRegion.Width)x$($script:SelectedRegion.Height))"
-$lblRegion.Location = New-Object System.Drawing.Point(195, 35)
-$lblRegion.Size = New-Object System.Drawing.Size(430, 20)
-$grpAuto.Controls.Add($lblRegion)
-
-$chkDuplicateStop = New-Object System.Windows.Forms.CheckBox
-$chkDuplicateStop.Text = "Auto-stop at end (when page stops changing)"
-$chkDuplicateStop.Checked = $true
-$chkDuplicateStop.Location = New-Object System.Drawing.Point(565, 22)
-$chkDuplicateStop.Size = New-Object System.Drawing.Size(295, 22)
-$grpAuto.Controls.Add($chkDuplicateStop)
-
-$chkAutoDetectEnd = New-Object System.Windows.Forms.CheckBox
-$chkAutoDetectEnd.Text = "Auto-detect total pages (capture until end, max 50)"
-$chkAutoDetectEnd.Checked = $false
-$chkAutoDetectEnd.Location = New-Object System.Drawing.Point(565, 44)
-$chkAutoDetectEnd.Size = New-Object System.Drawing.Size(295, 22)
-$grpAuto.Controls.Add($chkAutoDetectEnd)
-
-$lblPages = New-Object System.Windows.Forms.Label
-$lblPages.Text = "Pages:"
-$lblPages.Location = New-Object System.Drawing.Point(14, 78)
-$lblPages.Size = New-Object System.Drawing.Size(50, 22)
-$grpAuto.Controls.Add($lblPages)
-
-$numPages = New-Object System.Windows.Forms.NumericUpDown
-$numPages.Minimum = 1
-$numPages.Maximum = 100
-$numPages.Value = 5
-$numPages.Location = New-Object System.Drawing.Point(66, 75)
-$numPages.Size = New-Object System.Drawing.Size(58, 25)
-$grpAuto.Controls.Add($numPages)
-
-$lblAction = New-Object System.Windows.Forms.Label
-$lblAction.Text = "Next-Page Action:"
-$lblAction.Location = New-Object System.Drawing.Point(138, 78)
-$lblAction.Size = New-Object System.Drawing.Size(115, 22)
-$grpAuto.Controls.Add($lblAction)
-
-$cmbAction = New-Object System.Windows.Forms.ComboBox
-$cmbAction.DropDownStyle = "DropDownList"
-$cmbAction.Location = New-Object System.Drawing.Point(254, 75)
-$cmbAction.Size = New-Object System.Drawing.Size(195, 25)
-[void]$cmbAction.Items.AddRange(@(
-    "Page Down ({PGDN})",
-    "Right Arrow ({RIGHT})",
-    "Down Arrow ({DOWN})",
-    "Spacebar ( )",
-    "Mouse Wheel Scroll Down"
-))
-$cmbAction.SelectedIndex = 0
-$grpAuto.Controls.Add($cmbAction)
-
-$lblDelay = New-Object System.Windows.Forms.Label
-$lblDelay.Text = "Wait (ms):"
-$lblDelay.Location = New-Object System.Drawing.Point(462, 78)
-$lblDelay.Size = New-Object System.Drawing.Size(65, 22)
-$grpAuto.Controls.Add($lblDelay)
-
-$numDelay = New-Object System.Windows.Forms.NumericUpDown
-$numDelay.Minimum = 300
-$numDelay.Maximum = 10000
-$numDelay.Increment = 100
-$numDelay.Value = 1200
-$numDelay.Location = New-Object System.Drawing.Point(528, 75)
-$numDelay.Size = New-Object System.Drawing.Size(72, 25)
-$grpAuto.Controls.Add($numDelay)
-
-$btnAutoCapture = New-Object System.Windows.Forms.Button
-$btnAutoCapture.Text = "Start Auto-Capture + OCR (3s delay)"
-$btnAutoCapture.Location = New-Object System.Drawing.Point(615, 70)
-$btnAutoCapture.Size = New-Object System.Drawing.Size(245, 35)
-$btnAutoCapture.BackColor = [System.Drawing.Color]::FromArgb(22, 163, 74)
-$btnAutoCapture.ForeColor = [System.Drawing.Color]::White
-$btnAutoCapture.FlatStyle = "Flat"
-$grpAuto.Controls.Add($btnAutoCapture)
-
-# Group 2: Manual Multi-Page / Image Batch Queue
-$grpManual = New-Object System.Windows.Forms.GroupBox
-$grpManual.Text = "2. Manual Queue & Smart Options (2x Upscale + Layout Sorting + Watermark Filter)"
-$grpManual.Location = New-Object System.Drawing.Point(16, 178)
-$grpManual.Size = New-Object System.Drawing.Size(872, 102)
-$form.Controls.Add($grpManual)
-
-$btnSnapAdd = New-Object System.Windows.Forms.Button
-$btnSnapAdd.Text = "+ Snap Area (3s delay)"
-$btnSnapAdd.Location = New-Object System.Drawing.Point(14, 24)
-$btnSnapAdd.Size = New-Object System.Drawing.Size(165, 32)
-$grpManual.Controls.Add($btnSnapAdd)
-
-$btnPasteAdd = New-Object System.Windows.Forms.Button
-$btnPasteAdd.Text = "+ Paste Clipboard Image"
-$btnPasteAdd.Location = New-Object System.Drawing.Point(188, 24)
-$btnPasteAdd.Size = New-Object System.Drawing.Size(170, 32)
-$grpManual.Controls.Add($btnPasteAdd)
-
-$btnLoadFiles = New-Object System.Windows.Forms.Button
-$btnLoadFiles.Text = "+ Load Image Files..."
-$btnLoadFiles.Location = New-Object System.Drawing.Point(366, 24)
-$btnLoadFiles.Size = New-Object System.Drawing.Size(150, 32)
-$grpManual.Controls.Add($btnLoadFiles)
-
-$lblQueue = New-Object System.Windows.Forms.Label
-$lblQueue.Text = "Queued: 0"
-$lblQueue.Location = New-Object System.Drawing.Point(528, 31)
-$lblQueue.Size = New-Object System.Drawing.Size(95, 22)
-$lblQueue.Font = New-Object System.Drawing.Font("Segoe UI", 9.5, [System.Drawing.FontStyle]::Bold)
-$grpManual.Controls.Add($lblQueue)
-
-$btnRunQueue = New-Object System.Windows.Forms.Button
-$btnRunQueue.Text = "OCR Queue & Copy"
-$btnRunQueue.Location = New-Object System.Drawing.Point(625, 24)
-$btnRunQueue.Size = New-Object System.Drawing.Size(150, 32)
-$btnRunQueue.BackColor = [System.Drawing.Color]::FromArgb(15, 118, 110)
-$btnRunQueue.ForeColor = [System.Drawing.Color]::White
-$btnRunQueue.FlatStyle = "Flat"
-$grpManual.Controls.Add($btnRunQueue)
-
-$btnClearQueue = New-Object System.Windows.Forms.Button
-$btnClearQueue.Text = "Clear"
-$btnClearQueue.Location = New-Object System.Drawing.Point(784, 24)
-$btnClearQueue.Size = New-Object System.Drawing.Size(74, 32)
-$grpManual.Controls.Add($btnClearQueue)
-
-$chkStripWatermarks = New-Object System.Windows.Forms.CheckBox
-$chkStripWatermarks.Text = "Auto-remove repeated headers/watermarks across pages"
-$chkStripWatermarks.Checked = $true
-$chkStripWatermarks.Location = New-Object System.Drawing.Point(14, 66)
-$chkStripWatermarks.Size = New-Object System.Drawing.Size(375, 24)
-$grpManual.Controls.Add($chkStripWatermarks)
-
-$chkSavePngs = New-Object System.Windows.Forms.CheckBox
-$chkSavePngs.Text = "Also save captured page PNGs (for diagrams/math review)"
-$chkSavePngs.Checked = $true
-$chkSavePngs.Location = New-Object System.Drawing.Point(405, 66)
-$chkSavePngs.Size = New-Object System.Drawing.Size(385, 24)
-$grpManual.Controls.Add($chkSavePngs)
-
-# Group 3: Extracted Text Output
-$txtOut = New-Object System.Windows.Forms.TextBox
-$txtOut.Multiline = $true
-$txtOut.ScrollBars = "Both"
-$txtOut.WordWrap = $true
-$txtOut.Location = New-Object System.Drawing.Point(16, 290)
-$txtOut.Size = New-Object System.Drawing.Size(872, 292)
-$txtOut.Font = New-Object System.Drawing.Font("Consolas", 10)
-$txtOut.Anchor = "Top,Bottom,Left,Right"
-$form.Controls.Add($txtOut)
-
-# Footer Actions
-$lblStatus = New-Object System.Windows.Forms.Label
-$lblStatus.Text = "Ready. Tip: Select your PDF/slide region, set page count, and click Start Auto-Capture."
-$lblStatus.Location = New-Object System.Drawing.Point(16, 594)
-$lblStatus.Size = New-Object System.Drawing.Size(550, 26)
-$lblStatus.Anchor = "Bottom,Left"
-$form.Controls.Add($lblStatus)
-
-$btnCopyAll = New-Object System.Windows.Forms.Button
-$btnCopyAll.Text = "Copy All Text"
-$btnCopyAll.Location = New-Object System.Drawing.Point(575, 590)
-$btnCopyAll.Size = New-Object System.Drawing.Size(145, 34)
-$btnCopyAll.Anchor = "Bottom,Right"
-$btnCopyAll.BackColor = [System.Drawing.Color]::FromArgb(30, 58, 95)
-$btnCopyAll.ForeColor = [System.Drawing.Color]::White
-$btnCopyAll.FlatStyle = "Flat"
-$form.Controls.Add($btnCopyAll)
-
-$btnSaveTxt = New-Object System.Windows.Forms.Button
-$btnSaveTxt.Text = "Save .txt..."
-$btnSaveTxt.Location = New-Object System.Drawing.Point(730, 590)
-$btnSaveTxt.Size = New-Object System.Drawing.Size(158, 34)
-$btnSaveTxt.Anchor = "Bottom,Right"
-$form.Controls.Add($btnSaveTxt)
-
-# ==================== LOGIC ====================
-function Update-QueueLabel {
-    $lblQueue.Text = "Queued: $($script:Queue.Count)"
+function Pump-UI {
+    $frame = New-Object System.Windows.Threading.DispatcherFrame
+    [System.Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvoke(
+        [System.Windows.Threading.DispatcherPriority]::Background,
+        [System.Action[object]]{ param($f) $f.Continue = $false },
+        $frame
+    ) | Out-Null
+    [System.Windows.Threading.Dispatcher]::PushFrame($frame)
 }
 
 function Run-OcrOnQueue {
@@ -424,24 +465,24 @@ function Run-OcrOnQueue {
     $rawPages = @()
 
     $sessionDir = $null
-    if ($chkSavePngs.Checked) {
+    if ($ChkSavePngs.IsChecked) {
         $sessionDir = Join-Path $PSScriptRoot ("captures\session-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
         New-Item -ItemType Directory -Path $sessionDir -Force | Out-Null
     }
 
     for ($i = 0; $i -lt $total; $i++) {
         $item = $script:Queue[$i]
-        $lblStatus.Text = "Running 2x Smart OCR on $($item.Label) ($($i + 1)/$total)..."
-        [System.Windows.Forms.Application]::DoEvents()
+        $LblStatus.Text = "Running 2x Smart OCR on $($item.Label) ($($i + 1)/$total)..."
+        Pump-UI
         if ($sessionDir) {
             $safeName = ($item.Label -replace "[^a-zA-Z0-9_-]", "_")
-            $item.Bitmap.Save((Join-Path $sessionDir "$('{0:D2}' -f ($i + 1))-$safeName.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+            $item.Bitmap.Save((Join-Path $sessionDir ("{0:D2}-{1}.png" -f ($i + 1), $safeName)), [System.Drawing.Imaging.ImageFormat]::Png)
         }
         $text = Invoke-OcrOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true
         $rawPages += $text
     }
 
-    if ($chkStripWatermarks.Checked) {
+    if ($ChkStripWatermarks.IsChecked) {
         $rawPages = Remove-RepeatedWatermarks -PageTexts $rawPages -MinPageOccurrences 3
     }
 
@@ -456,51 +497,60 @@ function Run-OcrOnQueue {
         $null = $sb.AppendLine("")
     }
     $combined = $sb.ToString().Trim()
-    $txtOut.Text = $combined
+    $TxtOut.Text = $combined
+    $LblStats.Text = "$($combined.Length) chars"
     if (-not [string]::IsNullOrWhiteSpace($combined)) {
         [System.Windows.Forms.Clipboard]::SetText($combined)
         $extra = if ($sessionDir) { " PNGs saved in captures/." } else { "" }
-        $lblStatus.Text = "Done! Extracted $total page(s) & copied ALL text to Clipboard.$extra"
+        $LblStatus.Text = "Done! Extracted $total page(s) and copied ALL text to Clipboard.$extra"
     } else {
-        $lblStatus.Text = "Finished OCR on $total page(s), but no text was detected."
+        $LblStatus.Text = "Finished OCR on $total page(s), but no text was detected."
     }
 }
 
-$chkAutoDetectEnd.Add_CheckedChanged({
-    $numPages.Enabled = -not $chkAutoDetectEnd.Checked
-    if ($chkAutoDetectEnd.Checked) { $chkDuplicateStop.Checked = $true }
+# ==================== EVENT HANDLERS ====================
+$ChkAutoDetectEnd.Add_Checked({
+    $TxtPages.IsEnabled = $false
+    $ChkDuplicateStop.IsChecked = $true
+})
+$ChkAutoDetectEnd.Add_Unchecked({
+    $TxtPages.IsEnabled = $true
 })
 
-$btnRegion.Add_Click({
-    $form.WindowState = "Minimized"
+$TxtOut.Add_TextChanged({
+    $LblStats.Text = "$($TxtOut.Text.Length) chars"
+})
+
+$BtnRegion.Add_Click({
+    $window.WindowState = "Minimized"
     Start-Sleep -Milliseconds 250
     $rect = Select-ScreenRegion
-    $form.WindowState = "Normal"
-    $form.Activate()
+    $window.WindowState = "Normal"
+    $null = $window.Activate()
     if ($rect) {
         $script:SelectedRegion = $rect
-        $lblRegion.Text = "Area: X=$($rect.X), Y=$($rect.Y) ($($rect.Width)x$($rect.Height))"
+        $LblRegion.Text = "Area: X=$($rect.X), Y=$($rect.Y) ($($rect.Width)x$($rect.Height))"
     }
 })
 
-$btnAutoCapture.Add_Click({
-    $pages = if ($chkAutoDetectEnd.Checked) { 50 } else { [int]$numPages.Value }
-    $delayMs = [int]$numDelay.Value
-    $mode = $cmbAction.SelectedIndex
+$BtnAutoCapture.Add_Click({
+    $parsedPages = 5
+    if (-not [int]::TryParse($TxtPages.Text, [ref]$parsedPages) -or $parsedPages -lt 1) { $parsedPages = 5 }
+    $pages = if ($ChkAutoDetectEnd.IsChecked) { 50 } else { [Math]::Min(100, $parsedPages) }
+
+    $delayMs = 1200
+    if (-not [int]::TryParse($TxtDelay.Text, [ref]$delayMs) -or $delayMs -lt 300) { $delayMs = 1200 }
+
+    $mode = $CmbAction.SelectedIndex
     $rect = $script:SelectedRegion
 
-    # Clear old queue bitmaps
     foreach ($q in $script:Queue) { $q.Bitmap.Dispose() }
     $script:Queue.Clear()
-    Update-QueueLabel
+    Update-QueueUI
 
-    $form.WindowState = "Minimized"
-    for ($sec = 3; $sec -ge 1; $sec--) {
-        $lblStatus.Text = "Switch to your PDF / Slide window... starting in $sec s"
-        Start-Sleep -Seconds 1
-    }
+    $window.WindowState = "Minimized"
+    Start-Sleep -Seconds 3
 
-    # Click center of selected region once so browser/PDF viewer has focus
     $cx = $rect.X + [int]($rect.Width / 2)
     $cy = $rect.Y + [int]($rect.Height / 2)
     [NativeInput]::ClickAt($cx, $cy)
@@ -510,7 +560,7 @@ $btnAutoCapture.Add_Click({
     for ($p = 1; $p -le $pages; $p++) {
         $bmp = Capture-ScreenRegion -Rect $rect
         $sig = Get-BitmapSignature -Bitmap $bmp
-        if ($chkDuplicateStop.Checked -and $prevSig -and ($sig -eq $prevSig)) {
+        if ($ChkDuplicateStop.IsChecked -and $prevSig -and ($sig -eq $prevSig)) {
             $bmp.Dispose()
             break
         }
@@ -529,39 +579,39 @@ $btnAutoCapture.Add_Click({
         }
     }
 
-    $form.WindowState = "Normal"
-    $form.Activate()
-    Update-QueueLabel
+    $window.WindowState = "Normal"
+    $null = $window.Activate()
+    Update-QueueUI
     Run-OcrOnQueue
 })
 
-$btnSnapAdd.Add_Click({
-    $form.WindowState = "Minimized"
+$BtnSnapAdd.Add_Click({
+    $window.WindowState = "Minimized"
     Start-Sleep -Seconds 3
     $bmp = Capture-ScreenRegion -Rect $script:SelectedRegion
-    $form.WindowState = "Normal"
-    $form.Activate()
+    $window.WindowState = "Normal"
+    $null = $window.Activate()
     $idx = $script:Queue.Count + 1
     $script:Queue.Add(@{ Label = "Snap $idx"; Bitmap = $bmp })
-    Update-QueueLabel
-    $lblStatus.Text = "Added Snap $idx to queue. Switch page & snap again, or click 'OCR Queue & Copy'."
+    Update-QueueUI
+    $LblStatus.Text = "Added Snap $idx to queue. Scroll manually & snap again, or click 'OCR Queue & Copy'."
 })
 
-$btnPasteAdd.Add_Click({
+$BtnPasteAdd.Add_Click({
     if ([System.Windows.Forms.Clipboard]::ContainsImage()) {
         $img = [System.Windows.Forms.Clipboard]::GetImage()
         $bmp = New-Object System.Drawing.Bitmap($img)
         $img.Dispose()
         $idx = $script:Queue.Count + 1
         $script:Queue.Add(@{ Label = "Clipboard $idx"; Bitmap = $bmp })
-        Update-QueueLabel
-        $lblStatus.Text = "Added Clipboard image #$idx to queue."
+        Update-QueueUI
+        $LblStatus.Text = "Added Clipboard image #$idx to queue."
     } else {
-        [System.Windows.Forms.MessageBox]::Show("Clipboard does not currently contain an image.", "No Image", "OK", "Information") | Out-Null
+        [System.Windows.MessageBox]::Show($window, "Clipboard does not currently contain an image.", "No Image", "OK", "Information") | Out-Null
     }
 })
 
-$btnLoadFiles.Add_Click({
+$BtnLoadFiles.Add_Click({
     $dlg = New-Object System.Windows.Forms.OpenFileDialog
     $dlg.Multiselect = $true
     $dlg.Filter = "Images (*.png;*.jpg;*.jpeg;*.bmp;*.webp)|*.png;*.jpg;*.jpeg;*.bmp;*.webp"
@@ -570,47 +620,93 @@ $btnLoadFiles.Add_Click({
             $fs = [System.IO.File]::OpenRead($file)
             $img = [System.Drawing.Image]::FromStream($fs)
             $bmp = New-Object System.Drawing.Bitmap($img)
-            $img.Dispose()
-            $fs.Dispose()
+            $img.Dispose(); $fs.Dispose()
             $script:Queue.Add(@{ Label = [System.IO.Path]::GetFileName($file); Bitmap = $bmp })
         }
-        Update-QueueLabel
-        $lblStatus.Text = "Loaded $($dlg.FileNames.Count) image(s) into queue. Click 'OCR Queue & Copy'."
+        Update-QueueUI
+        $LblStatus.Text = "Loaded $($dlg.FileNames.Count) image(s) into queue. Click 'OCR Queue & Copy'."
     }
     $dlg.Dispose()
 })
 
-$btnRunQueue.Add_Click({
-    Run-OcrOnQueue
-})
+$BtnRunQueue.Add_Click({ Run-OcrOnQueue })
 
-$btnClearQueue.Add_Click({
+$BtnClearQueue.Add_Click({
     foreach ($q in $script:Queue) { $q.Bitmap.Dispose() }
     $script:Queue.Clear()
-    Update-QueueLabel
-    $lblStatus.Text = "Queue cleared."
+    Update-QueueUI
+    $LblStatus.Text = "Queue cleared."
 })
 
-$btnCopyAll.Add_Click({
-    if (-not [string]::IsNullOrWhiteSpace($txtOut.Text)) {
-        [System.Windows.Forms.Clipboard]::SetText($txtOut.Text)
-        $lblStatus.Text = "Copied all extracted text to Clipboard!"
+$BtnOpenCaptures.Add_Click({
+    $capDir = Join-Path $PSScriptRoot "captures"
+    if (-not (Test-Path $capDir)) { New-Item -ItemType Directory -Path $capDir -Force | Out-Null }
+    Start-Process explorer.exe $capDir
+})
+
+$BtnCopyAll.Add_Click({
+    if (-not [string]::IsNullOrWhiteSpace($TxtOut.Text)) {
+        [System.Windows.Forms.Clipboard]::SetText($TxtOut.Text)
+        $LblStatus.Text = "Copied all extracted text to Clipboard!"
     }
 })
 
-$btnSaveTxt.Add_Click({
+$BtnSaveTxt.Add_Click({
     $dlg = New-Object System.Windows.Forms.SaveFileDialog
     $dlg.Filter = "Text File (*.txt)|*.txt"
     $dlg.FileName = "extracted-pages.txt"
     if ($dlg.ShowDialog() -eq "OK") {
-        [System.IO.File]::WriteAllText($dlg.FileName, $txtOut.Text, [System.Text.Encoding]::UTF8)
-        $lblStatus.Text = "Saved to $($dlg.FileName)"
+        [System.IO.File]::WriteAllText($dlg.FileName, $TxtOut.Text, [System.Text.Encoding]::UTF8)
+        $LblStatus.Text = "Saved to $($dlg.FileName)"
     }
     $dlg.Dispose()
 })
 
-$form.Add_FormClosing({
+$BtnAbout.Add_Click({
+    Show-FormattedDialog -Title "About Multi-Page Screen & Image OCR Extractor" -Subtitle "Windows 10/11 Offline Batch OCR Utility (MIT License)" -Sections @(
+        @{
+            Heading = "Purpose"
+            Body = "Built-in screen text extractors only read a single visible frame. This tool captures multi-page slides, scrolling web documents, or image queues in one batch and copies all extracted text to your Clipboard."
+        },
+        @{
+            Heading = "Key Engineering Features"
+            Body = "• Native Microsoft Windows.Media.Ocr engine (zero external downloads).`n• 2x High-Quality Bicubic upscaling for sharper small options and symbols.`n• Coordinate-sorted (Y, X) layout reconstruction to preserve line alignment.`n• Auto-detect end mode (stops automatically when consecutive frames match).`n• Automatic repeated-header/watermark filter across 3+ pages.`n• Optional PNG archiving in captures/ for reviewing diagrams and equations."
+        }
+    )
+})
+
+$BtnGuide.Add_Click({
+    Show-FormattedDialog -Title "How to Use — Step-by-Step Guide" -Subtitle "Auto-Capture for Online PDFs / Slides & Manual Image Queue" -Sections @(
+        @{
+            Heading = "Method A: Auto Multi-Page Capture (Browser PDFs & Slides)"
+            Body = "1. Open your document/slides in Brave, Chrome, or Edge and zoom out slightly (Ctrl + -) so one full page fits comfortably.`n2. Click 'Select Slide / PDF Area' and drag a rectangle strictly over the content area.`n3. Set 'Pages' (or tick 'Auto-detect total pages') and choose 'Next-Page Action' (Page Down, Right Arrow, or Mouse Wheel Scroll Down).`n4. Click 'Start Auto-Capture + OCR (3s delay)' and switch to your browser within 3 seconds.`n5. When done, all pages are extracted and automatically copied to your Clipboard."
+        },
+        @{
+            Heading = "Method B: Manual Multi-Snap & Image Files Queue"
+            Body = "• Click '+ Snap Area (3s delay)' repeatedly while scrolling manually.`n• Or use '+ Paste Clipboard Image' / '+ Load Image Files...' to batch-OCR existing screenshots.`n• Click 'OCR Queue & Copy' to combine every page into Clipboard."
+        }
+    )
+})
+
+$BtnPrivacy.Add_Click({
+    Show-FormattedDialog -Title "Privacy Policy, Copyright & Legal Disclaimer" -Subtitle "100% Offline Execution • Zero Telemetry" -Sections @(
+        @{
+            Heading = "1. Privacy Policy"
+            Body = "This application runs strictly locally on your Windows computer using Microsoft's built-in Windows.Media.Ocr API. It makes zero network requests, collects zero telemetry or analytics, and never uploads screenshots or text. Saved PNGs (captures/) and .txt exports stay exclusively on your device."
+        },
+        @{
+            Heading = "2. User Responsibility & Copyright"
+            Body = "You are solely responsible for ensuring you hold the necessary rights or permissions to capture, extract text from, or store any documents, slides, or images processed with this tool. Do not circumvent DRM or redistribute copyrighted material without authorization."
+        },
+        @{
+            Heading = "3. Disclaimer of Warranty (MIT License)"
+            Body = "Provided 'AS IS', without warranty of any kind. OCR accuracy depends on screen DPI, fonts, watermarks, and mathematical formatting. Authors and contributors are not liable for any claim or damages arising from use of this software."
+        }
+    )
+})
+
+$window.Add_Closed({
     foreach ($q in $script:Queue) { $q.Bitmap.Dispose() }
 })
 
-[void]$form.ShowDialog()
+[void]$window.ShowDialog()

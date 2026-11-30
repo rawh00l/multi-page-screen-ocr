@@ -13,6 +13,20 @@ foreach ($file in @($multiPagePath, $ocrCorePath)) {
     }
 }
 
+# 1b. Validate WPF XAML block inside MultiPageOCR.ps1 parses cleanly
+Add-Type -AssemblyName PresentationFramework
+$scriptText = Get-Content -Raw -Path $multiPagePath
+if ($scriptText -match '(?s)\[xml\]\$xaml\s*=\s*@"\r?\n(.*?)\r?\n"@') {
+    [xml]$parsedXaml = $Matches[1]
+    $wpfWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $parsedXaml))
+    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnPrivacy")) {
+        throw "Missing expected WPF controls."
+    }
+    $wpfWin.Close()
+} else {
+    throw "WPF XAML block not found in MultiPageOCR.ps1"
+}
+
 # 2. Load core OCR module
 . $ocrCorePath
 $engine = Get-WindowsOcrEngine
