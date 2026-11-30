@@ -445,7 +445,13 @@ $LblRegion.Text = "Area: Full Primary Screen ($($script:SelectedRegion.Width)x$(
 function Set-ThemeBrush {
     param([string]$Key, [string]$Hex)
     $color = [System.Windows.Media.ColorConverter]::ConvertFromString($Hex)
-    $window.Resources[$Key] = New-Object System.Windows.Media.SolidColorBrush($color)
+    $brush = $window.Resources[$Key]
+    if ($brush -is [System.Windows.Media.SolidColorBrush] -and -not $brush.IsFrozen) {
+        $brush.Color = $color
+    } else {
+        $window.Resources.Remove($Key)
+        $window.Resources.Add($Key, (New-Object System.Windows.Media.SolidColorBrush($color)))
+    }
 }
 
 function Apply-Theme {
