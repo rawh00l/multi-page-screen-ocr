@@ -45,4 +45,10 @@ class OcrEngineCoreTest {
     assertTrue(out.contains("===== Page 1 =====\nHello"))
     assertTrue(out.contains("===== Page 2 =====\n[No text detected]"))
   }
+
+  @Test
+  fun cleanExtractedText_normalizesSpacesAndBlankLines() {
+    val dirty = "Line   one\n\n\n\nLine   two   "
+    assertEquals("Line one\n\nLine two", OcrEngineCore.cleanExtractedText(dirty))
+  }
 }

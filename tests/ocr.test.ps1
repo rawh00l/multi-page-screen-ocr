@@ -16,10 +16,10 @@ foreach ($file in @($multiPagePath, $ocrCorePath)) {
 # 1b. Validate WPF XAML block & dialog XAML (including '&' characters in titles)
 Add-Type -AssemblyName PresentationFramework
 $scriptText = Get-Content -Raw -Path $multiPagePath
-if ($scriptText -match '(?s)\[xml\]\$xaml\s*=\s*@"\r?\n(.*?)\r?\n"@') {
+if ($scriptText -match '(?s)\[xml\]\$xaml\s*=\s*@[''"]\r?\n(.*?)\r?\n[''"]@') {
     [xml]$parsedXaml = $Matches[1]
     $wpfWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $parsedXaml))
-    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnMenu")) {
+    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnMenu") -or -not $wpfWin.FindName("BtnTheme") -or -not $wpfWin.FindName("BtnClearText")) {
         throw "Missing expected WPF controls."
     }
     $wpfWin.Close()
@@ -77,6 +77,13 @@ $cleaned = Remove-RepeatedWatermarks -PageTexts @(
 
 if (($cleaned -join "`n") -match "Institute Footer") {
     throw "Repeated watermark was not removed."
+}
+
+# 5. Verify Clean-ExtractedText helper
+$dirty = "Line   one`n`n`n`nLine   two   "
+$tidy = Clean-ExtractedText -Text $dirty
+if ($tidy -ne "Line one`r`n`r`nLine two" -and $tidy -ne "Line one`n`nLine two") {
+    throw "Clean-ExtractedText failed: [$tidy]"
 }
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

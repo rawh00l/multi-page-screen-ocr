@@ -15,6 +15,7 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
@@ -22,6 +23,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -34,7 +38,6 @@ import com.example.multipagescreenocr.MainActivity
 import com.example.multipagescreenocr.data.CaptureRepository
 import com.example.multipagescreenocr.ocr.CapturedPage
 import com.example.multipagescreenocr.ocr.OcrEngineCore
-import kotlin.math.abs
 
 class FloatingCaptureService : Service() {
 
@@ -42,6 +45,7 @@ class FloatingCaptureService : Service() {
     const val EXTRA_RESULT_CODE = "result_code"
     const val EXTRA_DATA = "result_data"
     const val EXTRA_SKIP_DUPLICATES = "skip_duplicates"
+    const val EXTRA_INTERVAL_MS = "interval_ms"
     private const val CHANNEL_ID = "multipage_ocr_capture"
     private const val NOTIF_ID = 1042
   }
@@ -53,13 +57,18 @@ class FloatingCaptureService : Service() {
   private var floatingView: View? = null
   private var btnDone: Button? = null
   private var btnAuto: Button? = null
-  private var lblInfo: TextView? = null
 
   private val handler = Handler(Looper.getMainLooper())
   private var autoRunning = false
   private var skipDuplicates = true
+  private var autoIntervalMs = 2000L
   private var lastSig: String? = null
   private var snapCount = 0
+
+  // Cache latest frame from VirtualDisplay so snapping a static PDF page never fails with null image
+  @Volatile
+  private var latestFrame: Bitmap? = null
+  private val frameLock = Any()
 
   private var screenWidth = 1080
   private var screenHeight = 1920
@@ -73,6 +82,9 @@ class FloatingCaptureService : Service() {
     @Suppress("DEPRECATION")
     val data: Intent? = intent?.getParcelableExtra(EXTRA_DATA)
     skipDuplicates = intent?.getBooleanExtra(EXTRA_SKIP_DUPLICATES, true) ?: true
+    autoIntervalMs = intent?.getLongExtra(EXTRA_INTERVAL_MS, 2000L) ?: 2000L
+    lastSig = null
+    snapCount = 0
 
     if (resultCode != Activity.RESULT_OK || data == null) {
       stopSelf()
@@ -126,6 +138,23 @@ class FloatingCaptureService : Service() {
     screenDensity = metrics.densityDpi
   }
 
+  private fun imageToBitmap(image: Image): Bitmap {
+    val planes = image.planes
+    val buffer = planes[0].buffer
+    val pixelStride = planes[0].pixelStride
+    val rowStride = planes[0].rowStride
+    val rowPadding = rowStride - pixelStride * screenWidth
+    val fullBmp = Bitmap.createBitmap(
+      screenWidth + rowPadding / pixelStride,
+      screenHeight,
+      Bitmap.Config.ARGB_8888
+    )
+    fullBmp.copyPixelsFromBuffer(buffer)
+    val cropped = Bitmap.createBitmap(fullBmp, 0, 0, screenWidth, screenHeight)
+    if (cropped !== fullBmp) fullBmp.recycle()
+    return cropped
+  }
+
   private fun initMediaProjection(resultCode: Int, data: Intent) {
     val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
     val projection = mgr.getMediaProjection(resultCode, data)
@@ -140,7 +169,22 @@ class FloatingCaptureService : Service() {
       }
     }, handler)
 
-    imageReader = ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 2)
+    imageReader = ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 4).apply {
+      setOnImageAvailableListener({ reader ->
+        val img = runCatching { reader.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
+        try {
+          val bmp = imageToBitmap(img)
+          synchronized(frameLock) {
+            latestFrame?.let { if (!it.isRecycled) it.recycle() }
+            latestFrame = bmp
+          }
+        } catch (_: Throwable) {
+        } finally {
+          img.close()
+        }
+      }, handler)
+    }
+
     virtualDisplay = projection.createVirtualDisplay(
       "MultiPageOcrCapture",
       screenWidth,
@@ -203,8 +247,9 @@ class FloatingCaptureService : Service() {
       setOnClickListener { captureCurrentScreen() }
     }
 
+    val secLabel = if (autoIntervalMs % 1000L == 0L) "${autoIntervalMs / 1000L}s" else "${autoIntervalMs / 1000.0}s"
     btnAuto = Button(this).apply {
-      text = "Auto 2s"
+      text = "Auto $secLabel"
       textSize = 12f
       setTextColor(Color.WHITE)
       background = GradientDrawable().apply {
@@ -216,7 +261,7 @@ class FloatingCaptureService : Service() {
     }
 
     btnDone = Button(this).apply {
-      text = "OCR (0)"
+      text = "OCR (${CaptureRepository.pages.value.size})"
       textSize = 12f
       setTextColor(Color.WHITE)
       background = GradientDrawable().apply {
@@ -247,7 +292,6 @@ class FloatingCaptureService : Service() {
     container.addView(btnDone, spaceLp)
     container.addView(btnClose)
 
-    // Drag gesture on container
     var initialX = 0
     var initialY = 0
     var touchX = 0f
@@ -273,22 +317,35 @@ class FloatingCaptureService : Service() {
     windowManager?.addView(container, params)
   }
 
+  private fun vibrateSnap() {
+    runCatching {
+      val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+      } else {
+        @Suppress("DEPRECATION")
+        getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+      }
+      vib.vibrate(VibrationEffect.createOneShot(30L, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+  }
+
   private val autoRunnable = object : Runnable {
     override fun run() {
       if (!autoRunning) return
       captureCurrentScreen(silentIfDuplicate = true)
-      handler.postDelayed(this, 2000L)
+      handler.postDelayed(this, autoIntervalMs)
     }
   }
 
   private fun toggleAutoCapture() {
     autoRunning = !autoRunning
+    val secLabel = if (autoIntervalMs % 1000L == 0L) "${autoIntervalMs / 1000L}s" else "${autoIntervalMs / 1000.0}s"
     if (autoRunning) {
       btnAuto?.text = "Stop"
-      Toast.makeText(this, "Auto-capture ON (every 2s). Scroll pages now!", Toast.LENGTH_SHORT).show()
-      handler.postDelayed(autoRunnable, 800L)
+      Toast.makeText(this, "Auto-capture ON ($secLabel). Scroll pages now!", Toast.LENGTH_SHORT).show()
+      handler.postDelayed(autoRunnable, 600L)
     } else {
-      btnAuto?.text = "Auto 2s"
+      btnAuto?.text = "Auto $secLabel"
       handler.removeCallbacks(autoRunnable)
     }
   }
@@ -298,36 +355,25 @@ class FloatingCaptureService : Service() {
     fv.visibility = View.INVISIBLE
     handler.postDelayed({
       try {
-        val image = imageReader?.acquireLatestImage()
-        if (image != null) {
-          val planes = image.planes
-          val buffer = planes[0].buffer
-          val pixelStride = planes[0].pixelStride
-          val rowStride = planes[0].rowStride
-          val rowPadding = rowStride - pixelStride * screenWidth
-          val fullBmp = Bitmap.createBitmap(
-            screenWidth + rowPadding / pixelStride,
-            screenHeight,
-            Bitmap.Config.ARGB_8888
-          )
-          fullBmp.copyPixelsFromBuffer(buffer)
-          image.close()
-
-          val cropped = Bitmap.createBitmap(fullBmp, 0, 0, screenWidth, screenHeight)
-          if (cropped !== fullBmp) fullBmp.recycle()
-
-          val sig = OcrEngineCore.bitmapSignature(cropped)
+        val snapBmp: Bitmap? = synchronized(frameLock) {
+          latestFrame?.let { if (!it.isRecycled) it.copy(Bitmap.Config.ARGB_8888, false) else null }
+        }
+        if (snapBmp != null) {
+          val sig = OcrEngineCore.bitmapSignature(snapBmp)
           if (skipDuplicates && lastSig == sig) {
-            cropped.recycle()
+            snapBmp.recycle()
             if (!silentIfDuplicate) {
               Toast.makeText(this, "Same page skipped", Toast.LENGTH_SHORT).show()
             }
           } else {
             lastSig = sig
             snapCount += 1
-            CaptureRepository.addPage(CapturedPage("Screen $snapCount", cropped))
+            CaptureRepository.addPage(CapturedPage("Screen $snapCount", snapBmp))
             btnDone?.text = "OCR (${CaptureRepository.pages.value.size})"
+            vibrateSnap()
           }
+        } else if (!silentIfDuplicate) {
+          Toast.makeText(this, "Waiting for screen frame — try again", Toast.LENGTH_SHORT).show()
         }
       } catch (t: Throwable) {
         if (!silentIfDuplicate) {
@@ -344,7 +390,7 @@ class FloatingCaptureService : Service() {
     handler.removeCallbacks(autoRunnable)
     CaptureRepository.requestBatchOcrFromOverlay()
     val launch = Intent(this, MainActivity::class.java).apply {
-      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
     }
     startActivity(launch)
     stopSelf()
@@ -353,12 +399,14 @@ class FloatingCaptureService : Service() {
   override fun onDestroy() {
     autoRunning = false
     handler.removeCallbacksAndMessages(null)
-    floatingView?.let {
-      runCatching { windowManager?.removeView(it) }
-    }
+    floatingView?.let { runCatching { windowManager?.removeView(it) } }
     floatingView = null
     virtualDisplay?.release()
     imageReader?.close()
+    synchronized(frameLock) {
+      latestFrame?.let { if (!it.isRecycled) it.recycle() }
+      latestFrame = null
+    }
     mediaProjection?.stop()
     super.onDestroy()
   }

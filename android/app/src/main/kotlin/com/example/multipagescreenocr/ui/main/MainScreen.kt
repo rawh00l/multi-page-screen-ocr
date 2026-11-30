@@ -12,10 +12,14 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,8 +27,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -36,10 +44,13 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,7 +65,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -69,13 +83,6 @@ import com.example.multipagescreenocr.data.CaptureRepository
 
 private enum class InfoDialogType { ABOUT, GUIDE, HELP, PRIVACY }
 
-private val NavyDark = Color(0xFF0F172A)
-private val SlateBg = Color(0xFFF1F5F9)
-private val BrandBlue = Color(0xFF2563EB)
-private val BrandGreen = Color(0xFF16A34A)
-private val BrandTeal = Color(0xFF0F766E)
-private val NavySection = Color(0xFF1E3A5F)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
@@ -85,6 +92,21 @@ fun MainScreen(
   val context = LocalContext.current
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val triggerFromOverlay by CaptureRepository.triggerBatchOcr.collectAsStateWithLifecycle()
+
+  val isDark = when (uiState.themeMode) {
+    AppThemeMode.DARK -> true
+    AppThemeMode.LIGHT -> false
+    AppThemeMode.AUTO -> isSystemInDarkTheme()
+  }
+
+  val bgColor = if (isDark) Color(0xFF0B1120) else Color(0xFFF1F5F9)
+  val cardColor = if (isDark) Color(0xFF1E293B) else Color.White
+  val textPrimary = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+  val textHeading = if (isDark) Color(0xFF93C5FD) else Color(0xFF1E3A5F)
+  val textMuted = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
+  val borderColor = if (isDark) Color(0xFF334155) else Color(0xFFCBD5E1)
+  val badgeBg = if (isDark) Color(0xFF1E3A8A) else Color(0xFFEFF6FF)
+  val badgeFg = if (isDark) Color(0xFFDBEAFE) else Color(0xFF1E40AF)
 
   var menuExpanded by remember { mutableStateOf(false) }
   var activeDialog by remember { mutableStateOf<InfoDialogType?>(null) }
@@ -128,8 +150,11 @@ fun MainScreen(
         putExtra(FloatingCaptureService.EXTRA_RESULT_CODE, result.resultCode)
         putExtra(FloatingCaptureService.EXTRA_DATA, result.data)
         putExtra(FloatingCaptureService.EXTRA_SKIP_DUPLICATES, uiState.skipDuplicates)
+        putExtra(FloatingCaptureService.EXTRA_INTERVAL_MS, uiState.autoIntervalMs)
       }
       ContextCompat.startForegroundService(context, svcIntent)
+      // Automatically minimize app so user goes straight back to Brave / PDF viewer
+      (context as? Activity)?.moveTaskToBack(true)
     }
   }
 
@@ -161,11 +186,11 @@ fun MainScreen(
 
   Scaffold(
     modifier = modifier.fillMaxSize(),
-    containerColor = SlateBg,
+    containerColor = bgColor,
     topBar = {
       TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(
-          containerColor = NavyDark,
+          containerColor = Color(0xFF0F172A),
           titleContentColor = Color.White
         ),
         title = {
@@ -179,11 +204,24 @@ fun MainScreen(
           }
         },
         actions = {
+          TextButton(onClick = viewModel::cycleThemeMode) {
+            Text(
+              uiState.themeMode.label,
+              color = Color(0xFF93C5FD),
+              fontWeight = FontWeight.SemiBold,
+              fontSize = 12.5.sp
+            )
+          }
           Box {
             TextButton(onClick = { menuExpanded = true }) {
               Text("Menu ▾", color = Color.White, fontWeight = FontWeight.SemiBold)
             }
             DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+              DropdownMenuItem(
+                text = { Text("Theme: Auto / Light / Dark (${uiState.themeMode.label})") },
+                onClick = { menuExpanded = false; viewModel.cycleThemeMode() }
+              )
+              HorizontalDivider()
               DropdownMenuItem(
                 text = { Text("About") },
                 onClick = { menuExpanded = false; activeDialog = InfoDialogType.ABOUT }
@@ -217,46 +255,56 @@ fun MainScreen(
     ) {
       // Card 1: Floating Screen Capture over Browsers / Viewers
       Card(
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, borderColor),
         shape = RoundedCornerShape(10.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = Modifier.fillMaxWidth()
       ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Text(
-            "1. Floating Screen Capture (Over Brave, Chrome & Viewers)",
+            "1. Floating Screen Capture (Over Brave & Viewers)",
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
-            color = NavySection
+            color = textHeading
           )
           Text(
-            "Launches a draggable bubble on top of any app. Tap Snap per page or Auto 2s while scrolling, then tap OCR to extract all pages.",
-            fontSize = 12.5.sp,
-            color = Color(0xFF475569)
+            "Minimizes automatically to your viewer with a draggable Snap / Auto bubble.",
+            fontSize = 12.sp,
+            color = textMuted
           )
           Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(
-              checked = uiState.skipDuplicates,
-              onCheckedChange = viewModel::setSkipDuplicates
-            )
-            Text("Auto-skip duplicate pages", fontSize = 13.sp)
+            Checkbox(checked = uiState.skipDuplicates, onCheckedChange = viewModel::setSkipDuplicates)
+            Text("Auto-skip duplicate pages", fontSize = 13.sp, color = textPrimary)
+          }
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Text("Auto interval:", fontSize = 12.5.sp, color = textMuted)
+            listOf(1500L to "1.5s", 2000L to "2s", 3500L to "3.5s").forEach { (ms, lbl) ->
+              FilterChip(
+                selected = uiState.autoIntervalMs == ms,
+                onClick = { viewModel.setAutoIntervalMs(ms) },
+                label = { Text(lbl, fontSize = 12.sp) }
+              )
+            }
           }
           Button(
             onClick = { startFloatingCaptureFlow() },
-            colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
             shape = RoundedCornerShape(8.dp),
             modifier = Modifier.fillMaxWidth()
           ) {
-            Text("Start Floating Screen Capture Bubble", fontWeight = FontWeight.SemiBold)
+            Text("Start Floating Screen Capture Bubble", color = Color.White, fontWeight = FontWeight.SemiBold)
           }
         }
       }
 
-      // Card 2: Batch Images & Multi-Page PDF Queue
+      // Card 2: Batch Images & Multi-Page PDF Queue + Thumbnail Preview
       Card(
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, borderColor),
         shape = RoundedCornerShape(10.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = Modifier.fillMaxWidth()
       ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -269,15 +317,12 @@ fun MainScreen(
               "2. Batch Images & Multi-Page PDF",
               fontWeight = FontWeight.Bold,
               fontSize = 14.sp,
-              color = NavySection
+              color = textHeading
             )
-            Surface(
-              color = Color(0xFFEFF6FF),
-              shape = RoundedCornerShape(99.dp)
-            ) {
+            Surface(color = badgeBg, shape = RoundedCornerShape(99.dp)) {
               Text(
-                "Queued: ${uiState.queueCount}",
-                color = Color(0xFF1E40AF),
+                "Queued: ${uiState.pages.size}",
+                color = badgeFg,
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -295,42 +340,99 @@ fun MainScreen(
               modifier = Modifier.weight(1f),
               shape = RoundedCornerShape(8.dp)
             ) {
-              Text("+ Pick Images")
+              Text("+ Pick Images", color = textPrimary)
             }
             OutlinedButton(
               onClick = { pdfPicker.launch(arrayOf("application/pdf")) },
               modifier = Modifier.weight(1f),
               shape = RoundedCornerShape(8.dp)
             ) {
-              Text("+ Pick PDF")
+              Text("+ Pick PDF", color = textPrimary)
+            }
+          }
+
+          // Thumbnail strip of queued pages with remove 'x' button
+          if (uiState.pages.isNotEmpty()) {
+            LazyRow(
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              contentPadding = PaddingValues(vertical = 4.dp)
+            ) {
+              itemsIndexed(uiState.pages) { idx, page ->
+                Box(
+                  modifier = Modifier
+                    .width(74.dp)
+                    .height(96.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xFF0F172A))
+                ) {
+                  if (!page.bitmap.isRecycled) {
+                    Image(
+                      bitmap = page.bitmap.asImageBitmap(),
+                      contentDescription = page.label,
+                      contentScale = ContentScale.Crop,
+                      modifier = Modifier.fillMaxSize()
+                    )
+                  }
+                  Text(
+                    "${idx + 1}",
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                      .align(Alignment.BottomStart)
+                      .background(Color(0xAA0F172A), RoundedCornerShape(topEnd = 4.dp))
+                      .padding(horizontal = 5.dp, vertical = 2.dp)
+                  )
+                  Surface(
+                    onClick = { viewModel.removePageAt(idx) },
+                    color = Color(0xCCDC2626),
+                    shape = CircleShape,
+                    modifier = Modifier
+                      .align(Alignment.TopEnd)
+                      .padding(3.dp)
+                      .size(20.dp)
+                  ) {
+                    Box(contentAlignment = Alignment.Center) {
+                      Text("×", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                  }
+                }
+              }
             }
           }
 
           Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = uiState.upscale2x, onCheckedChange = viewModel::setUpscale2x)
-            Text("2x Upscale for sharp small text", fontSize = 12.5.sp)
+            Text("2x Upscale", fontSize = 12.5.sp, color = textPrimary)
+            Spacer(modifier = Modifier.width(8.dp))
+            Checkbox(checked = uiState.stripWatermarks, onCheckedChange = viewModel::setStripWatermarks)
+            Text("Remove headers (3+)", fontSize = 12.5.sp, color = textPrimary)
           }
           Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = uiState.stripWatermarks, onCheckedChange = viewModel::setStripWatermarks)
-            Text("Auto-remove repeated headers (3+ pages)", fontSize = 12.5.sp)
+            Checkbox(checked = uiState.autoResetQueue, onCheckedChange = viewModel::setAutoResetQueue)
+            Text("Auto-reset queue after OCR", fontSize = 12.5.sp, color = textPrimary)
+          }
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = uiState.appendOutput, onCheckedChange = viewModel::setAppendOutput)
+            Text("Append to existing text", fontSize = 12.5.sp, color = textPrimary)
           }
 
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
               onClick = { viewModel.runBatchOcr(context) },
-              enabled = uiState.queueCount > 0 && !uiState.isProcessing,
-              colors = ButtonDefaults.buttonColors(containerColor = BrandTeal),
+              enabled = uiState.pages.isNotEmpty() && !uiState.isProcessing,
+              colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
               shape = RoundedCornerShape(8.dp),
               modifier = Modifier.weight(1f)
             ) {
-              Text("OCR Queue & Copy")
+              Text("OCR Queue & Copy", color = Color.White)
             }
             OutlinedButton(
-              onClick = { viewModel.clearQueue() },
-              enabled = uiState.queueCount > 0 && !uiState.isProcessing,
+              onClick = viewModel::clearQueue,
+              enabled = uiState.pages.isNotEmpty() && !uiState.isProcessing,
               shape = RoundedCornerShape(8.dp)
             ) {
-              Text("Clear")
+              Text("Clear Queue", color = textPrimary)
             }
           }
         }
@@ -340,33 +442,46 @@ fun MainScreen(
         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
       }
 
-      // Status Banner
-      Text(
-        uiState.statusText + if (uiState.progressText.isNotEmpty()) " (${uiState.progressText})" else "",
-        fontSize = 12.5.sp,
-        color = Color(0xFF334155),
-        fontWeight = FontWeight.Medium
-      )
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Text(
+          uiState.statusText + if (uiState.progressText.isNotEmpty()) " (${uiState.progressText})" else "",
+          fontSize = 12.sp,
+          color = textMuted,
+          fontWeight = FontWeight.Medium,
+          modifier = Modifier.weight(1f)
+        )
+        if (uiState.pages.isNotEmpty() || uiState.outputText.isNotEmpty()) {
+          TextButton(onClick = viewModel::resetSession) {
+            Text("Reset All", color = Color(0xFFEF4444), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+          }
+        }
+      }
 
       // Card 3: Output Editor & Export
       Card(
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, borderColor),
         shape = RoundedCornerShape(10.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = Modifier.fillMaxWidth()
       ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          val lineCount = if (uiState.outputText.isEmpty()) 0 else uiState.outputText.lines().size
           Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
           ) {
             Text(
               "Extracted Text (Auto-Copied)",
               fontWeight = FontWeight.Bold,
               fontSize = 13.5.sp,
-              color = NavySection
+              color = textHeading
             )
-            Text("${uiState.outputText.length} chars", fontSize = 12.sp, color = Color(0xFF64748B))
+            Text("${uiState.outputText.length} chars • $lineCount lines", fontSize = 11.5.sp, color = textMuted)
           }
 
           OutlinedTextField(
@@ -374,21 +489,45 @@ fun MainScreen(
             onValueChange = viewModel::updateOutputText,
             modifier = Modifier
               .fillMaxWidth()
-              .heightIn(min = 220.dp, max = 380.dp),
-            textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.5.sp),
-            placeholder = { Text("Extracted text from all pages will appear here...") }
+              .heightIn(min = 210.dp, max = 360.dp),
+            textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.5.sp, color = textPrimary),
+            colors = OutlinedTextFieldDefaults.colors(
+              focusedBorderColor = Color(0xFF3B82F6),
+              unfocusedBorderColor = borderColor,
+              focusedTextColor = textPrimary,
+              unfocusedTextColor = textPrimary
+            ),
+            placeholder = { Text("Extracted text from all pages will appear here...", color = textMuted) }
           )
 
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
               onClick = { viewModel.copyToClipboard(context) },
               enabled = uiState.outputText.isNotBlank(),
-              colors = ButtonDefaults.buttonColors(containerColor = BrandGreen),
+              colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
               shape = RoundedCornerShape(8.dp),
               modifier = Modifier.weight(1f)
             ) {
-              Text("Copy All")
+              Text("Copy All", color = Color.White)
             }
+            OutlinedButton(
+              onClick = viewModel::cleanOutputText,
+              enabled = uiState.outputText.isNotBlank(),
+              shape = RoundedCornerShape(8.dp)
+            ) {
+              Text("Clean", color = textPrimary)
+            }
+            OutlinedButton(
+              onClick = viewModel::clearOutputText,
+              enabled = uiState.outputText.isNotBlank(),
+              border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
+              shape = RoundedCornerShape(8.dp)
+            ) {
+              Text("Clear", color = Color(0xFFEF4444))
+            }
+          }
+
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(
               onClick = {
                 val share = Intent(Intent.ACTION_SEND).apply {
@@ -398,16 +537,18 @@ fun MainScreen(
                 context.startActivity(Intent.createChooser(share, "Share Extracted Text"))
               },
               enabled = uiState.outputText.isNotBlank(),
+              modifier = Modifier.weight(1f),
               shape = RoundedCornerShape(8.dp)
             ) {
-              Text("Share")
+              Text("Share", color = textPrimary)
             }
             OutlinedButton(
               onClick = { saveTxtLauncher.launch("extracted-pages.txt") },
               enabled = uiState.outputText.isNotBlank(),
+              modifier = Modifier.weight(1f),
               shape = RoundedCornerShape(8.dp)
             ) {
-              Text("Save .txt")
+              Text("Save .txt", color = textPrimary)
             }
           }
         }
@@ -417,44 +558,49 @@ fun MainScreen(
   }
 
   activeDialog?.let { dlgType ->
-    InfoModalDialog(type = dlgType, onDismiss = { activeDialog = null })
+    InfoModalDialog(
+      type = dlgType,
+      isDark = isDark,
+      onDismiss = { activeDialog = null }
+    )
   }
 }
 
 @Composable
-private fun InfoModalDialog(type: InfoDialogType, onDismiss: () -> Unit) {
+private fun InfoModalDialog(type: InfoDialogType, isDark: Boolean, onDismiss: () -> Unit) {
   val (title, body) = when (type) {
     InfoDialogType.ABOUT -> "About Multi-Page Screen OCR" to """
-      Multi-Page Screen & Image OCR Extractor (Android v1.0.0)
+      Multi-Page Screen & Image OCR Extractor (Android v1.1.0)
 
       • 100% Offline OCR powered by Google ML Kit Text Recognition (runs on-device with zero internet or API keys).
+      • Auto / Light / Dark Theme synced with Android system mode.
       • Floating Screen Capture Bubble lets you snap multiple pages across Brave, Chrome, slides, or any viewer in one session.
-      • Built-in Multi-Page PDF Renderer extracts text from all PDF pages in one batch.
-      • 2x Bicubic upscaling, (Y, X) coordinate layout reconstruction, and automatic repeated-header/watermark removal across 3+ pages.
+      • Built-in Multi-Page PDF Renderer extracts text from up to 50 PDF pages in one batch.
+      • 2x upscaling, (Y, X) coordinate layout reconstruction, Clean Formatting, Clear Text & automatic queue reset.
 
       License: MIT License (Open Source)
     """.trimIndent()
 
     InfoDialogType.GUIDE -> "How to Use" to """
       1. Capture from Brave / Any App (Floating Bubble):
-      • Tap 'Start Floating Screen Capture Bubble'.
-      • Allow 'Display over other apps' and Screen Capture permission.
-      • Switch to Brave/PDF viewer: tap 'Snap' on each page (or 'Auto 2s' while scrolling), then tap 'OCR (N)' to extract & auto-copy all pages!
+      • Choose Auto interval (1.5s / 2s / 3.5s) and tap 'Start Floating Screen Capture Bubble'.
+      • Grant Overlay & Screen Capture permissions — the app automatically steps back to your viewer.
+      • Tap 'Snap' per page (feel gentle vibration) or 'Auto' while scrolling, then tap 'OCR (N)'!
 
       2. Batch Images or PDF:
-      • Tap '+ Pick Images' to select 5–50 screenshots at once, then tap 'OCR Queue & Copy'.
-      • Or tap '+ Pick PDF' to render and OCR up to 50 PDF pages automatically.
+      • Tap '+ Pick Images' or '+ Pick PDF', inspect thumbnails (tap × to remove any), then tap 'OCR Queue & Copy'.
+      • Queue resets cleanly after OCR finishes. Use 'Clean' to tidy spacing or 'Clear' to wipe output.
     """.trimIndent()
 
     InfoDialogType.HELP -> "Help & Support" to """
       Maintainer: Rahul Patel
       Support Email: pr918120@gmail.com
       GitHub: https://github.com/rawh00l/multi-page-screen-ocr
-      Version: v1.0.0 (MIT License)
+      Version: v1.1.0 (MIT License)
 
       Troubleshooting:
       • Floating bubble not appearing? Enable 'Display over other apps' in Android Settings for this app.
-      • Auto-capture skipping pages? Turn off 'Auto-skip duplicate pages' or scroll slightly slower.
+      • Auto-capture skipping pages? Turn off 'Auto-skip duplicate pages' or pick 3.5s interval.
       • Bug reports: Email pr918120@gmail.com with your Android version and steps to reproduce.
     """.trimIndent()
 
@@ -474,10 +620,22 @@ private fun InfoModalDialog(type: InfoDialogType, onDismiss: () -> Unit) {
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(title, fontWeight = FontWeight.Bold, color = NavySection) },
+    containerColor = if (isDark) Color(0xFF1E293B) else Color.White,
+    title = {
+      Text(
+        title,
+        fontWeight = FontWeight.Bold,
+        color = if (isDark) Color(0xFF93C5FD) else Color(0xFF1E3A5F)
+      )
+    },
     text = {
       Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-        Text(body, fontSize = 13.5.sp, lineHeight = 20.sp, color = Color(0xFF334155))
+        Text(
+          body,
+          fontSize = 13.5.sp,
+          lineHeight = 20.sp,
+          color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF334155)
+        )
       }
     },
     confirmButton = {

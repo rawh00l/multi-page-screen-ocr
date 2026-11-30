@@ -226,6 +226,34 @@ function Remove-RepeatedWatermarks {
     return $cleaned
 }
 
+function Clean-ExtractedText {
+    param([string]$Text)
+    if ([string]::IsNullOrWhiteSpace($Text)) { return "" }
+    $lines = $Text -split "\r?\n"
+    $out = New-Object System.Collections.Generic.List[string]
+    $blankRun = 0
+    foreach ($raw in $lines) {
+        $t = ($raw -replace "[ \t]{2,}", " ").Trim()
+        if ($t -eq "") {
+            $blankRun++
+            if ($blankRun -le 1 -and $out.Count -gt 0) { $out.Add("") }
+        } else {
+            $blankRun = 0
+            $out.Add($t)
+        }
+    }
+    return (($out -join [Environment]::NewLine).Trim())
+}
+
+function Get-WindowsSystemDarkMode {
+    try {
+        $val = Get-ItemPropertyValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" -Name "AppsUseLightTheme" -ErrorAction Stop
+        return ($val -eq 0)
+    } catch {
+        return $false
+    }
+}
+
 function Capture-ScreenRegion {
     param([System.Drawing.Rectangle]$Rect)
     $bmp = New-Object System.Drawing.Bitmap($Rect.Width, $Rect.Height)

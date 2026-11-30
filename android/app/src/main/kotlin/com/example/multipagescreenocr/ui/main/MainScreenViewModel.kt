@@ -1,10 +1,11 @@
 package com.example.multipagescreenocr.ui.main
 
+import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.multipagescreenocr.data.CaptureRepository
 import com.example.multipagescreenocr.ocr.CapturedPage
@@ -12,23 +13,34 @@ import com.example.multipagescreenocr.ocr.OcrEngineCore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+enum class AppThemeMode(val label: String) {
+  AUTO("Auto"),
+  LIGHT("Light"),
+  DARK("Dark")
+}
+
 data class OcrUiState(
-  val queueCount: Int = 0,
+  val pages: List<CapturedPage> = emptyList(),
   val isProcessing: Boolean = false,
   val progressText: String = "",
   val statusText: String = "Ready. Start Floating Capture over any app, or pick Images / PDF.",
   val outputText: String = "",
   val upscale2x: Boolean = true,
   val stripWatermarks: Boolean = true,
-  val skipDuplicates: Boolean = true
+  val skipDuplicates: Boolean = true,
+  val autoResetQueue: Boolean = true,
+  val appendOutput: Boolean = false,
+  val autoIntervalMs: Long = 2000L,
+  val themeMode: AppThemeMode = AppThemeMode.AUTO
 )
 
-class MainScreenViewModel : ViewModel() {
+class MainScreenViewModel(application: Application) : AndroidViewModel(application) {
+
+  private val prefs = application.getSharedPreferences("ocr_prefs", Context.MODE_PRIVATE)
 
   private val _isProcessing = MutableStateFlow(false)
   private val _progressText = MutableStateFlow("")
@@ -37,6 +49,13 @@ class MainScreenViewModel : ViewModel() {
   private val _upscale2x = MutableStateFlow(true)
   private val _stripWatermarks = MutableStateFlow(true)
   private val _skipDuplicates = MutableStateFlow(true)
+  private val _autoResetQueue = MutableStateFlow(true)
+  private val _appendOutput = MutableStateFlow(false)
+  private val _autoIntervalMs = MutableStateFlow(2000L)
+  private val _themeMode = MutableStateFlow(
+    runCatching { AppThemeMode.valueOf(prefs.getString("theme", "AUTO") ?: "AUTO") }
+      .getOrDefault(AppThemeMode.AUTO)
+  )
 
   val uiState: StateFlow<OcrUiState> = combine(
     CaptureRepository.pages,
@@ -46,41 +65,78 @@ class MainScreenViewModel : ViewModel() {
     _outputText,
     _upscale2x,
     _stripWatermarks,
-    _skipDuplicates
+    _skipDuplicates,
+    _autoResetQueue,
+    _appendOutput,
+    _autoIntervalMs,
+    _themeMode
   ) { arr ->
     @Suppress("UNCHECKED_CAST")
-    val pages = arr[0] as List<CapturedPage>
     OcrUiState(
-      queueCount = pages.size,
+      pages = arr[0] as List<CapturedPage>,
       isProcessing = arr[1] as Boolean,
       progressText = arr[2] as String,
       statusText = arr[3] as String,
       outputText = arr[4] as String,
       upscale2x = arr[5] as Boolean,
       stripWatermarks = arr[6] as Boolean,
-      skipDuplicates = arr[7] as Boolean
+      skipDuplicates = arr[7] as Boolean,
+      autoResetQueue = arr[8] as Boolean,
+      appendOutput = arr[9] as Boolean,
+      autoIntervalMs = arr[10] as Long,
+      themeMode = arr[11] as AppThemeMode
     )
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OcrUiState())
-
-  init {
-    viewModelScope.launch {
-      CaptureRepository.triggerBatchOcr.collect { shouldRun ->
-        if (shouldRun) {
-          CaptureRepository.consumeBatchOcrTrigger()
-          // Run OCR automatically when user taps Done in floating bubble
-        }
-      }
-    }
-  }
 
   fun setUpscale2x(enabled: Boolean) { _upscale2x.value = enabled }
   fun setStripWatermarks(enabled: Boolean) { _stripWatermarks.value = enabled }
   fun setSkipDuplicates(enabled: Boolean) { _skipDuplicates.value = enabled }
+  fun setAutoResetQueue(enabled: Boolean) { _autoResetQueue.value = enabled }
+  fun setAppendOutput(enabled: Boolean) { _appendOutput.value = enabled }
+  fun setAutoIntervalMs(ms: Long) { _autoIntervalMs.value = ms }
   fun updateOutputText(text: String) { _outputText.value = text }
+
+  fun cycleThemeMode() {
+    val next = when (_themeMode.value) {
+      AppThemeMode.AUTO -> AppThemeMode.LIGHT
+      AppThemeMode.LIGHT -> AppThemeMode.DARK
+      AppThemeMode.DARK -> AppThemeMode.AUTO
+    }
+    _themeMode.value = next
+    prefs.edit().putString("theme", next.name).apply()
+  }
+
+  fun setThemeMode(mode: AppThemeMode) {
+    _themeMode.value = mode
+    prefs.edit().putString("theme", mode.name).apply()
+  }
+
+  fun removePageAt(index: Int) {
+    CaptureRepository.removePageAt(index)
+    _statusText.value = "Removed page. Remaining in queue: ${CaptureRepository.pages.value.size}"
+  }
 
   fun clearQueue() {
     CaptureRepository.clearPages()
     _statusText.value = "Queue cleared."
+  }
+
+  fun clearOutputText() {
+    _outputText.value = ""
+    _statusText.value = "Output text cleared."
+  }
+
+  fun cleanOutputText() {
+    if (_outputText.value.isBlank()) return
+    _outputText.value = OcrEngineCore.cleanExtractedText(_outputText.value)
+    _statusText.value = "Cleaned extra spaces and blank lines."
+  }
+
+  fun resetSession() {
+    CaptureRepository.clearPages()
+    _outputText.value = ""
+    _progressText.value = ""
+    _statusText.value = "Session reset. Ready for new pages!"
   }
 
   fun addImages(context: Context, uris: List<Uri>) {
@@ -97,7 +153,7 @@ class MainScreenViewModel : ViewModel() {
           loaded.add(CapturedPage("Image ${base + idx + 1}", bmp))
         }
         CaptureRepository.addPages(loaded)
-        _statusText.value = "Added ${loaded.size} image(s) to queue. Tap 'OCR All & Copy'."
+        _statusText.value = "Added ${loaded.size} image(s) to queue. Tap 'OCR Queue & Copy'."
       } catch (t: Throwable) {
         _statusText.value = "Error loading images: ${t.message}"
       } finally {
@@ -162,11 +218,21 @@ class MainScreenViewModel : ViewModel() {
       rawTexts
     }
 
-    val combined = OcrEngineCore.formatCombinedOutput(labels, cleaned)
-    _outputText.value = combined
-    if (combined.isNotBlank()) {
-      copyToClipboard(context, combined)
-      _statusText.value = "Done! Extracted ${pages.size} page(s) and copied ALL text to Clipboard."
+    val newCombined = OcrEngineCore.formatCombinedOutput(labels, cleaned)
+    val finalOutput = if (_appendOutput.value && _outputText.value.isNotBlank()) {
+      "${_outputText.value.trimEnd()}\n\n$newCombined"
+    } else {
+      newCombined
+    }
+    _outputText.value = finalOutput
+
+    if (_autoResetQueue.value) {
+      CaptureRepository.clearPages()
+    }
+
+    if (finalOutput.isNotBlank()) {
+      copyToClipboard(context, finalOutput)
+      _statusText.value = "Done! Extracted ${pages.size} page(s) & copied to Clipboard."
     } else {
       _statusText.value = "Finished OCR on ${pages.size} page(s), but no text was detected."
     }

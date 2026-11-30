@@ -139,6 +139,23 @@ object OcrEngineCore {
     return sb.toString().trim()
   }
 
+  fun cleanExtractedText(text: String): String {
+    if (text.isBlank()) return ""
+    val out = mutableListOf<String>()
+    var blankRun = 0
+    for (raw in text.lines()) {
+      val t = raw.trim().replace(Regex("""[ \t]{2,}"""), " ")
+      if (t.isEmpty()) {
+        blankRun++
+        if (blankRun <= 1 && out.isNotEmpty()) out.add("")
+      } else {
+        blankRun = 0
+        out.add(t)
+      }
+    }
+    return out.joinToString("\n").trim()
+  }
+
   fun upscaleForOcr(bitmap: Bitmap, scale: Float = 2f, maxDim: Int = 3200): Bitmap {
     val newW = (bitmap.width * scale).toInt()
     val newH = (bitmap.height * scale).toInt()

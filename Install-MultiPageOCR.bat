@@ -9,11 +9,12 @@ copy /Y "%~dp0MultiPageOCR.ps1" "%INSTALL_DIR%\" >nul
 copy /Y "%~dp0ocr-core.ps1" "%INSTALL_DIR%\" >nul
 copy /Y "%~dp0Launch-MultiPageOCR.bat" "%INSTALL_DIR%\" >nul
 copy /Y "%~dp0Uninstall-MultiPageOCR.bat" "%INSTALL_DIR%\" >nul
+if exist "%~dp0app-icon.ico" copy /Y "%~dp0app-icon.ico" "%INSTALL_DIR%\" >nul
 if exist "%~dp0README.md" copy /Y "%~dp0README.md" "%INSTALL_DIR%\" >nul
 if exist "%~dp0PRIVACY.md" copy /Y "%~dp0PRIVACY.md" "%INSTALL_DIR%\" >nul
 if exist "%~dp0LICENSE" copy /Y "%~dp0LICENSE" "%INSTALL_DIR%\" >nul
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $targets = @([Environment]::GetFolderPath('Desktop'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'Multi-Page Screen OCR')); foreach ($t in $targets) { if (-not (Test-Path $t)) { New-Item -ItemType Directory -Path $t -Force | Out-Null }; $s = $ws.CreateShortcut((Join-Path $t 'Multi-Page Screen OCR.lnk')); $s.TargetPath = 'powershell.exe'; $s.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"' + $env:INSTALL_DIR + '\MultiPageOCR.ps1\"'; $s.WorkingDirectory = $env:INSTALL_DIR; $s.IconLocation = 'shell32.dll,22'; $s.Description = 'Multi-Page Screen & Image OCR Extractor'; $s.Save() }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $ico = Join-Path $env:INSTALL_DIR 'app-icon.ico'; $targets = @([Environment]::GetFolderPath('Desktop'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'Multi-Page Screen OCR')); foreach ($t in $targets) { if (-not (Test-Path $t)) { New-Item -ItemType Directory -Path $t -Force | Out-Null }; $s = $ws.CreateShortcut((Join-Path $t 'Multi-Page Screen OCR.lnk')); $s.TargetPath = 'powershell.exe'; $s.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"' + $env:INSTALL_DIR + '\MultiPageOCR.ps1\"'; $s.WorkingDirectory = $env:INSTALL_DIR; $s.IconLocation = if (Test-Path $ico) { $ico } else { 'shell32.dll,22' }; $s.Description = 'Multi-Page Screen & Image OCR Extractor'; $s.Save() }"
 
 echo.
 echo Installed successfully to: %INSTALL_DIR%

@@ -13,30 +13,32 @@ A fast, offline, zero-dependency Windows desktop utility that overcomes the sing
 
 ## Key Features
 
+- **Auto / Light / Dark Theme:** Follows Windows/Android system theme in `Auto` mode or lets you switch manually anytime (persisted across launches).
+- **Clean & Clear Output Controls:** One-tap **Clear Text**, **Clean Formatting**, **Append Mode**, and **Auto-reset queue after OCR** so consecutive batches start cleanly.
 - **Auto Multi-Page Capture:** Select a screen region once, set page count or enable **Auto-detect total pages (capture until end)**, choose a page-turn action (`Page Down`, `Right Arrow`, `Down Arrow`, `Spacebar`, or `Mouse Wheel Scroll Down`), and let the tool capture every page automatically.
 - **Manual Multi-Snap & File Batch Queue:** Snap irregular pages manually, paste screenshots from Clipboard, or load multiple `.png` / `.jpg` / `.bmp` files and OCR them all in order.
 - **2x Bicubic Upscaling:** Doubles image resolution before OCR for higher accuracy on small fonts, options, and subscripts.
 - **Coordinate-Sorted Layout Reconstruction:** Groups OCR words by visual `(Y, X)` coordinates so numbered questions and multi-column tables stay properly aligned.
 - **Auto-Watermark / Footer Filter:** Automatically strips lines repeated identically across 3 or more pages.
 - **Local PNG Archiving:** Optionally saves clean page PNGs under `captures/` for reviewing visual diagrams and equations.
-- **In-App Help & Legal Dialogs:** Built-in *About*, *How to Use*, and *Privacy & Terms* dialogs directly inside the GUI.
+- **In-App Help & Legal Dialogs:** Built-in *About*, *How to Use*, *Help & Support*, and *Privacy & Terms* dialogs inside `Menu ▾`.
 
 ---
 
 ## Download & Quick Start (Windows & Android)
 
 ### Option A: Windows 10/11 — Direct Download & 1-Click Install
-1. Download **[Multi-Page-Screen-OCR-v1.0.0-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.0.0/Multi-Page-Screen-OCR-v1.0.0-win.zip)** from [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest).
+1. Download **[Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest/download/Multi-Page-Screen-OCR-win.zip)** from [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest).
 2. Extract the ZIP folder.
 3. Double-click **`Install-MultiPageOCR.bat`** to install to `%LOCALAPPDATA%\MultiPageScreenOCR` and add **Desktop + Start Menu** shortcuts *(or double-click **`Launch-MultiPageOCR.bat`** to run portably without installing)*.
 
 ### Option B: Android 8.0+ — Direct APK Download
-1. Download **[MultiPageScreenOCR-v1.0.0-android.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.0.0/MultiPageScreenOCR-v1.0.0-android.apk)** on your phone from [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest).
+1. Download **[MultiPageScreenOCR-android.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest/download/MultiPageScreenOCR-android.apk)** on your phone from [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest).
 2. Open the `.apk` to install (allow *Install unknown apps* if prompted).
 3. **Android Capabilities:**
-   - **Floating Screen Capture Bubble** over Brave, Chrome, or any viewer (`Snap` per page or `Auto 2s` while scrolling, with duplicate-page skipping).
-   - **Multi-Image Batch Picker** (`PickMultipleVisualMedia`) + **Built-in Multi-Page PDF Renderer** (`PdfRenderer`).
-   - **100% Offline On-Device OCR** via Google ML Kit + 2x upscaling + `(Y, X)` layout sorting + repeated watermark filter + Copy All / Share / Save `.txt`.
+   - **Floating Screen Capture Bubble** over Brave, Chrome, or any viewer (`Snap` per page with haptic feedback, or `Auto` `1.5s / 2s / 3.5s` while scrolling, with duplicate-page skipping).
+   - **Thumbnail Queue Strip** with individual `×` remove, **Multi-Image Batch Picker** (`PickMultipleVisualMedia`), and **Built-in Multi-Page PDF Renderer** (`PdfRenderer`).
+   - **100% Offline On-Device OCR** via Google ML Kit + Auto/Light/Dark theme + Clean/Clear/Append/Auto-reset + Copy All / Share / Save `.txt`.
 
 ### Option C: Run Windows Version From Source
 - Windows 10 or Windows 11 with PowerShell 5.1+ (built-in)

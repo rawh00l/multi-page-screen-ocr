@@ -1,5 +1,5 @@
-﻿# Multi-Page Screen & Image OCR Extractor (Modern WPF Edition)
-# DPI-safe, responsive Windows 10/11 desktop app powered by Windows.Media.Ocr
+﻿# Multi-Page Screen & Image OCR Extractor (Modern WPF Edition v1.1)
+# DPI-safe, Auto/Light/Dark themed Windows 10/11 desktop app powered by Windows.Media.Ocr
 
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName PresentationFramework
@@ -12,12 +12,30 @@ Add-Type -AssemblyName WindowsBase
 
 $script:OcrEngine = Get-WindowsOcrEngine
 if (-not $script:OcrEngine) {
-    [System.Windows.MessageBox]::Show("Windows OCR Engine could not be initialized on this system.", "Error", "OK", "Error") | Out-Null
+    [System.Windows.Forms.MessageBox]::Show("Windows OCR Engine could not be initialized on this system.", "Error", "OK", "Error") | Out-Null
     exit 1
 }
 
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+
+# Persist lightweight preferences (Theme: Auto | Light | Dark)
+$script:ConfigDir = Join-Path $env:LOCALAPPDATA "MultiPageScreenOCR"
+$script:ConfigPath = Join-Path $script:ConfigDir "settings.json"
+$script:ThemeMode = "Auto"
+if (Test-Path $script:ConfigPath) {
+    try {
+        $cfg = Get-Content -Raw $script:ConfigPath | ConvertFrom-Json
+        if ($cfg.theme -in @("Auto", "Light", "Dark")) { $script:ThemeMode = $cfg.theme }
+    } catch {}
+}
+
+function Save-AppSettings {
+    try {
+        if (-not (Test-Path $script:ConfigDir)) { New-Item -ItemType Directory -Path $script:ConfigDir -Force | Out-Null }
+        @{ theme = $script:ThemeMode } | ConvertTo-Json | Set-Content -Path $script:ConfigPath -Encoding UTF8
+    } catch {}
+}
 
 # ==================== REGION SNIP OVERLAY ====================
 function Select-ScreenRegion {
@@ -99,17 +117,29 @@ function Select-ScreenRegion {
 }
 
 # ==================== WPF XAML MAIN WINDOW ====================
-[xml]$xaml = @"
+[xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Multi-Page Screen &amp; Image OCR Extractor"
-        Width="1060" Height="760" MinWidth="900" MinHeight="640"
+        Width="1080" Height="780" MinWidth="920" MinHeight="660"
         WindowStartupLocation="CenterScreen"
-        Background="#F1F5F9" FontFamily="Segoe UI" UseLayoutRounding="True">
+        Background="{DynamicResource AppBg}" Foreground="{DynamicResource TextPrimary}"
+        FontFamily="Segoe UI" UseLayoutRounding="True">
   <Window.Resources>
+    <SolidColorBrush x:Key="AppBg" Color="#F1F5F9"/>
+    <SolidColorBrush x:Key="CardBg" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="SubBg" Color="#F8FAFC"/>
+    <SolidColorBrush x:Key="InputBg" Color="#FAFAFA"/>
+    <SolidColorBrush x:Key="BorderBrushCol" Color="#CBD5E1"/>
+    <SolidColorBrush x:Key="TextPrimary" Color="#0F172A"/>
+    <SolidColorBrush x:Key="TextHeading" Color="#1E3A5F"/>
+    <SolidColorBrush x:Key="TextMuted" Color="#475569"/>
+    <SolidColorBrush x:Key="BadgeBg" Color="#EFF6FF"/>
+    <SolidColorBrush x:Key="BadgeFg" Color="#1E40AF"/>
+
     <Style x:Key="CardStyle" TargetType="Border">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCol}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="Padding" Value="16,12"/>
@@ -120,9 +150,9 @@ function Select-ScreenRegion {
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="BorderBrush" Value="#CBD5E1"/>
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="Foreground" Value="#0F172A"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCol}"/>
+      <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
@@ -132,10 +162,10 @@ function Select-ScreenRegion {
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="bd" Property="Opacity" Value="0.9"/>
+                <Setter TargetName="bd" Property="Opacity" Value="0.88"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="bd" Property="Opacity" Value="0.5"/>
+                <Setter TargetName="bd" Property="Opacity" Value="0.45"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -162,6 +192,11 @@ function Select-ScreenRegion {
       <Setter Property="BorderBrush" Value="#172E4D"/>
       <Setter Property="Foreground" Value="#FFFFFF"/>
     </Style>
+    <Style x:Key="BtnDanger" TargetType="Button" BasedOn="{StaticResource BtnBase}">
+      <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+      <Setter Property="BorderBrush" Value="#FCA5A5"/>
+      <Setter Property="Foreground" Value="#DC2626"/>
+    </Style>
     <Style x:Key="BtnNav" TargetType="Button" BasedOn="{StaticResource BtnBase}">
       <Setter Property="Background" Value="#334155"/>
       <Setter Property="BorderBrush" Value="#475569"/>
@@ -172,9 +207,14 @@ function Select-ScreenRegion {
     <Style x:Key="InputBox" TargetType="TextBox">
       <Setter Property="Padding" Value="8,5"/>
       <Setter Property="FontSize" Value="13"/>
-      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCol}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style TargetType="CheckBox">
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
     </Style>
   </Window.Resources>
 
@@ -200,20 +240,23 @@ function Select-ScreenRegion {
           </Border>
           <StackPanel>
             <TextBlock Text="Multi-Page Screen &amp; Image OCR Extractor" Foreground="White" FontSize="16" FontWeight="Bold"/>
-            <TextBlock Text="Offline Windows WinRT OCR  •  2x Bicubic Upscale  •  Layout Reconstruction" Foreground="#94A3B8" FontSize="12"/>
+            <TextBlock Text="Offline Windows WinRT OCR  •  2x Upscale  •  Layout Reconstruction" Foreground="#94A3B8" FontSize="12"/>
           </StackPanel>
         </StackPanel>
-        <Button x:Name="BtnMenu" Grid.Column="1" Content="Menu  ▾" Style="{StaticResource BtnNav}" VerticalAlignment="Center" Padding="14,6">
-          <Button.ContextMenu>
-            <ContextMenu x:Name="HeaderContextMenu" FontFamily="Segoe UI" FontSize="13">
-              <MenuItem x:Name="MenuAbout" Header="About"/>
-              <MenuItem x:Name="MenuGuide" Header="How to Use"/>
-              <MenuItem x:Name="MenuHelp" Header="Help &amp; Support"/>
-              <Separator/>
-              <MenuItem x:Name="MenuPrivacy" Header="Privacy Policy &amp; Terms"/>
-            </ContextMenu>
-          </Button.ContextMenu>
-        </Button>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="BtnTheme" Content="Theme: Auto" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
+          <Button x:Name="BtnMenu" Content="Menu  ▾" Style="{StaticResource BtnNav}" Padding="14,6">
+            <Button.ContextMenu>
+              <ContextMenu x:Name="HeaderContextMenu" FontFamily="Segoe UI" FontSize="13">
+                <MenuItem x:Name="MenuAbout" Header="About"/>
+                <MenuItem x:Name="MenuGuide" Header="How to Use"/>
+                <MenuItem x:Name="MenuHelp" Header="Help &amp; Support"/>
+                <Separator/>
+                <MenuItem x:Name="MenuPrivacy" Header="Privacy Policy &amp; Terms"/>
+              </ContextMenu>
+            </Button.ContextMenu>
+          </Button>
+        </StackPanel>
       </Grid>
     </Border>
 
@@ -221,7 +264,7 @@ function Select-ScreenRegion {
     <Border Grid.Row="1" Style="{StaticResource CardStyle}" Margin="16,12,16,8">
       <StackPanel>
         <TextBlock Text="1. Auto Multi-Page Capture (Online PDFs, Slides &amp; Scrollable Pages)"
-                   FontWeight="Bold" FontSize="13.5" Foreground="#1E3A5F" Margin="0,0,0,10"/>
+                   FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource TextHeading}" Margin="0,0,0,10"/>
 
         <Grid Margin="0,0,0,10">
           <Grid.ColumnDefinitions>
@@ -230,9 +273,9 @@ function Select-ScreenRegion {
             <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
           <Button x:Name="BtnRegion" Grid.Column="0" Content="Select Slide / PDF Area" Style="{StaticResource BtnPrimary}"/>
-          <Border Grid.Column="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6"
+          <Border Grid.Column="1" Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="6"
                   Padding="10,5" Margin="12,0" VerticalAlignment="Center">
-            <TextBlock x:Name="LblRegion" Text="Area: Full Primary Screen" Foreground="#334155" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="LblRegion" Text="Area: Full Primary Screen" Foreground="{DynamicResource TextMuted}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
           </Border>
           <StackPanel Grid.Column="2" Orientation="Vertical" VerticalAlignment="Center">
             <CheckBox x:Name="ChkDuplicateStop" Content="Auto-stop when page stops changing" IsChecked="True" FontSize="12.5" Margin="0,0,0,3"/>
@@ -251,10 +294,10 @@ function Select-ScreenRegion {
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
-          <TextBlock Grid.Column="0" Text="Pages:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,8,0"/>
+          <TextBlock Grid.Column="0" Text="Pages:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
           <TextBox x:Name="TxtPages" Grid.Column="1" Text="5" Style="{StaticResource InputBox}" Margin="0,0,16,0"/>
 
-          <TextBlock Grid.Column="2" Text="Next-Page Action:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,8,0"/>
+          <TextBlock Grid.Column="2" Text="Next-Page Action:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
           <ComboBox x:Name="CmbAction" Grid.Column="3" SelectedIndex="0" FontSize="13" Padding="8,5" Margin="0,0,16,0">
             <ComboBoxItem Content="Page Down ({PGDN})"/>
             <ComboBoxItem Content="Right Arrow ({RIGHT})"/>
@@ -263,7 +306,7 @@ function Select-ScreenRegion {
             <ComboBoxItem Content="Mouse Wheel Scroll Down"/>
           </ComboBox>
 
-          <TextBlock Grid.Column="4" Text="Wait (ms):" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,8,0"/>
+          <TextBlock Grid.Column="4" Text="Wait (ms):" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
           <TextBox x:Name="TxtDelay" Grid.Column="5" Text="1200" Style="{StaticResource InputBox}" Margin="0,0,16,0"/>
 
           <Button x:Name="BtnAutoCapture" Grid.Column="7" Content="Start Auto-Capture + OCR (3s delay)" Style="{StaticResource BtnSuccess}" Padding="18,8"/>
@@ -275,7 +318,7 @@ function Select-ScreenRegion {
     <Border Grid.Row="2" Style="{StaticResource CardStyle}" Margin="16,0,16,8">
       <StackPanel>
         <TextBlock Text="2. Manual Multi-Snap, Clipboard &amp; Image Files Queue"
-                   FontWeight="Bold" FontSize="13.5" Foreground="#1E3A5F" Margin="0,0,0,10"/>
+                   FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource TextHeading}" Margin="0,0,0,10"/>
         <Grid Margin="0,0,0,8">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto"/>
@@ -290,23 +333,27 @@ function Select-ScreenRegion {
           <Button x:Name="BtnPasteAdd" Grid.Column="1" Content="+ Paste Clipboard Image" Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
           <Button x:Name="BtnLoadFiles" Grid.Column="2" Content="+ Load Image Files..." Style="{StaticResource BtnBase}"/>
 
-          <Border Grid.Column="4" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="12" Padding="12,4" Margin="0,0,10,0" VerticalAlignment="Center">
-            <TextBlock x:Name="LblQueue" Text="Queued: 0" FontWeight="Bold" Foreground="#1E40AF" FontSize="12.5"/>
+          <Border Grid.Column="4" Background="{DynamicResource BadgeBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="12" Padding="12,4" Margin="0,0,10,0" VerticalAlignment="Center">
+            <TextBlock x:Name="LblQueue" Text="Queued: 0" FontWeight="Bold" Foreground="{DynamicResource BadgeFg}" FontSize="12.5"/>
           </Border>
           <Button x:Name="BtnRunQueue" Grid.Column="5" Content="OCR Queue &amp; Copy" Style="{StaticResource BtnTeal}" Margin="0,0,8,0"/>
-          <Button x:Name="BtnClearQueue" Grid.Column="6" Content="Clear" Style="{StaticResource BtnBase}"/>
+          <Button x:Name="BtnClearQueue" Grid.Column="6" Content="Clear Queue" Style="{StaticResource BtnBase}"/>
         </Grid>
 
         <Grid>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
-          <CheckBox x:Name="ChkStripWatermarks" Grid.Column="0" Content="Auto-remove repeated headers/watermarks across 3+ pages" IsChecked="True" FontSize="12.5" Margin="0,0,20,0" VerticalAlignment="Center"/>
-          <CheckBox x:Name="ChkSavePngs" Grid.Column="1" Content="Save captured page PNGs in captures/ (for diagrams)" IsChecked="True" FontSize="12.5" VerticalAlignment="Center"/>
-          <Button x:Name="BtnOpenCaptures" Grid.Column="3" Content="Open captures/ Folder" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12"/>
+          <CheckBox x:Name="ChkStripWatermarks" Grid.Column="0" Content="Remove repeated headers (3+ pages)" IsChecked="True" FontSize="12" Margin="0,0,14,0" VerticalAlignment="Center"/>
+          <CheckBox x:Name="ChkSavePngs" Grid.Column="1" Content="Save PNGs" IsChecked="True" FontSize="12" Margin="0,0,14,0" VerticalAlignment="Center"/>
+          <CheckBox x:Name="ChkAutoResetQueue" Grid.Column="2" Content="Auto-reset queue after OCR" IsChecked="True" FontSize="12" Margin="0,0,14,0" VerticalAlignment="Center"/>
+          <CheckBox x:Name="ChkAppendMode" Grid.Column="3" Content="Append to output" IsChecked="False" FontSize="12" VerticalAlignment="Center"/>
+          <Button x:Name="BtnOpenCaptures" Grid.Column="5" Content="Open captures/" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12"/>
         </Grid>
       </StackPanel>
     </Border>
@@ -319,25 +366,28 @@ function Select-ScreenRegion {
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <DockPanel Grid.Row="0" Margin="0,0,0,6">
-          <TextBlock Text="Extracted Text Output (Auto-copied to Clipboard)" FontWeight="Bold" FontSize="13" Foreground="#1E3A5F"/>
-          <TextBlock x:Name="LblStats" Text="0 chars" HorizontalAlignment="Right" Foreground="#64748B" FontSize="12"/>
+          <TextBlock Text="Extracted Text Output (Auto-copied to Clipboard)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextHeading}"/>
+          <TextBlock x:Name="LblStats" Text="0 chars • 0 lines" HorizontalAlignment="Right" Foreground="{DynamicResource TextMuted}" FontSize="12"/>
         </DockPanel>
         <TextBox x:Name="TxtOut" Grid.Row="1" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                  HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="13" Padding="10"
-                 BorderBrush="#CBD5E1" BorderThickness="1" Background="#FAFAFA"/>
+                 Background="{DynamicResource InputBg}" Foreground="{DynamicResource TextPrimary}"
+                 BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1"/>
       </Grid>
     </Border>
 
     <!-- Bottom Status & Actions -->
-    <Border Grid.Row="4" Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="0,1,0,0" Padding="16,10">
+    <Border Grid.Row="4" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="0,1,0,0" Padding="16,10">
       <Grid>
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*"/>
           <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
         <TextBlock x:Name="LblStatus" Text="Ready. Select your PDF/slide area, configure pages, and click Start Auto-Capture."
-                   VerticalAlignment="Center" Foreground="#475569" FontSize="12.5" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+                   VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12.5" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
         <StackPanel Grid.Column="1" Orientation="Horizontal">
+          <Button x:Name="BtnCleanText" Content="Clean Formatting" Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
+          <Button x:Name="BtnClearText" Content="Clear Text" Style="{StaticResource BtnDanger}" Margin="0,0,8,0"/>
           <Button x:Name="BtnCopyAll" Content="Copy All Text" Style="{StaticResource BtnDark}" Margin="0,0,8,0"/>
           <Button x:Name="BtnSaveTxt" Content="Save .txt..." Style="{StaticResource BtnBase}"/>
         </StackPanel>
@@ -345,23 +395,24 @@ function Select-ScreenRegion {
     </Border>
   </Grid>
 </Window>
-"@
+'@
 
 $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
+$iconFile = Join-Path $PSScriptRoot "app-icon.ico"
+if (Test-Path $iconFile) {
+    try {
+        $window.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create([Uri]::new($iconFile))
+    } catch {}
+}
 
 # Bind named elements
+$BtnTheme         = $window.FindName("BtnTheme")
 $BtnMenu          = $window.FindName("BtnMenu")
 $HeaderMenu       = $BtnMenu.ContextMenu
 $BtnAbout         = $HeaderMenu.Items[0]
 $BtnGuide         = $HeaderMenu.Items[1]
 $BtnHelp          = $HeaderMenu.Items[2]
 $BtnPrivacy       = $HeaderMenu.Items[4]
-
-$BtnMenu.Add_Click({
-    $HeaderMenu.PlacementTarget = $BtnMenu
-    $HeaderMenu.Placement = [System.Windows.Controls.Primitives.PlacementMode]::Bottom
-    $HeaderMenu.IsOpen = $true
-})
 $BtnRegion        = $window.FindName("BtnRegion")
 $LblRegion        = $window.FindName("LblRegion")
 $ChkDuplicateStop = $window.FindName("ChkDuplicateStop")
@@ -378,14 +429,76 @@ $BtnRunQueue      = $window.FindName("BtnRunQueue")
 $BtnClearQueue    = $window.FindName("BtnClearQueue")
 $ChkStripWatermarks = $window.FindName("ChkStripWatermarks")
 $ChkSavePngs      = $window.FindName("ChkSavePngs")
+$ChkAutoResetQueue = $window.FindName("ChkAutoResetQueue")
+$ChkAppendMode    = $window.FindName("ChkAppendMode")
 $BtnOpenCaptures  = $window.FindName("BtnOpenCaptures")
 $LblStats         = $window.FindName("LblStats")
 $TxtOut           = $window.FindName("TxtOut")
 $LblStatus        = $window.FindName("LblStatus")
+$BtnCleanText     = $window.FindName("BtnCleanText")
+$BtnClearText     = $window.FindName("BtnClearText")
 $BtnCopyAll       = $window.FindName("BtnCopyAll")
 $BtnSaveTxt       = $window.FindName("BtnSaveTxt")
 
 $LblRegion.Text = "Area: Full Primary Screen ($($script:SelectedRegion.Width)x$($script:SelectedRegion.Height))"
+
+function Set-ThemeBrush {
+    param([string]$Key, [string]$Hex)
+    $color = [System.Windows.Media.ColorConverter]::ConvertFromString($Hex)
+    $window.Resources[$Key] = New-Object System.Windows.Media.SolidColorBrush($color)
+}
+
+function Apply-Theme {
+    param([string]$Mode)
+    $script:ThemeMode = $Mode
+    $BtnTheme.Content = "Theme: $Mode"
+    $isDark = switch ($Mode) {
+        "Dark"  { $true }
+        "Light" { $false }
+        default { Get-WindowsSystemDarkMode }
+    }
+    if ($isDark) {
+        Set-ThemeBrush "AppBg"          "#0B1120"
+        Set-ThemeBrush "CardBg"         "#1E293B"
+        Set-ThemeBrush "SubBg"          "#0F172A"
+        Set-ThemeBrush "InputBg"        "#0F172A"
+        Set-ThemeBrush "BorderBrushCol" "#334155"
+        Set-ThemeBrush "TextPrimary"    "#F1F5F9"
+        Set-ThemeBrush "TextHeading"    "#93C5FD"
+        Set-ThemeBrush "TextMuted"      "#94A3B8"
+        Set-ThemeBrush "BadgeBg"        "#1E3A8A"
+        Set-ThemeBrush "BadgeFg"        "#DBEAFE"
+    } else {
+        Set-ThemeBrush "AppBg"          "#F1F5F9"
+        Set-ThemeBrush "CardBg"         "#FFFFFF"
+        Set-ThemeBrush "SubBg"          "#F8FAFC"
+        Set-ThemeBrush "InputBg"        "#FAFAFA"
+        Set-ThemeBrush "BorderBrushCol" "#CBD5E1"
+        Set-ThemeBrush "TextPrimary"    "#0F172A"
+        Set-ThemeBrush "TextHeading"    "#1E3A5F"
+        Set-ThemeBrush "TextMuted"      "#475569"
+        Set-ThemeBrush "BadgeBg"        "#EFF6FF"
+        Set-ThemeBrush "BadgeFg"        "#1E40AF"
+    }
+    Save-AppSettings
+}
+
+Apply-Theme $script:ThemeMode
+
+$BtnTheme.Add_Click({
+    $next = switch ($script:ThemeMode) {
+        "Auto"  { "Light" }
+        "Light" { "Dark" }
+        default { "Auto" }
+    }
+    Apply-Theme $next
+})
+
+$BtnMenu.Add_Click({
+    $HeaderMenu.PlacementTarget = $BtnMenu
+    $HeaderMenu.Placement = [System.Windows.Controls.Primitives.PlacementMode]::Bottom
+    $HeaderMenu.IsOpen = $true
+})
 
 # ==================== FORMATTED WPF INFO DIALOG ====================
 function Show-FormattedDialog {
@@ -412,10 +525,10 @@ function Show-FormattedDialog {
         <TextBlock x:Name="DlgSubtitle" Text="" Foreground="#94A3B8" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"/>
       </StackPanel>
     </Border>
-    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="16">
+    <ScrollViewer x:Name="DlgScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="16">
       <StackPanel x:Name="ContentHost"/>
     </ScrollViewer>
-    <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="0,1,0,0" Padding="16,10">
+    <Border x:Name="DlgFooter" Grid.Row="2" Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="0,1,0,0" Padding="16,10">
       <Button x:Name="BtnCloseDlg" Content="Close" HorizontalAlignment="Right" Padding="18,6" FontWeight="SemiBold" Cursor="Hand"/>
     </Border>
   </Grid>
@@ -426,12 +539,20 @@ function Show-FormattedDialog {
     $dlg.FindName("DlgTitle").Text = $Title
     $dlg.FindName("DlgSubtitle").Text = $Subtitle
     if ($window -and $window.IsVisible) { $dlg.Owner = $window }
-    $hostPanel = $dlg.FindName("ContentHost")
 
+    $isDark = ($script:ThemeMode -eq "Dark") -or ($script:ThemeMode -eq "Auto" -and (Get-WindowsSystemDarkMode))
+    $conv = [System.Windows.Media.BrushConverter]::new()
+    if ($isDark) {
+        $dlg.Background = $conv.ConvertFromString("#0B1120")
+        $dlg.FindName("DlgFooter").Background = $conv.ConvertFromString("#1E293B")
+        $dlg.FindName("DlgFooter").BorderBrush = $conv.ConvertFromString("#334155")
+    }
+
+    $hostPanel = $dlg.FindName("ContentHost")
     foreach ($sec in $Sections) {
         $card = New-Object System.Windows.Controls.Border
-        $card.Background = [System.Windows.Media.Brushes]::White
-        $card.BorderBrush = ([System.Windows.Media.BrushConverter]::new()).ConvertFromString("#CBD5E1")
+        $card.Background = $conv.ConvertFromString($(if ($isDark) { "#1E293B" } else { "#FFFFFF" }))
+        $card.BorderBrush = $conv.ConvertFromString($(if ($isDark) { "#334155" } else { "#CBD5E1" }))
         $card.BorderThickness = New-Object System.Windows.Thickness(1)
         $card.CornerRadius = New-Object System.Windows.CornerRadius(6)
         $card.Padding = New-Object System.Windows.Thickness(14, 10, 14, 10)
@@ -442,7 +563,7 @@ function Show-FormattedDialog {
         $hdr.Text = $sec.Heading
         $hdr.FontWeight = [System.Windows.FontWeights]::Bold
         $hdr.FontSize = 13.5
-        $hdr.Foreground = ([System.Windows.Media.BrushConverter]::new()).ConvertFromString("#1E3A5F")
+        $hdr.Foreground = $conv.ConvertFromString($(if ($isDark) { "#93C5FD" } else { "#1E3A5F" }))
         $hdr.Margin = New-Object System.Windows.Thickness(0, 0, 0, 6)
         $sp.Children.Add($hdr) | Out-Null
 
@@ -451,7 +572,7 @@ function Show-FormattedDialog {
         $body.TextWrapping = [System.Windows.TextWrapping]::Wrap
         $body.FontSize = 13
         $body.LineHeight = 20
-        $body.Foreground = ([System.Windows.Media.BrushConverter]::new()).ConvertFromString("#334155")
+        $body.Foreground = $conv.ConvertFromString($(if ($isDark) { "#E2E8F0" } else { "#334155" }))
         $sp.Children.Add($body) | Out-Null
 
         $card.Child = $sp
@@ -467,6 +588,18 @@ function Show-FormattedDialog {
 # ==================== HELPERS ====================
 function Update-QueueUI {
     $LblQueue.Text = "Queued: $($script:Queue.Count)"
+}
+
+function Update-OutputStats {
+    $txt = $TxtOut.Text
+    $lines = if ([string]::IsNullOrEmpty($txt)) { 0 } else { ($txt -split "\r?\n").Count }
+    $LblStats.Text = "$($txt.Length) chars • $lines lines"
+}
+
+function Clear-QueueInternal {
+    foreach ($q in $script:Queue) { $q.Bitmap.Dispose() }
+    $script:Queue.Clear()
+    Update-QueueUI
 }
 
 function Pump-UI {
@@ -516,11 +649,20 @@ function Run-OcrOnQueue {
         }
         $null = $sb.AppendLine("")
     }
-    $combined = $sb.ToString().Trim()
-    $TxtOut.Text = $combined
-    $LblStats.Text = "$($combined.Length) chars"
-    if (-not [string]::IsNullOrWhiteSpace($combined)) {
-        [System.Windows.Forms.Clipboard]::SetText($combined)
+    $newText = $sb.ToString().Trim()
+    if ($ChkAppendMode.IsChecked -and -not [string]::IsNullOrWhiteSpace($TxtOut.Text)) {
+        $TxtOut.Text = ($TxtOut.Text.TrimEnd() + [Environment]::NewLine + [Environment]::NewLine + $newText)
+    } else {
+        $TxtOut.Text = $newText
+    }
+    Update-OutputStats
+
+    if ($ChkAutoResetQueue.IsChecked) {
+        Clear-QueueInternal
+    }
+
+    if (-not [string]::IsNullOrWhiteSpace($TxtOut.Text)) {
+        [System.Windows.Forms.Clipboard]::SetText($TxtOut.Text)
         $extra = if ($sessionDir) { " PNGs saved in captures/." } else { "" }
         $LblStatus.Text = "Done! Extracted $total page(s) and copied ALL text to Clipboard.$extra"
     } else {
@@ -537,9 +679,7 @@ $ChkAutoDetectEnd.Add_Unchecked({
     $TxtPages.IsEnabled = $true
 })
 
-$TxtOut.Add_TextChanged({
-    $LblStats.Text = "$($TxtOut.Text.Length) chars"
-})
+$TxtOut.Add_TextChanged({ Update-OutputStats })
 
 $BtnRegion.Add_Click({
     $window.WindowState = "Minimized"
@@ -564,9 +704,7 @@ $BtnAutoCapture.Add_Click({
     $mode = $CmbAction.SelectedIndex
     $rect = $script:SelectedRegion
 
-    foreach ($q in $script:Queue) { $q.Bitmap.Dispose() }
-    $script:Queue.Clear()
-    Update-QueueUI
+    Clear-QueueInternal
 
     $window.WindowState = "Minimized"
     Start-Sleep -Seconds 3
@@ -652,9 +790,7 @@ $BtnLoadFiles.Add_Click({
 $BtnRunQueue.Add_Click({ Run-OcrOnQueue })
 
 $BtnClearQueue.Add_Click({
-    foreach ($q in $script:Queue) { $q.Bitmap.Dispose() }
-    $script:Queue.Clear()
-    Update-QueueUI
+    Clear-QueueInternal
     $LblStatus.Text = "Queue cleared."
 })
 
@@ -662,6 +798,20 @@ $BtnOpenCaptures.Add_Click({
     $capDir = Join-Path $PSScriptRoot "captures"
     if (-not (Test-Path $capDir)) { New-Item -ItemType Directory -Path $capDir -Force | Out-Null }
     Start-Process explorer.exe $capDir
+})
+
+$BtnCleanText.Add_Click({
+    if (-not [string]::IsNullOrWhiteSpace($TxtOut.Text)) {
+        $TxtOut.Text = Clean-ExtractedText -Text $TxtOut.Text
+        Update-OutputStats
+        $LblStatus.Text = "Cleaned extra spaces and blank lines."
+    }
+})
+
+$BtnClearText.Add_Click({
+    $TxtOut.Clear()
+    Update-OutputStats
+    $LblStatus.Text = "Output cleared. Ready for next capture."
 })
 
 $BtnCopyAll.Add_Click({
@@ -683,14 +833,14 @@ $BtnSaveTxt.Add_Click({
 })
 
 $BtnAbout.Add_Click({
-    Show-FormattedDialog -Title "About Multi-Page Screen & Image OCR Extractor" -Subtitle "Windows 10/11 Offline Batch OCR Utility (MIT License)" -Sections @(
+    Show-FormattedDialog -Title "About Multi-Page Screen & Image OCR Extractor" -Subtitle "Windows 10/11 Offline Batch OCR Utility v1.1 (MIT License)" -Sections @(
         @{
             Heading = "Purpose"
             Body = "Built-in screen text extractors only read a single visible frame. This tool captures multi-page slides, scrolling web documents, or image queues in one batch and copies all extracted text to your Clipboard."
         },
         @{
             Heading = "Key Engineering Features"
-            Body = "• Native Microsoft Windows.Media.Ocr engine (zero external downloads).`n• 2x High-Quality Bicubic upscaling for sharper small options and symbols.`n• Coordinate-sorted (Y, X) layout reconstruction to preserve line alignment.`n• Auto-detect end mode (stops automatically when consecutive frames match).`n• Automatic repeated-header/watermark filter across 3+ pages.`n• Optional PNG archiving in captures/ for reviewing diagrams and equations."
+            Body = "• Native Microsoft Windows.Media.Ocr engine (zero external downloads).`n• Auto / Light / Dark themes synced with Windows personalization.`n• 2x High-Quality Bicubic upscaling + Coordinate-sorted (Y, X) layout reconstruction.`n• Auto-detect end mode + Automatic repeated-header/watermark filter.`n• Clean Formatting, Clear Text, Append mode & Auto-reset queue."
         }
     )
 })
@@ -699,11 +849,11 @@ $BtnGuide.Add_Click({
     Show-FormattedDialog -Title "How to Use — Step-by-Step Guide" -Subtitle "Auto-Capture for Online PDFs / Slides & Manual Image Queue" -Sections @(
         @{
             Heading = "Method A: Auto Multi-Page Capture (Browser PDFs & Slides)"
-            Body = "1. Open your document/slides in Brave, Chrome, or Edge and zoom out slightly (Ctrl + -) so one full page fits comfortably.`n2. Click 'Select Slide / PDF Area' and drag a rectangle strictly over the content area.`n3. Set 'Pages' (or tick 'Auto-detect total pages') and choose 'Next-Page Action' (Page Down, Right Arrow, or Mouse Wheel Scroll Down).`n4. Click 'Start Auto-Capture + OCR (3s delay)' and switch to your browser within 3 seconds.`n5. When done, all pages are extracted and automatically copied to your Clipboard."
+            Body = "1. Open your document/slides in Brave, Chrome, or Edge and zoom out slightly (Ctrl + -) so one full page fits comfortably.`n2. Click 'Select Slide / PDF Area' and drag a rectangle strictly over the content area.`n3. Set 'Pages' (or tick 'Auto-detect total pages') and choose 'Next-Page Action'.`n4. Click 'Start Auto-Capture + OCR (3s delay)' and switch to your browser within 3 seconds."
         },
         @{
-            Heading = "Method B: Manual Multi-Snap & Image Files Queue"
-            Body = "• Click '+ Snap Area (3s delay)' repeatedly while scrolling manually.`n• Or use '+ Paste Clipboard Image' / '+ Load Image Files...' to batch-OCR existing screenshots.`n• Click 'OCR Queue & Copy' to combine every page into Clipboard."
+            Heading = "Method B: Manual Queue, Clean & Append"
+            Body = "• Use '+ Snap Area (3s delay)', '+ Paste Clipboard Image', or '+ Load Image Files...' to queue pages.`n• Use 'Clean Formatting' to tidy spacing, 'Clear Text' to wipe output, and 'Theme' to toggle Auto / Light / Dark."
         }
     )
 })
@@ -726,10 +876,10 @@ $BtnPrivacy.Add_Click({
 })
 
 $BtnHelp.Add_Click({
-    Show-FormattedDialog -Title "Help, Troubleshooting & Support" -Subtitle "v1.0.0 • Support Contact: pr918120@gmail.com" -Sections @(
+    Show-FormattedDialog -Title "Help, Troubleshooting & Support" -Subtitle "v1.1.0 • Support Contact: pr918120@gmail.com" -Sections @(
         @{
             Heading = "Contact & Support"
-            Body = "Maintainer: Rahul Patel`nSupport Email: pr918120@gmail.com`nGitHub: https://github.com/rawh00l/multi-page-screen-ocr`nVersion: v1.0.0 (MIT License)`n`nFor bug reports or feature requests, email pr918120@gmail.com or open a GitHub Issue with your Windows version, browser/viewer name, and a brief description of the issue."
+            Body = "Maintainer: Rahul Patel`nSupport Email: pr918120@gmail.com`nGitHub: https://github.com/rawh00l/multi-page-screen-ocr`nVersion: v1.1.0 (MIT License)`n`nFor bug reports or feature requests, email pr918120@gmail.com or open a GitHub Issue with your Windows version, browser/viewer name, and a brief description of the issue."
         },
         @{
             Heading = "Common Troubleshooting (FAQs)"
@@ -739,7 +889,7 @@ $BtnHelp.Add_Click({
 })
 
 $window.Add_Closed({
-    foreach ($q in $script:Queue) { $q.Bitmap.Dispose() }
+    Clear-QueueInternal
 })
 
 [void]$window.ShowDialog()

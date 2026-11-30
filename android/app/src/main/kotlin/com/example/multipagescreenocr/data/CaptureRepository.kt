@@ -22,6 +22,15 @@ object CaptureRepository {
     _pages.update { it + page }
   }
 
+  fun removePageAt(index: Int) {
+    _pages.update { list ->
+      if (index !in list.indices) return@update list
+      val removed = list[index]
+      if (!removed.bitmap.isRecycled) removed.bitmap.recycle()
+      list.toMutableList().apply { removeAt(index) }
+    }
+  }
+
   fun clearPages() {
     val current = _pages.value
     _pages.value = emptyList()
