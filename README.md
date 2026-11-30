@@ -23,13 +23,17 @@ A fast, offline, zero-dependency Windows desktop utility that overcomes the sing
 
 ---
 
-## Quick Start
+## Download & Quick Start (Windows 10/11)
 
-### Requirements
+### Option A: Direct Download & 1-Click Install (Recommended)
+1. Download **[Multi-Page-Screen-OCR-v1.0.0-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.0.0/Multi-Page-Screen-OCR-v1.0.0-win.zip)** from [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest).
+2. Extract the ZIP folder.
+3. Double-click **`Install-MultiPageOCR.bat`** to install to `%LOCALAPPDATA%\MultiPageScreenOCR` and add **Desktop + Start Menu** shortcuts *(or double-click **`Launch-MultiPageOCR.bat`** to run portably without installing)*.
+
+### Option B: Run From Source
 - Windows 10 or Windows 11 with PowerShell 5.1+ (built-in)
 - English (or user profile) Windows OCR language pack installed (default on Windows 10/11)
 
-### Launch
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File ".\MultiPageOCR.ps1"
 ```
@@ -40,8 +44,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\MultiPageOCR.ps1"
 
 ```text
 multi-page-ocr/
-├── MultiPageOCR.ps1             # WinForms GUI, region selector overlay & batch queue
+├── MultiPageOCR.ps1             # WinForms/WPF GUI, region selector overlay & batch queue
 ├── ocr-core.ps1                 # WinRT OcrEngine bridge, 2x upscale, layout sort & watermark filter
+├── Install-MultiPageOCR.bat     # 1-click Windows installer (Desktop + Start Menu shortcuts)
+├── Launch-MultiPageOCR.bat      # Portable 1-click launcher
+├── Uninstall-MultiPageOCR.bat   # Clean uninstaller
 ├── tests/
 │   └── ocr.test.ps1             # Automated syntax, OCR & watermark filter verification
 ├── README.md
