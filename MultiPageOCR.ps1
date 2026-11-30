@@ -379,12 +379,13 @@ function Show-FormattedDialog {
     param(
         [string]$Title,
         [string]$Subtitle,
-        [hashtable[]]$Sections
+        [hashtable[]]$Sections,
+        [switch]$NoShow
     )
-    [xml]$dlgXml = @"
+    [xml]$dlgXml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="$Title" Width="680" Height="500" MinWidth="520" MinHeight="380"
+        Title="Info" Width="680" Height="500" MinWidth="520" MinHeight="380"
         WindowStartupLocation="CenterOwner" Background="#F1F5F9" FontFamily="Segoe UI">
   <Grid>
     <Grid.RowDefinitions>
@@ -394,8 +395,8 @@ function Show-FormattedDialog {
     </Grid.RowDefinitions>
     <Border Grid.Row="0" Background="#0F172A" Padding="18,12">
       <StackPanel>
-        <TextBlock Text="$Title" Foreground="White" FontSize="15.5" FontWeight="Bold"/>
-        <TextBlock Text="$Subtitle" Foreground="#94A3B8" FontSize="12" Margin="0,2,0,0"/>
+        <TextBlock x:Name="DlgTitle" Text="" Foreground="White" FontSize="15.5" FontWeight="Bold" TextWrapping="Wrap"/>
+        <TextBlock x:Name="DlgSubtitle" Text="" Foreground="#94A3B8" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"/>
       </StackPanel>
     </Border>
     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="16">
@@ -406,9 +407,12 @@ function Show-FormattedDialog {
     </Border>
   </Grid>
 </Window>
-"@
+'@
     $dlg = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $dlgXml))
-    $dlg.Owner = $window
+    $dlg.Title = $Title
+    $dlg.FindName("DlgTitle").Text = $Title
+    $dlg.FindName("DlgSubtitle").Text = $Subtitle
+    if ($window -and $window.IsVisible) { $dlg.Owner = $window }
     $hostPanel = $dlg.FindName("ContentHost")
 
     foreach ($sec in $Sections) {
@@ -443,6 +447,7 @@ function Show-FormattedDialog {
 
     $btnClose = $dlg.FindName("BtnCloseDlg")
     $btnClose.Add_Click({ $dlg.Close() })
+    if ($NoShow) { return $dlg }
     [void]$dlg.ShowDialog()
 }
 

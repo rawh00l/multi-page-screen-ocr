@@ -13,18 +13,29 @@ foreach ($file in @($multiPagePath, $ocrCorePath)) {
     }
 }
 
-# 1b. Validate WPF XAML block inside MultiPageOCR.ps1 parses cleanly
+# 1b. Validate WPF XAML block & dialog XAML (including '&' characters in titles)
 Add-Type -AssemblyName PresentationFramework
 $scriptText = Get-Content -Raw -Path $multiPagePath
 if ($scriptText -match '(?s)\[xml\]\$xaml\s*=\s*@"\r?\n(.*?)\r?\n"@') {
     [xml]$parsedXaml = $Matches[1]
     $wpfWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $parsedXaml))
-    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnPrivacy")) {
+    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnPrivacy") -or -not $wpfWin.FindName("BtnHelp")) {
         throw "Missing expected WPF controls."
     }
     $wpfWin.Close()
 } else {
     throw "WPF XAML block not found in MultiPageOCR.ps1"
+}
+
+if ($scriptText -match '(?s)(function Show-FormattedDialog \{.*?\r?\n\})') {
+    Invoke-Expression $Matches[1]
+    $testDlg = Show-FormattedDialog -Title "About Multi-Page Screen & Image OCR" -Subtitle "Test & Support <ok>" -Sections @(@{ Heading = "H1"; Body = "Body" }) -NoShow
+    if ($testDlg.Title -ne "About Multi-Page Screen & Image OCR") {
+        throw "Dialog title assignment failed."
+    }
+    $testDlg.Close()
+} else {
+    throw "Show-FormattedDialog function not found."
 }
 
 # 2. Load core OCR module
