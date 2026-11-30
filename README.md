@@ -1,6 +1,6 @@
 # Multi-Page Screen & Image OCR Extractor (Windows)
 
-[![CI](https://github.com/USERNAME/multi-page-screen-ocr/actions/workflows/ci.yml/badge.svg)](https://github.com/USERNAME/multi-page-screen-ocr/actions/workflows/ci.yml)
+[![CI](https://github.com/rawh00l/multi-page-screen-ocr/actions/workflows/ci.yml/badge.svg)](https://github.com/rawh00l/multi-page-screen-ocr/actions/workflows/ci.yml)
 ![Platform: Windows 10/11](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6)
 ![Zero External Deps](https://img.shields.io/badge/OCR%20Engine-Windows%20Built--in%20WinRT-brightgreen)
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)

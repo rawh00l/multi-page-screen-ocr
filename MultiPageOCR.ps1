@@ -729,7 +729,7 @@ $BtnHelp.Add_Click({
     Show-FormattedDialog -Title "Help, Troubleshooting & Support" -Subtitle "v1.0.0 • Support Contact: pr918120@gmail.com" -Sections @(
         @{
             Heading = "Contact & Support"
-            Body = "Maintainer: Rahul Patel`nSupport Email: pr918120@gmail.com`nVersion: v1.0.0 (MIT License)`n`nFor bug reports or feature requests, email pr918120@gmail.com with your Windows version, browser/viewer name, and a brief description of the issue."
+            Body = "Maintainer: Rahul Patel`nSupport Email: pr918120@gmail.com`nGitHub: https://github.com/rawh00l/multi-page-screen-ocr`nVersion: v1.0.0 (MIT License)`n`nFor bug reports or feature requests, email pr918120@gmail.com or open a GitHub Issue with your Windows version, browser/viewer name, and a brief description of the issue."
         },
         @{
             Heading = "Common Troubleshooting (FAQs)"
