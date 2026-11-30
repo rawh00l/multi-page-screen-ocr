@@ -1,0 +1,57 @@
+$ErrorActionPreference = "Stop"
+
+$rootDir = Split-Path -Parent $PSScriptRoot
+$multiPagePath = Join-Path $rootDir "MultiPageOCR.ps1"
+$ocrCorePath = Join-Path $rootDir "ocr-core.ps1"
+
+# 1. Syntax check both PowerShell scripts
+foreach ($file in @($multiPagePath, $ocrCorePath)) {
+    $errors = $null
+    $null = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$errors)
+    if ($errors.Count -gt 0) {
+        throw "Syntax error in $file : $($errors[0].Message)"
+    }
+}
+
+# 2. Load core OCR module
+. $ocrCorePath
+$engine = Get-WindowsOcrEngine
+if (-not $engine) {
+    throw "Windows OCR Engine unavailable."
+}
+
+# 3. Verify 2x upscale + coordinate-sorted layout OCR
+$bmp = New-Object System.Drawing.Bitmap(700, 140)
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.Clear([System.Drawing.Color]::White)
+$font = New-Object System.Drawing.Font("Arial", 16)
+$g.DrawString("1.", $font, [System.Drawing.Brushes]::Black, 15, 20)
+$g.DrawString("Multi page OCR test", $font, [System.Drawing.Brushes]::Black, 85, 20)
+$g.DrawString("2.", $font, [System.Drawing.Brushes]::Black, 15, 70)
+$g.DrawString("Second line output", $font, [System.Drawing.Brushes]::Black, 85, 70)
+$g.Dispose()
+$font.Dispose()
+
+$ocrText = Invoke-OcrOnBitmap -Bitmap $bmp -OcrEngine $engine -Upscale2x $true
+$sig = Get-BitmapSignature -Bitmap $bmp
+$bmp.Dispose()
+
+if ([string]::IsNullOrWhiteSpace($sig)) {
+    throw "Bitmap signature returned empty."
+}
+if ($ocrText -notmatch "Multi page OCR" -or $ocrText -notmatch "Second line") {
+    throw "OCR output mismatch: $ocrText"
+}
+
+# 4. Verify repeated watermark cleaner across 3+ pages
+$cleaned = Remove-RepeatedWatermarks -PageTexts @(
+    "Question 1`nInstitute Footer 12345",
+    "Question 2`nInstitute Footer 12345",
+    "Question 3`nInstitute Footer 12345"
+) -MinPageOccurrences 3
+
+if (($cleaned -join "`n") -match "Institute Footer") {
+    throw "Repeated watermark was not removed."
+}
+
+Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

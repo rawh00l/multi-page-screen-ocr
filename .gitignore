@@ -1,0 +1,14 @@
+# Local captured screenshots (never push personal/third-party captures)
+captures/
+*.png
+*.jpg
+*.jpeg
+*.bmp
+
+# Exported text outputs
+extracted-*.txt
+*.log
+
+# OS junk
+.DS_Store
+Thumbs.db
