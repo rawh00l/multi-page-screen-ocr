@@ -8,8 +8,6 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.multipagescreenocr.BuildConfig
-import com.example.multipagescreenocr.capture.AutoScrollAccessibilityService
-import com.example.multipagescreenocr.capture.PageTurnMode
 import com.example.multipagescreenocr.data.CaptureRepository
 import com.example.multipagescreenocr.ocr.CapturedPage
 import com.example.multipagescreenocr.ocr.NormalizedRegion
@@ -31,8 +29,6 @@ enum class AppThemeMode(val label: String) {
 
 data class UpdateDialogState(
   val checking: Boolean = false,
-  val downloading: Boolean = false,
-  val downloadProgress: Int = 0,
   val availableRelease: ReleaseInfo? = null,
   val message: String? = null
 )
@@ -50,9 +46,7 @@ data class OcrUiState(
   val autoResetQueue: Boolean = true,
   val appendOutput: Boolean = false,
   val autoIntervalMs: Long = 2000L,
-  val pageTurnMode: PageTurnMode = PageTurnMode.SCROLL_DOWN,
-  val maxAutoPages: Int = 10,
-  val accessibilityConnected: Boolean = false,
+  val maxAutoPages: Int = 15,
   val themeMode: AppThemeMode = AppThemeMode.AUTO,
   val updateState: UpdateDialogState = UpdateDialogState()
 )
@@ -71,9 +65,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private val _autoResetQueue = MutableStateFlow(true)
   private val _appendOutput = MutableStateFlow(false)
   private val _autoIntervalMs = MutableStateFlow(2000L)
-  private val _pageTurnMode = MutableStateFlow(PageTurnMode.SCROLL_DOWN)
-  private val _maxAutoPages = MutableStateFlow(10)
-  private val _accessibilityConnected = MutableStateFlow(AutoScrollAccessibilityService.isServiceConnected())
+  private val _maxAutoPages = MutableStateFlow(15)
   private val _themeMode = MutableStateFlow(
     runCatching { AppThemeMode.valueOf(prefs.getString("theme", "AUTO") ?: "AUTO") }
       .getOrDefault(AppThemeMode.AUTO)
@@ -90,13 +82,9 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
   private val capturePrefsFlow = combine(
     _autoIntervalMs,
-    _pageTurnMode,
     _maxAutoPages,
-    _accessibilityConnected,
     _themeMode
-  ) { interval, mode, maxP, acc, theme ->
-    arrayOf<Any>(interval, mode, maxP, acc, theme)
-  }
+  ) { interval, maxP, theme -> Triple(interval, maxP, theme) }
 
   val uiState: StateFlow<OcrUiState> = combine(
     CaptureRepository.pages,
@@ -119,7 +107,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     @Suppress("UNCHECKED_CAST")
     val flags = arr[6] as List<Boolean>
     @Suppress("UNCHECKED_CAST")
-    val cap = arr[7] as Array<Any>
+    val cap = arr[7] as Triple<Long, Int, AppThemeMode>
     val upd = arr[8] as UpdateDialogState
 
     OcrUiState(
@@ -134,18 +122,12 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       skipDuplicates = flags[2],
       autoResetQueue = flags[3],
       appendOutput = flags[4],
-      autoIntervalMs = cap[0] as Long,
-      pageTurnMode = cap[1] as PageTurnMode,
-      maxAutoPages = cap[2] as Int,
-      accessibilityConnected = cap[3] as Boolean,
-      themeMode = cap[4] as AppThemeMode,
+      autoIntervalMs = cap.first,
+      maxAutoPages = cap.second,
+      themeMode = cap.third,
       updateState = upd
     )
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OcrUiState())
-
-  fun refreshAccessibilityStatus() {
-    _accessibilityConnected.value = AutoScrollAccessibilityService.isServiceConnected()
-  }
 
   fun setUpscale2x(enabled: Boolean) { _upscale2x.value = enabled }
   fun setStripWatermarks(enabled: Boolean) { _stripWatermarks.value = enabled }
@@ -153,7 +135,6 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   fun setAutoResetQueue(enabled: Boolean) { _autoResetQueue.value = enabled }
   fun setAppendOutput(enabled: Boolean) { _appendOutput.value = enabled }
   fun setAutoIntervalMs(ms: Long) { _autoIntervalMs.value = ms }
-  fun setPageTurnMode(mode: PageTurnMode) { _pageTurnMode.value = mode }
   fun setMaxAutoPages(pages: Int) { _maxAutoPages.value = pages.coerceIn(1, 100) }
   fun clearSelectedRegion() { CaptureRepository.setSelectedRegion(null) }
   fun updateOutputText(text: String) { _outputText.value = text }
@@ -196,11 +177,9 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     _statusText.value = "Session reset. Ready for new pages!"
   }
 
-  fun checkForUpdates(silentIfUpToDate: Boolean = false) {
+  fun checkForUpdates() {
     viewModelScope.launch {
-      if (!silentIfUpToDate) {
-        _updateState.value = UpdateDialogState(checking = true, message = "Checking GitHub Releases...")
-      }
+      _updateState.value = UpdateDialogState(checking = true, message = "Checking GitHub Releases...")
       runCatching { AppUpdater.fetchLatestRelease() }
         .onSuccess { rel ->
           val newer = AppUpdater.isNewerVersion(BuildConfig.VERSION_NAME, rel.version)
@@ -209,38 +188,23 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
               availableRelease = rel,
               message = "New version ${rel.version} is available (current: v${BuildConfig.VERSION_NAME})."
             )
-          } else if (!silentIfUpToDate) {
+          } else {
             _updateState.value = UpdateDialogState(
               message = "You are on the latest version (v${BuildConfig.VERSION_NAME})."
             )
           }
         }
         .onFailure { err ->
-          if (!silentIfUpToDate) {
-            _updateState.value = UpdateDialogState(
-              message = "Update check failed: ${err.message}"
-            )
-          }
+          _updateState.value = UpdateDialogState(
+            message = "Update check failed: ${err.message}"
+          )
         }
     }
   }
 
-  fun downloadAndInstallUpdate(context: Context, apkUrl: String) {
-    viewModelScope.launch {
-      _updateState.value = _updateState.value.copy(downloading = true, downloadProgress = 0, message = "Downloading APK...")
-      runCatching {
-        AppUpdater.downloadAndInstallApk(context, apkUrl) { pct ->
-          _updateState.value = _updateState.value.copy(downloadProgress = pct, message = "Downloading APK... $pct%")
-        }
-      }.onSuccess {
-        _updateState.value = UpdateDialogState()
-      }.onFailure { err ->
-        _updateState.value = _updateState.value.copy(
-          downloading = false,
-          message = "Download failed: ${err.message}"
-        )
-      }
-    }
+  fun openUpdateDownload(context: Context, url: String) {
+    AppUpdater.openDownloadInBrowser(context, url)
+    _updateState.value = UpdateDialogState()
   }
 
   fun dismissUpdateDialog() {

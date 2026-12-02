@@ -53,7 +53,6 @@ class FloatingCaptureService : Service() {
     const val EXTRA_DATA = "result_data"
     const val EXTRA_SKIP_DUPLICATES = "skip_duplicates"
     const val EXTRA_INTERVAL_MS = "interval_ms"
-    const val EXTRA_PAGE_TURN_MODE = "page_turn_mode"
     const val EXTRA_MAX_PAGES = "max_pages"
     const val EXTRA_OPEN_AREA_PICKER = "open_area_picker"
     private const val CHANNEL_ID = "multipage_ocr_capture"
@@ -74,7 +73,6 @@ class FloatingCaptureService : Service() {
   private var autoRunning = false
   private var skipDuplicates = true
   private var autoIntervalMs = 2000L
-  private var pageTurnMode = PageTurnMode.MANUAL
   private var maxAutoPages = 15
   private var autoCapturedCount = 0
   private var lastSig: String? = null
@@ -97,9 +95,6 @@ class FloatingCaptureService : Service() {
     val data: Intent? = intent?.getParcelableExtra(EXTRA_DATA)
     skipDuplicates = intent?.getBooleanExtra(EXTRA_SKIP_DUPLICATES, true) ?: true
     autoIntervalMs = intent?.getLongExtra(EXTRA_INTERVAL_MS, 2000L) ?: 2000L
-    pageTurnMode = runCatching {
-      PageTurnMode.valueOf(intent?.getStringExtra(EXTRA_PAGE_TURN_MODE) ?: "MANUAL")
-    }.getOrDefault(PageTurnMode.MANUAL)
     maxAutoPages = (intent?.getIntExtra(EXTRA_MAX_PAGES, 15) ?: 15).coerceIn(1, 100)
     val openAreaImmediately = intent?.getBooleanExtra(EXTRA_OPEN_AREA_PICKER, false) ?: false
 
@@ -554,18 +549,7 @@ class FloatingCaptureService : Service() {
         return@captureCurrentScreen
       }
       autoCapturedCount += 1
-
-      if (pageTurnMode != PageTurnMode.MANUAL && AutoScrollAccessibilityService.isServiceConnected()) {
-        // Turn page after brief pause, then wait autoIntervalMs before next snap
-        handler.postDelayed({
-          if (!autoRunning) return@postDelayed
-          AutoScrollAccessibilityService.performPageTurn(pageTurnMode, screenWidth, screenHeight) {
-            handler.postDelayed({ runAutoStep() }, autoIntervalMs)
-          }
-        }, 180L)
-      } else {
-        handler.postDelayed({ runAutoStep() }, autoIntervalMs)
-      }
+      handler.postDelayed({ runAutoStep() }, autoIntervalMs)
     }
   }
 
@@ -575,12 +559,7 @@ class FloatingCaptureService : Service() {
     if (autoRunning) {
       autoCapturedCount = 0
       btnAuto?.text = "Stop"
-      val modeMsg = if (pageTurnMode != PageTurnMode.MANUAL && AutoScrollAccessibilityService.isServiceConnected()) {
-        "Auto-slide + capture ON (max $maxAutoPages pages)"
-      } else {
-        "Auto-capture ON ($secLabel). Scroll pages manually!"
-      }
-      Toast.makeText(this, modeMsg, Toast.LENGTH_SHORT).show()
+      Toast.makeText(this, "Auto-snap ON ($secLabel, max $maxAutoPages). Scroll pages now!", Toast.LENGTH_SHORT).show()
       handler.postDelayed({ runAutoStep() }, 500L)
     } else {
       btnAuto?.text = "Auto $secLabel"

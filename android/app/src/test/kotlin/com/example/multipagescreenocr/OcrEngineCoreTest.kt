@@ -3,6 +3,7 @@ package com.example.multipagescreenocr
 import com.example.multipagescreenocr.ocr.OcrEngineCore
 import com.example.multipagescreenocr.ocr.OcrWordBox
 import com.example.multipagescreenocr.update.AppUpdater
+import com.example.multipagescreenocr.update.ReleaseAsset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -55,8 +56,19 @@ class OcrEngineCoreTest {
 
   @Test
   fun isNewerVersion_comparesSemverCorrectly() {
-    assertTrue(AppUpdater.isNewerVersion("1.1.0", "v1.2.0"))
-    assertFalse(AppUpdater.isNewerVersion("1.2.0", "v1.2.0"))
-    assertFalse(AppUpdater.isNewerVersion("1.2.0", "1.1.9"))
+    assertTrue(AppUpdater.isNewerVersion("1.1.0", "v1.3.0"))
+    assertFalse(AppUpdater.isNewerVersion("1.3.0", "v1.3.0"))
+    assertFalse(AppUpdater.isNewerVersion("1.3.0", "1.2.9"))
+  }
+
+  @Test
+  fun pickApkUrlForAbis_selectsMatchingAbi() {
+    val assets = listOf(
+      ReleaseAsset("MultiPageScreenOCR-armeabi-v7a.apk", "https://ex/v7a.apk"),
+      ReleaseAsset("MultiPageScreenOCR-arm64-v8a.apk", "https://ex/arm64.apk"),
+      ReleaseAsset("MultiPageScreenOCR-x86_64.apk", "https://ex/x86_64.apk")
+    )
+    assertEquals("https://ex/arm64.apk", AppUpdater.pickApkUrlForAbis(assets, listOf("arm64-v8a", "armeabi-v7a")))
+    assertEquals("https://ex/x86_64.apk", AppUpdater.pickApkUrlForAbis(assets, listOf("x86_64")))
   }
 }

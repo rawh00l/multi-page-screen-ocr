@@ -2,13 +2,15 @@ package com.example.multipagescreenocr.update
 
 import android.content.Context
 import android.content.Intent
-import androidx.core.content.FileProvider
+import android.net.Uri
+import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+
+data class ReleaseAsset(val name: String, val downloadUrl: String)
 
 data class ReleaseInfo(
   val version: String,
@@ -34,6 +36,16 @@ object AppUpdater {
     return false
   }
 
+  fun pickApkUrlForAbis(assets: List<ReleaseAsset>, supportedAbis: List<String>): String? {
+    val apks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
+    if (apks.isEmpty()) return null
+    for (abi in supportedAbis) {
+      val match = apks.firstOrNull { it.name.contains(abi, ignoreCase = true) }
+      if (match != null) return match.downloadUrl
+    }
+    return apks.first().downloadUrl
+  }
+
   suspend fun fetchLatestRelease(): ReleaseInfo = withContext(Dispatchers.IO) {
     val conn = (URL(LATEST_API).openConnection() as HttpURLConnection).apply {
       requestMethod = "GET"
@@ -51,72 +63,34 @@ object AppUpdater {
       val json = JSONObject(body)
       val tag = json.optString("tag_name", "")
       val notes = json.optString("body", "")
-      val htmlUrl = json.optString("html_url", "https://github.com/rawh00l/multi-page-screen-ocr/releases/latest")
-      var apkUrl: String? = null
+      val htmlUrl = json.optString(
+        "html_url",
+        "https://github.com/rawh00l/multi-page-screen-ocr/releases/latest"
+      )
+      val assetList = mutableListOf<ReleaseAsset>()
       val assets = json.optJSONArray("assets")
       if (assets != null) {
         for (i in 0 until assets.length()) {
           val asset = assets.getJSONObject(i)
-          val name = asset.optString("name", "")
-          if (name.endsWith(".apk", ignoreCase = true)) {
-            apkUrl = asset.optString("browser_download_url")
-            break
-          }
+          assetList.add(
+            ReleaseAsset(
+              name = asset.optString("name", ""),
+              downloadUrl = asset.optString("browser_download_url", "")
+            )
+          )
         }
       }
-      ReleaseInfo(version = tag, notes = notes, apkDownloadUrl = apkUrl, htmlUrl = htmlUrl)
+      val bestApk = pickApkUrlForAbis(assetList, Build.SUPPORTED_ABIS.toList())
+      ReleaseInfo(version = tag, notes = notes, apkDownloadUrl = bestApk, htmlUrl = htmlUrl)
     } finally {
       conn.disconnect()
     }
   }
 
-  suspend fun downloadAndInstallApk(
-    context: Context,
-    apkUrl: String,
-    onProgress: (Int) -> Unit
-  ) = withContext(Dispatchers.IO) {
-    val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-    val apkFile = File(updatesDir, "MultiPageScreenOCR-update.apk")
-    if (apkFile.exists()) apkFile.delete()
-
-    val conn = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
-      instanceFollowRedirects = true
-      connectTimeout = 15000
-      readTimeout = 30000
-      setRequestProperty("User-Agent", "MultiPageScreenOCR-Android")
+  fun openDownloadInBrowser(context: Context, url: String) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    try {
-      val total = conn.contentLength.coerceAtLeast(1)
-      conn.inputStream.use { input ->
-        apkFile.outputStream().use { output ->
-          val buf = ByteArray(16 * 1024)
-          var downloaded = 0L
-          while (true) {
-            val read = input.read(buf)
-            if (read == -1) break
-            output.write(buf, 0, read)
-            downloaded += read
-            if (conn.contentLength > 0) {
-              onProgress(((downloaded * 100) / total).toInt().coerceIn(0, 100))
-            }
-          }
-        }
-      }
-    } finally {
-      conn.disconnect()
-    }
-
-    withContext(Dispatchers.Main) {
-      val uri = FileProvider.getUriForFile(
-        context,
-        "${context.packageName}.fileprovider",
-        apkFile
-      )
-      val installIntent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, "application/vnd.android.package-archive")
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-      }
-      context.startActivity(installIntent)
-    }
+    context.startActivity(intent)
   }
 }

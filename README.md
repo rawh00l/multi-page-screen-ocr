@@ -32,14 +32,17 @@ A fast, offline, zero-dependency Windows desktop utility that overcomes the sing
 2. Extract the ZIP folder.
 3. Double-click **`Install-MultiPageOCR.bat`** to install to `%LOCALAPPDATA%\MultiPageScreenOCR` and add **Desktop + Start Menu** shortcuts *(or double-click **`Launch-MultiPageOCR.bat`** to run portably without installing)*.
 
-### Option B: Android 8.0+ — Direct APK Download
-1. Download **[MultiPageScreenOCR-android.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest/download/MultiPageScreenOCR-android.apk)** on your phone from [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest).
-2. Open the `.apk` to install (allow *Install unknown apps* if prompted).
-3. **Android Capabilities:**
+### Option B: Android 8.0+ — Lightweight Per-ABI APK Downloads
+Choose the APK matching your device *(split APKs remove unused emulator/legacy binaries, shrinking download size from ~56 MB to ~16–18 MB)*:
+- **Modern Phones (64-bit ARM — Recommended):** **[MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest/download/MultiPageScreenOCR-arm64-v8a.apk)**
+- **Older 32-bit Phones:** **[MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest/download/MultiPageScreenOCR-armeabi-v7a.apk)**
+- **Android Emulators / x86_64:** **[MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest/download/MultiPageScreenOCR-x86_64.apk)**
+
+**Android Capabilities:**
    - **Select Capture Area Overlay:** Tap *Select Area* (or `Area` on the floating bubble) and drag over your PDF/slide region to exclude browser toolbars, or reset to Full Screen anytime.
-   - **Floating Bubble + Optional Auto-Slide / Auto-Scroll:** Snap manually with haptic feedback, or choose *Auto Scroll Down / Auto Swipe Left / Auto Tap Right* (via optional Android Accessibility Helper) + max pages + wait interval to auto-flip and capture pages just like the Windows app.
+   - **Floating Capture Bubble:** Tap `Snap` per page with haptic feedback, or `Auto` (`1.5s / 2s / 3.5s`) while scrolling manually, with automatic duplicate-page stopping.
    - **Thumbnail Queue Strip** with individual `×` remove, **Multi-Image Batch Picker** (`PickMultipleVisualMedia`), and **Built-in Multi-Page PDF Renderer** (`PdfRenderer`).
-   - **100% Offline On-Device OCR** via Google ML Kit + Auto/Light/Dark theme + Clean/Clear/Append/Auto-reset + **In-App Auto-Updater** (`Menu -> Check for Updates`) + Copy All / Share / Save `.txt`.
+   - **100% Offline On-Device OCR** via Google ML Kit + Auto/Light/Dark theme + Clean/Clear/Append/Auto-reset + **ABI-aware Update Checker** (`Menu -> Check for Updates`) + Copy All / Share / Save `.txt`.
 
 ### Option C: Run Windows Version From Source
 - Windows 10 or Windows 11 with PowerShell 5.1+ (built-in)
