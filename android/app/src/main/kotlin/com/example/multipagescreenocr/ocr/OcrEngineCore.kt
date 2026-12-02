@@ -33,6 +33,16 @@ data class CapturedPage(
   val bitmap: Bitmap
 )
 
+data class NormalizedRegion(
+  val left: Float,
+  val top: Float,
+  val right: Float,
+  val bottom: Float
+) {
+  fun widthPercent(): Int = ((right - left) * 100).toInt().coerceIn(1, 100)
+  fun heightPercent(): Int = ((bottom - top) * 100).toInt().coerceIn(1, 100)
+}
+
 object OcrEngineCore {
 
   fun reconstructLayoutByCoordinates(words: List<OcrWordBox>): String {
@@ -161,6 +171,20 @@ object OcrEngineCore {
     val newH = (bitmap.height * scale).toInt()
     if (newW <= bitmap.width || newW > maxDim || newH > maxDim) return bitmap
     return Bitmap.createScaledBitmap(bitmap, newW, newH, true)
+  }
+
+  fun cropBitmapToRegion(bitmap: Bitmap, region: NormalizedRegion?): Bitmap {
+    if (region == null) return bitmap
+    val x = (region.left.coerceIn(0f, 0.95f) * bitmap.width).toInt()
+    val y = (region.top.coerceIn(0f, 0.95f) * bitmap.height).toInt()
+    val r = (region.right.coerceIn(region.left + 0.05f, 1f) * bitmap.width).toInt()
+    val b = (region.bottom.coerceIn(region.top + 0.05f, 1f) * bitmap.height).toInt()
+    val w = (r - x).coerceAtLeast(20).coerceAtMost(bitmap.width - x)
+    val h = (b - y).coerceAtLeast(20).coerceAtMost(bitmap.height - y)
+    if (x == 0 && y == 0 && w == bitmap.width && h == bitmap.height) return bitmap
+    val cropped = Bitmap.createBitmap(bitmap, x, y, w, h)
+    if (cropped !== bitmap) bitmap.recycle()
+    return cropped
   }
 
   fun bitmapSignature(bitmap: Bitmap): String {

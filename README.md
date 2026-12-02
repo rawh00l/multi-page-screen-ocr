@@ -36,9 +36,10 @@ A fast, offline, zero-dependency Windows desktop utility that overcomes the sing
 1. Download **[MultiPageScreenOCR-android.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest/download/MultiPageScreenOCR-android.apk)** on your phone from [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest).
 2. Open the `.apk` to install (allow *Install unknown apps* if prompted).
 3. **Android Capabilities:**
-   - **Floating Screen Capture Bubble** over Brave, Chrome, or any viewer (`Snap` per page with haptic feedback, or `Auto` `1.5s / 2s / 3.5s` while scrolling, with duplicate-page skipping).
+   - **Select Capture Area Overlay:** Tap *Select Area* (or `Area` on the floating bubble) and drag over your PDF/slide region to exclude browser toolbars, or reset to Full Screen anytime.
+   - **Floating Bubble + Optional Auto-Slide / Auto-Scroll:** Snap manually with haptic feedback, or choose *Auto Scroll Down / Auto Swipe Left / Auto Tap Right* (via optional Android Accessibility Helper) + max pages + wait interval to auto-flip and capture pages just like the Windows app.
    - **Thumbnail Queue Strip** with individual `×` remove, **Multi-Image Batch Picker** (`PickMultipleVisualMedia`), and **Built-in Multi-Page PDF Renderer** (`PdfRenderer`).
-   - **100% Offline On-Device OCR** via Google ML Kit + Auto/Light/Dark theme + Clean/Clear/Append/Auto-reset + Copy All / Share / Save `.txt`.
+   - **100% Offline On-Device OCR** via Google ML Kit + Auto/Light/Dark theme + Clean/Clear/Append/Auto-reset + **In-App Auto-Updater** (`Menu -> Check for Updates`) + Copy All / Share / Save `.txt`.
 
 ### Option C: Run Windows Version From Source
 - Windows 10 or Windows 11 with PowerShell 5.1+ (built-in)

@@ -86,4 +86,12 @@ if ($tidy -ne "Line one`r`n`r`nLine two" -and $tidy -ne "Line one`n`nLine two") 
     throw "Clean-ExtractedText failed: [$tidy]"
 }
 
+# 6. Verify Test-IsNewerVersion helper
+if (-not (Test-IsNewerVersion -Current "1.1.0" -Latest "v1.2.0")) {
+    throw "Test-IsNewerVersion expected true for 1.1.0 -> v1.2.0"
+}
+if (Test-IsNewerVersion -Current "1.2.0" -Latest "v1.2.0") {
+    throw "Test-IsNewerVersion expected false for equal versions"
+}
+
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

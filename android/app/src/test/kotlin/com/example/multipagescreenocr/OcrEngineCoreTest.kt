@@ -2,6 +2,7 @@ package com.example.multipagescreenocr
 
 import com.example.multipagescreenocr.ocr.OcrEngineCore
 import com.example.multipagescreenocr.ocr.OcrWordBox
+import com.example.multipagescreenocr.update.AppUpdater
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -50,5 +51,12 @@ class OcrEngineCoreTest {
   fun cleanExtractedText_normalizesSpacesAndBlankLines() {
     val dirty = "Line   one\n\n\n\nLine   two   "
     assertEquals("Line one\n\nLine two", OcrEngineCore.cleanExtractedText(dirty))
+  }
+
+  @Test
+  fun isNewerVersion_comparesSemverCorrectly() {
+    assertTrue(AppUpdater.isNewerVersion("1.1.0", "v1.2.0"))
+    assertFalse(AppUpdater.isNewerVersion("1.2.0", "v1.2.0"))
+    assertFalse(AppUpdater.isNewerVersion("1.2.0", "1.1.9"))
   }
 }

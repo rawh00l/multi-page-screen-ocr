@@ -1,6 +1,7 @@
 package com.example.multipagescreenocr.data
 
 import com.example.multipagescreenocr.ocr.CapturedPage
+import com.example.multipagescreenocr.ocr.NormalizedRegion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,6 +13,13 @@ object CaptureRepository {
 
   private val _triggerBatchOcr = MutableStateFlow(false)
   val triggerBatchOcr: StateFlow<Boolean> = _triggerBatchOcr.asStateFlow()
+
+  private val _selectedRegion = MutableStateFlow<NormalizedRegion?>(null)
+  val selectedRegion: StateFlow<NormalizedRegion?> = _selectedRegion.asStateFlow()
+
+  fun setSelectedRegion(region: NormalizedRegion?) {
+    _selectedRegion.value = region
+  }
 
   fun addPages(newPages: List<CapturedPage>) {
     if (newPages.isEmpty()) return

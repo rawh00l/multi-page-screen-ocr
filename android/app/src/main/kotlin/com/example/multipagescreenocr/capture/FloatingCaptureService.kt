@@ -10,8 +10,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -31,13 +34,17 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.example.multipagescreenocr.MainActivity
 import com.example.multipagescreenocr.data.CaptureRepository
 import com.example.multipagescreenocr.ocr.CapturedPage
+import com.example.multipagescreenocr.ocr.NormalizedRegion
 import com.example.multipagescreenocr.ocr.OcrEngineCore
+import kotlin.math.max
+import kotlin.math.min
 
 class FloatingCaptureService : Service() {
 
@@ -46,6 +53,9 @@ class FloatingCaptureService : Service() {
     const val EXTRA_DATA = "result_data"
     const val EXTRA_SKIP_DUPLICATES = "skip_duplicates"
     const val EXTRA_INTERVAL_MS = "interval_ms"
+    const val EXTRA_PAGE_TURN_MODE = "page_turn_mode"
+    const val EXTRA_MAX_PAGES = "max_pages"
+    const val EXTRA_OPEN_AREA_PICKER = "open_area_picker"
     private const val CHANNEL_ID = "multipage_ocr_capture"
     private const val NOTIF_ID = 1042
   }
@@ -55,17 +65,21 @@ class FloatingCaptureService : Service() {
   private var imageReader: ImageReader? = null
   private var windowManager: WindowManager? = null
   private var floatingView: View? = null
+  private var areaOverlayView: View? = null
   private var btnDone: Button? = null
   private var btnAuto: Button? = null
+  private var btnArea: Button? = null
 
   private val handler = Handler(Looper.getMainLooper())
   private var autoRunning = false
   private var skipDuplicates = true
   private var autoIntervalMs = 2000L
+  private var pageTurnMode = PageTurnMode.MANUAL
+  private var maxAutoPages = 15
+  private var autoCapturedCount = 0
   private var lastSig: String? = null
   private var snapCount = 0
 
-  // Cache latest frame from VirtualDisplay so snapping a static PDF page never fails with null image
   @Volatile
   private var latestFrame: Bitmap? = null
   private val frameLock = Any()
@@ -83,8 +97,15 @@ class FloatingCaptureService : Service() {
     val data: Intent? = intent?.getParcelableExtra(EXTRA_DATA)
     skipDuplicates = intent?.getBooleanExtra(EXTRA_SKIP_DUPLICATES, true) ?: true
     autoIntervalMs = intent?.getLongExtra(EXTRA_INTERVAL_MS, 2000L) ?: 2000L
+    pageTurnMode = runCatching {
+      PageTurnMode.valueOf(intent?.getStringExtra(EXTRA_PAGE_TURN_MODE) ?: "MANUAL")
+    }.getOrDefault(PageTurnMode.MANUAL)
+    maxAutoPages = (intent?.getIntExtra(EXTRA_MAX_PAGES, 15) ?: 15).coerceIn(1, 100)
+    val openAreaImmediately = intent?.getBooleanExtra(EXTRA_OPEN_AREA_PICKER, false) ?: false
+
     lastSig = null
     snapCount = 0
+    autoCapturedCount = 0
 
     if (resultCode != Activity.RESULT_OK || data == null) {
       stopSelf()
@@ -95,6 +116,9 @@ class FloatingCaptureService : Service() {
     initDisplayMetrics()
     initMediaProjection(resultCode, data)
     showFloatingOverlay()
+    if (openAreaImmediately) {
+      handler.postDelayed({ showRegionPickerOverlay() }, 250L)
+    }
     return START_NOT_STICKY
   }
 
@@ -119,7 +143,7 @@ class FloatingCaptureService : Service() {
       Notification.Builder(this)
     }
       .setContentTitle("Multi-Page OCR Capture Active")
-      .setContentText("Use the floating bubble over any PDF or browser page.")
+      .setContentText("Use Area / Snap / Auto on the floating bar.")
       .setSmallIcon(android.R.drawable.ic_menu_camera)
       .setContentIntent(openIntent)
       .build()
@@ -197,30 +221,32 @@ class FloatingCaptureService : Service() {
     )
   }
 
-  private fun showFloatingOverlay() {
-    windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-    val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+  private fun overlayWindowType(): Int =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
     } else {
       @Suppress("DEPRECATION")
       WindowManager.LayoutParams.TYPE_PHONE
     }
 
+  private fun showFloatingOverlay() {
+    windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+
     val params = WindowManager.LayoutParams(
       WindowManager.LayoutParams.WRAP_CONTENT,
       WindowManager.LayoutParams.WRAP_CONTENT,
-      layoutType,
+      overlayWindowType(),
       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
       PixelFormat.TRANSLUCENT
     ).apply {
       gravity = Gravity.TOP or Gravity.START
-      x = 24
-      y = 220
+      x = 18
+      y = 200
     }
 
     val container = LinearLayout(this).apply {
       orientation = LinearLayout.HORIZONTAL
-      setPadding(18, 12, 18, 12)
+      setPadding(14, 10, 14, 10)
       gravity = Gravity.CENTER_VERTICAL
       background = GradientDrawable().apply {
         setColor(Color.parseColor("#EE0F172A"))
@@ -235,59 +261,72 @@ class FloatingCaptureService : Service() {
       textSize = 15f
     }
 
+    btnArea = Button(this).apply {
+      text = if (CaptureRepository.selectedRegion.value != null) "Area ✓" else "Area"
+      textSize = 11.5f
+      setTextColor(Color.WHITE)
+      background = GradientDrawable().apply {
+        setColor(Color.parseColor("#475569"))
+        cornerRadius = 24f
+      }
+      setPadding(18, 6, 18, 6)
+      setOnClickListener { showRegionPickerOverlay() }
+    }
+
     val btnSnap = Button(this).apply {
       text = "Snap"
-      textSize = 12f
+      textSize = 11.5f
       setTextColor(Color.WHITE)
       background = GradientDrawable().apply {
         setColor(Color.parseColor("#2563EB"))
         cornerRadius = 24f
       }
-      setPadding(24, 8, 24, 8)
+      setPadding(20, 6, 20, 6)
       setOnClickListener { captureCurrentScreen() }
     }
 
     val secLabel = if (autoIntervalMs % 1000L == 0L) "${autoIntervalMs / 1000L}s" else "${autoIntervalMs / 1000.0}s"
     btnAuto = Button(this).apply {
       text = "Auto $secLabel"
-      textSize = 12f
+      textSize = 11.5f
       setTextColor(Color.WHITE)
       background = GradientDrawable().apply {
         setColor(Color.parseColor("#0F766E"))
         cornerRadius = 24f
       }
-      setPadding(22, 8, 22, 8)
+      setPadding(18, 6, 18, 6)
       setOnClickListener { toggleAutoCapture() }
     }
 
     btnDone = Button(this).apply {
       text = "OCR (${CaptureRepository.pages.value.size})"
-      textSize = 12f
+      textSize = 11.5f
       setTextColor(Color.WHITE)
       background = GradientDrawable().apply {
         setColor(Color.parseColor("#16A34A"))
         cornerRadius = 24f
       }
-      setPadding(24, 8, 24, 8)
+      setPadding(20, 6, 20, 6)
       setOnClickListener { finishAndRunOcr() }
     }
 
     val btnClose = Button(this).apply {
       text = "✕"
-      textSize = 12f
+      textSize = 11.5f
       setTextColor(Color.parseColor("#FCA5A5"))
       setBackgroundColor(Color.TRANSPARENT)
-      setPadding(14, 8, 14, 8)
+      setPadding(12, 6, 12, 6)
       setOnClickListener { stopSelf() }
     }
 
     val spaceLp = LinearLayout.LayoutParams(
       LinearLayout.LayoutParams.WRAP_CONTENT,
       LinearLayout.LayoutParams.WRAP_CONTENT
-    ).apply { marginStart = 10 }
+    ).apply { marginStart = 8 }
 
     container.addView(dragHandle)
-    container.addView(btnSnap)
+    container.addView(btnArea)
+    container.addView(btnSnap, spaceLp)
     container.addView(btnAuto, spaceLp)
     container.addView(btnDone, spaceLp)
     container.addView(btnClose)
@@ -317,6 +356,176 @@ class FloatingCaptureService : Service() {
     windowManager?.addView(container, params)
   }
 
+  private fun showRegionPickerOverlay() {
+    if (areaOverlayView != null) return
+    floatingView?.visibility = View.GONE
+
+    val overlayParams = WindowManager.LayoutParams(
+      WindowManager.LayoutParams.MATCH_PARENT,
+      WindowManager.LayoutParams.MATCH_PARENT,
+      overlayWindowType(),
+      WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+      PixelFormat.TRANSLUCENT
+    )
+
+    val root = FrameLayout(this)
+    var selRect: RectF? = CaptureRepository.selectedRegion.value?.let {
+      RectF(
+        it.left * screenWidth,
+        it.top * screenHeight,
+        it.right * screenWidth,
+        it.bottom * screenHeight
+      )
+    }
+
+    val drawCanvas = object : View(this) {
+      private val shadePaint = Paint().apply { color = Color.parseColor("#66000000") }
+      private val fillPaint = Paint().apply { color = Color.parseColor("#2222C55E") }
+      private val borderPaint = Paint().apply {
+        color = Color.parseColor("#22C55E")
+        style = Paint.Style.STROKE
+        strokeWidth = 6f
+      }
+      private var startX = 0f
+      private var startY = 0f
+
+      override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), shadePaint)
+        selRect?.let { r ->
+          canvas.drawRect(r, fillPaint)
+          canvas.drawRect(r, borderPaint)
+        }
+      }
+
+      override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.action) {
+          MotionEvent.ACTION_DOWN -> {
+            startX = event.x
+            startY = event.y
+            selRect = RectF(startX, startY, startX, startY)
+            invalidate()
+            return true
+          }
+          MotionEvent.ACTION_MOVE -> {
+            selRect = RectF(
+              min(startX, event.x),
+              min(startY, event.y),
+              max(startX, event.x),
+              max(startY, event.y)
+            )
+            invalidate()
+            return true
+          }
+          MotionEvent.ACTION_UP -> {
+            invalidate()
+            return true
+          }
+        }
+        return super.onTouchEvent(event)
+      }
+    }
+
+    val topBanner = TextView(this).apply {
+      text = "Drag your finger over the Slide / PDF area"
+      setTextColor(Color.WHITE)
+      textSize = 14f
+      setPadding(24, 14, 24, 14)
+      background = GradientDrawable().apply {
+        setColor(Color.parseColor("#CC0F172A"))
+        cornerRadius = 28f
+      }
+    }
+    val bannerLp = FrameLayout.LayoutParams(
+      FrameLayout.LayoutParams.WRAP_CONTENT,
+      FrameLayout.LayoutParams.WRAP_CONTENT,
+      Gravity.TOP or Gravity.CENTER_HORIZONTAL
+    ).apply { topMargin = 80 }
+
+    val bottomBar = LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      setPadding(16, 12, 16, 12)
+      background = GradientDrawable().apply {
+        setColor(Color.parseColor("#EE0F172A"))
+        cornerRadius = 36f
+      }
+    }
+
+    fun dismissPicker() {
+      areaOverlayView?.let { runCatching { windowManager?.removeView(it) } }
+      areaOverlayView = null
+      floatingView?.visibility = View.VISIBLE
+      btnArea?.text = if (CaptureRepository.selectedRegion.value != null) "Area ✓" else "Area"
+    }
+
+    val btnFull = Button(this).apply {
+      text = "Full Screen"
+      textSize = 12f
+      setTextColor(Color.WHITE)
+      background = GradientDrawable().apply { setColor(Color.parseColor("#475569")); cornerRadius = 22f }
+      setPadding(22, 8, 22, 8)
+      setOnClickListener {
+        CaptureRepository.setSelectedRegion(null)
+        Toast.makeText(this@FloatingCaptureService, "Reset to Full Screen", Toast.LENGTH_SHORT).show()
+        dismissPicker()
+      }
+    }
+
+    val btnSave = Button(this).apply {
+      text = "Save Area"
+      textSize = 12f
+      setTextColor(Color.WHITE)
+      background = GradientDrawable().apply { setColor(Color.parseColor("#16A34A")); cornerRadius = 22f }
+      setPadding(24, 8, 24, 8)
+      setOnClickListener {
+        val r = selRect
+        if (r != null && r.width() > 60f && r.height() > 60f) {
+          CaptureRepository.setSelectedRegion(
+            NormalizedRegion(
+              left = (r.left / screenWidth).coerceIn(0f, 0.95f),
+              top = (r.top / screenHeight).coerceIn(0f, 0.95f),
+              right = (r.right / screenWidth).coerceIn(0.05f, 1f),
+              bottom = (r.bottom / screenHeight).coerceIn(0.05f, 1f)
+            )
+          )
+          Toast.makeText(this@FloatingCaptureService, "Capture area saved!", Toast.LENGTH_SHORT).show()
+        }
+        dismissPicker()
+      }
+    }
+
+    val btnCancel = Button(this).apply {
+      text = "Cancel"
+      textSize = 12f
+      setTextColor(Color.parseColor("#FCA5A5"))
+      setBackgroundColor(Color.TRANSPARENT)
+      setPadding(18, 8, 18, 8)
+      setOnClickListener { dismissPicker() }
+    }
+
+    val barSpace = LinearLayout.LayoutParams(
+      LinearLayout.LayoutParams.WRAP_CONTENT,
+      LinearLayout.LayoutParams.WRAP_CONTENT
+    ).apply { marginStart = 12 }
+
+    bottomBar.addView(btnFull)
+    bottomBar.addView(btnSave, barSpace)
+    bottomBar.addView(btnCancel, barSpace)
+
+    val bottomLp = FrameLayout.LayoutParams(
+      FrameLayout.LayoutParams.WRAP_CONTENT,
+      FrameLayout.LayoutParams.WRAP_CONTENT,
+      Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+    ).apply { bottomMargin = 80 }
+
+    root.addView(drawCanvas, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+    root.addView(topBanner, bannerLp)
+    root.addView(bottomBar, bottomLp)
+
+    areaOverlayView = root
+    windowManager?.addView(root, overlayParams)
+  }
+
   private fun vibrateSnap() {
     runCatching {
       val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -329,11 +538,34 @@ class FloatingCaptureService : Service() {
     }
   }
 
-  private val autoRunnable = object : Runnable {
-    override fun run() {
-      if (!autoRunning) return
-      captureCurrentScreen(silentIfDuplicate = true)
-      handler.postDelayed(this, autoIntervalMs)
+  private fun runAutoStep() {
+    if (!autoRunning) return
+    if (autoCapturedCount >= maxAutoPages) {
+      Toast.makeText(this, "Reached max $maxAutoPages pages — running OCR!", Toast.LENGTH_SHORT).show()
+      finishAndRunOcr()
+      return
+    }
+
+    captureCurrentScreen(silentIfDuplicate = true) { added ->
+      if (!autoRunning) return@captureCurrentScreen
+      if (!added && skipDuplicates && autoCapturedCount > 0) {
+        Toast.makeText(this, "End of pages detected — running OCR!", Toast.LENGTH_SHORT).show()
+        finishAndRunOcr()
+        return@captureCurrentScreen
+      }
+      autoCapturedCount += 1
+
+      if (pageTurnMode != PageTurnMode.MANUAL && AutoScrollAccessibilityService.isServiceConnected()) {
+        // Turn page after brief pause, then wait autoIntervalMs before next snap
+        handler.postDelayed({
+          if (!autoRunning) return@postDelayed
+          AutoScrollAccessibilityService.performPageTurn(pageTurnMode, screenWidth, screenHeight) {
+            handler.postDelayed({ runAutoStep() }, autoIntervalMs)
+          }
+        }, 180L)
+      } else {
+        handler.postDelayed({ runAutoStep() }, autoIntervalMs)
+      }
     }
   }
 
@@ -341,36 +573,48 @@ class FloatingCaptureService : Service() {
     autoRunning = !autoRunning
     val secLabel = if (autoIntervalMs % 1000L == 0L) "${autoIntervalMs / 1000L}s" else "${autoIntervalMs / 1000.0}s"
     if (autoRunning) {
+      autoCapturedCount = 0
       btnAuto?.text = "Stop"
-      Toast.makeText(this, "Auto-capture ON ($secLabel). Scroll pages now!", Toast.LENGTH_SHORT).show()
-      handler.postDelayed(autoRunnable, 600L)
+      val modeMsg = if (pageTurnMode != PageTurnMode.MANUAL && AutoScrollAccessibilityService.isServiceConnected()) {
+        "Auto-slide + capture ON (max $maxAutoPages pages)"
+      } else {
+        "Auto-capture ON ($secLabel). Scroll pages manually!"
+      }
+      Toast.makeText(this, modeMsg, Toast.LENGTH_SHORT).show()
+      handler.postDelayed({ runAutoStep() }, 500L)
     } else {
       btnAuto?.text = "Auto $secLabel"
-      handler.removeCallbacks(autoRunnable)
+      handler.removeCallbacksAndMessages(null)
     }
   }
 
-  private fun captureCurrentScreen(silentIfDuplicate: Boolean = false) {
-    val fv = floatingView ?: return
+  private fun captureCurrentScreen(
+    silentIfDuplicate: Boolean = false,
+    onResult: ((Boolean) -> Unit)? = null
+  ) {
+    val fv = floatingView ?: run { onResult?.invoke(false); return }
     fv.visibility = View.INVISIBLE
     handler.postDelayed({
+      var added = false
       try {
-        val snapBmp: Bitmap? = synchronized(frameLock) {
+        val rawBmp: Bitmap? = synchronized(frameLock) {
           latestFrame?.let { if (!it.isRecycled) it.copy(Bitmap.Config.ARGB_8888, false) else null }
         }
-        if (snapBmp != null) {
-          val sig = OcrEngineCore.bitmapSignature(snapBmp)
+        if (rawBmp != null) {
+          val cropped = OcrEngineCore.cropBitmapToRegion(rawBmp, CaptureRepository.selectedRegion.value)
+          val sig = OcrEngineCore.bitmapSignature(cropped)
           if (skipDuplicates && lastSig == sig) {
-            snapBmp.recycle()
+            cropped.recycle()
             if (!silentIfDuplicate) {
               Toast.makeText(this, "Same page skipped", Toast.LENGTH_SHORT).show()
             }
           } else {
             lastSig = sig
             snapCount += 1
-            CaptureRepository.addPage(CapturedPage("Screen $snapCount", snapBmp))
+            CaptureRepository.addPage(CapturedPage("Screen $snapCount", cropped))
             btnDone?.text = "OCR (${CaptureRepository.pages.value.size})"
             vibrateSnap()
+            added = true
           }
         } else if (!silentIfDuplicate) {
           Toast.makeText(this, "Waiting for screen frame — try again", Toast.LENGTH_SHORT).show()
@@ -381,13 +625,14 @@ class FloatingCaptureService : Service() {
         }
       } finally {
         fv.visibility = View.VISIBLE
+        onResult?.invoke(added)
       }
     }, 90L)
   }
 
   private fun finishAndRunOcr() {
     autoRunning = false
-    handler.removeCallbacks(autoRunnable)
+    handler.removeCallbacksAndMessages(null)
     CaptureRepository.requestBatchOcrFromOverlay()
     val launch = Intent(this, MainActivity::class.java).apply {
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
@@ -401,6 +646,8 @@ class FloatingCaptureService : Service() {
     handler.removeCallbacksAndMessages(null)
     floatingView?.let { runCatching { windowManager?.removeView(it) } }
     floatingView = null
+    areaOverlayView?.let { runCatching { windowManager?.removeView(it) } }
+    areaOverlayView = null
     virtualDisplay?.release()
     imageReader?.close()
     synchronized(frameLock) {

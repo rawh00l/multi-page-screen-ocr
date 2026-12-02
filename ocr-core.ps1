@@ -254,6 +254,35 @@ function Get-WindowsSystemDarkMode {
     }
 }
 
+function Test-IsNewerVersion {
+    param([string]$Current, [string]$Latest)
+    $cur = ($Current -replace '^[vV]', '').Split('.') | ForEach-Object { [int]($_ -replace '[^0-9]', '') }
+    $lat = ($Latest -replace '^[vV]', '').Split('.') | ForEach-Object { [int]($_ -replace '[^0-9]', '') }
+    $max = [Math]::Max($cur.Count, $lat.Count)
+    for ($i = 0; $i -lt $max; $i++) {
+        $c = if ($i -lt $cur.Count) { $cur[$i] } else { 0 }
+        $l = if ($i -lt $lat.Count) { $lat[$i] } else { 0 }
+        if ($l -gt $c) { return $true }
+        if ($l -lt $c) { return $false }
+    }
+    return $false
+}
+
+function Get-LatestGitHubRelease {
+    param([string]$Repo = "rawh00l/multi-page-screen-ocr")
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $url = "https://api.github.com/repos/$Repo/releases/latest"
+    $headers = @{ "Accept" = "application/vnd.github+json"; "User-Agent" = "MultiPageScreenOCR-Win" }
+    $resp = Invoke-RestMethod -Uri $url -Headers $headers -TimeoutSec 10
+    $zipAsset = $resp.assets | Where-Object { $_.name -match '\.zip$' } | Select-Object -First 1
+    return @{
+        Version = [string]$resp.tag_name
+        Notes   = [string]$resp.body
+        ZipUrl  = if ($zipAsset) { [string]$zipAsset.browser_download_url } else { $null }
+        HtmlUrl = [string]$resp.html_url
+    }
+}
+
 function Capture-ScreenRegion {
     param([System.Drawing.Rectangle]$Rect)
     $bmp = New-Object System.Drawing.Bitmap($Rect.Width, $Rect.Height)

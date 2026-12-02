@@ -7,8 +7,8 @@
 **Multi-Page Screen & Image OCR Extractor** operates exclusively on your local Windows machine:
 
 - **Offline Built-in OCR:** Windows uses Microsoft's native `Windows.Media.Ocr` WinRT API; Android uses Google ML Kit's on-device offline Text Recognition model.
-- **Zero Network Activity:** Neither app connects to external OCR servers, uploads screenshots, or transmits telemetry/analytics.
-- **Local Files & Permissions:** On Windows, optional PNGs in `captures/` and `.txt` exports stay locally on your PC. On Android, Screen Capture (`MediaProjection`) and Overlay (`SYSTEM_ALERT_WINDOW`) operate strictly while the Floating Capture notification is active and stop immediately when you tap `OCR` or `Close`.
+- **Zero Telemetry / Optional Update Check Only:** Neither app uploads screenshots, documents, or extracted text, and neither collects analytics or telemetry. Network access is used **only** when you explicitly tap/click **Check for Updates** to fetch public release metadata/installers from GitHub Releases.
+- **Local Files & Android Permissions:** On Windows, optional PNGs in `captures/` and `.txt` exports stay locally on your PC. On Android, Screen Capture (`MediaProjection`) and Overlay (`SYSTEM_ALERT_WINDOW`) operate strictly while the Floating Capture notification is active, and the optional Accessibility Service (`Auto-Scroll Helper`) is used solely to dispatch scroll/swipe gestures during active Auto-Capture (it never reads screen text or keystrokes).
 
 ---
 

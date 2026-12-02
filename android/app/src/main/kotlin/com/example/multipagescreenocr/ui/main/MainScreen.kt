@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,7 +48,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -58,6 +58,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,9 +77,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.multipagescreenocr.BuildConfig
 import com.example.multipagescreenocr.capture.FloatingCaptureService
+import com.example.multipagescreenocr.capture.PageTurnMode
 import com.example.multipagescreenocr.data.CaptureRepository
 
 private enum class InfoDialogType { ABOUT, GUIDE, HELP, PRIVACY }
@@ -90,6 +96,7 @@ fun MainScreen(
   viewModel: MainScreenViewModel = viewModel()
 ) {
   val context = LocalContext.current
+  val lifecycleOwner = LocalLifecycleOwner.current
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val triggerFromOverlay by CaptureRepository.triggerBatchOcr.collectAsStateWithLifecycle()
 
@@ -110,6 +117,18 @@ fun MainScreen(
 
   var menuExpanded by remember { mutableStateOf(false) }
   var activeDialog by remember { mutableStateOf<InfoDialogType?>(null) }
+  var pendingOpenAreaPicker by remember { mutableStateOf(false) }
+
+  // Refresh accessibility service status whenever returning from Android Settings
+  DisposableEffect(lifecycleOwner) {
+    val obs = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshAccessibilityStatus()
+      }
+    }
+    lifecycleOwner.lifecycle.addObserver(obs)
+    onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+  }
 
   LaunchedEffect(triggerFromOverlay) {
     if (triggerFromOverlay) {
@@ -145,15 +164,19 @@ fun MainScreen(
   val projectionLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.StartActivityForResult()
   ) { result ->
+    val openArea = pendingOpenAreaPicker
+    pendingOpenAreaPicker = false
     if (result.resultCode == Activity.RESULT_OK && result.data != null) {
       val svcIntent = Intent(context, FloatingCaptureService::class.java).apply {
         putExtra(FloatingCaptureService.EXTRA_RESULT_CODE, result.resultCode)
         putExtra(FloatingCaptureService.EXTRA_DATA, result.data)
         putExtra(FloatingCaptureService.EXTRA_SKIP_DUPLICATES, uiState.skipDuplicates)
         putExtra(FloatingCaptureService.EXTRA_INTERVAL_MS, uiState.autoIntervalMs)
+        putExtra(FloatingCaptureService.EXTRA_PAGE_TURN_MODE, uiState.pageTurnMode.name)
+        putExtra(FloatingCaptureService.EXTRA_MAX_PAGES, uiState.maxAutoPages)
+        putExtra(FloatingCaptureService.EXTRA_OPEN_AREA_PICKER, openArea)
       }
       ContextCompat.startForegroundService(context, svcIntent)
-      // Automatically minimize app so user goes straight back to Brave / PDF viewer
       (context as? Activity)?.moveTaskToBack(true)
     }
   }
@@ -165,7 +188,8 @@ fun MainScreen(
     projectionLauncher.launch(mgr.createScreenCaptureIntent())
   }
 
-  fun startFloatingCaptureFlow() {
+  fun startFloatingCaptureFlow(openAreaPicker: Boolean = false) {
+    pendingOpenAreaPicker = openAreaPicker
     if (!Settings.canDrawOverlays(context)) {
       val intent = Intent(
         Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -197,7 +221,7 @@ fun MainScreen(
           Column {
             Text("Multi-Page Screen OCR", fontWeight = FontWeight.Bold, fontSize = 17.sp)
             Text(
-              "Offline ML Kit • 2x Upscale • Layout Sort",
+              "v${BuildConfig.VERSION_NAME} • Offline ML Kit • Area + Auto-Scroll",
               color = Color(0xFF94A3B8),
               fontSize = 11.sp
             )
@@ -220,6 +244,10 @@ fun MainScreen(
               DropdownMenuItem(
                 text = { Text("Theme: Auto / Light / Dark (${uiState.themeMode.label})") },
                 onClick = { menuExpanded = false; viewModel.cycleThemeMode() }
+              )
+              DropdownMenuItem(
+                text = { Text("Check for Updates") },
+                onClick = { menuExpanded = false; viewModel.checkForUpdates(false) }
               )
               HorizontalDivider()
               DropdownMenuItem(
@@ -253,49 +281,128 @@ fun MainScreen(
         .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-      // Card 1: Floating Screen Capture over Browsers / Viewers
+      // Card 1: Floating Screen Capture + Area Crop + Optional PC-like Auto-Scroll
       Card(
         colors = CardDefaults.cardColors(containerColor = cardColor),
         border = BorderStroke(1.dp, borderColor),
         shape = RoundedCornerShape(10.dp),
         modifier = Modifier.fillMaxWidth()
       ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
-            "1. Floating Screen Capture (Over Brave & Viewers)",
+            "1. Screen Capture, Area Select & Auto-Slide",
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
             color = textHeading
           )
-          Text(
-            "Minimizes automatically to your viewer with a draggable Snap / Auto bubble.",
-            fontSize = 12.sp,
-            color = textMuted
-          )
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = uiState.skipDuplicates, onCheckedChange = viewModel::setSkipDuplicates)
-            Text("Auto-skip duplicate pages", fontSize = 13.sp, color = textPrimary)
-          }
+
+          // Region status & Select Area / Reset Area row
           Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
           ) {
-            Text("Auto interval:", fontSize = 12.5.sp, color = textMuted)
+            val reg = uiState.selectedRegion
+            Text(
+              if (reg == null) "Area: Full Screen" else "Area: Custom (${reg.widthPercent()}% × ${reg.heightPercent()}%)",
+              fontSize = 12.5.sp,
+              color = textMuted,
+              fontWeight = FontWeight.Medium
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              if (reg != null) {
+                TextButton(onClick = viewModel::clearSelectedRegion) {
+                  Text("Full Screen", fontSize = 12.sp)
+                }
+              }
+              OutlinedButton(
+                onClick = { startFloatingCaptureFlow(openAreaPicker = true) },
+                shape = RoundedCornerShape(8.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+              ) {
+                Text("Select Area", fontSize = 12.sp, color = textPrimary)
+              }
+            }
+          }
+
+          // Auto Page-Turn Mode (PC-like Auto Slide / Scroll)
+          Text("Auto-Slide / Scroll Mode:", fontSize = 12.sp, color = textMuted, fontWeight = FontWeight.SemiBold)
+          Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+          ) {
+            PageTurnMode.entries.forEach { mode ->
+              FilterChip(
+                selected = uiState.pageTurnMode == mode,
+                onClick = { viewModel.setPageTurnMode(mode) },
+                label = { Text(mode.label, fontSize = 11.5.sp) }
+              )
+            }
+          }
+
+          if (uiState.pageTurnMode != PageTurnMode.MANUAL && !uiState.accessibilityConnected) {
+            Surface(
+              color = if (isDark) Color(0xFF422006) else Color(0xFFFEF3C7),
+              shape = RoundedCornerShape(8.dp),
+              modifier = Modifier.fillMaxWidth()
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                Text(
+                  "Enable Auto-Scroll Helper so the app can swipe pages automatically.",
+                  fontSize = 11.5.sp,
+                  color = if (isDark) Color(0xFFFDE68A) else Color(0xFF92400E),
+                  modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = {
+                  context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }) {
+                  Text("Enable", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+              }
+            }
+          }
+
+          // Max pages + Wait interval chips
+          Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Text("Max Pages:", fontSize = 12.sp, color = textMuted)
+            listOf(5, 10, 20, 40).forEach { count ->
+              FilterChip(
+                selected = uiState.maxAutoPages == count,
+                onClick = { viewModel.setMaxAutoPages(count) },
+                label = { Text("$count", fontSize = 11.5.sp) }
+              )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Wait:", fontSize = 12.sp, color = textMuted)
             listOf(1500L to "1.5s", 2000L to "2s", 3500L to "3.5s").forEach { (ms, lbl) ->
               FilterChip(
                 selected = uiState.autoIntervalMs == ms,
                 onClick = { viewModel.setAutoIntervalMs(ms) },
-                label = { Text(lbl, fontSize = 12.sp) }
+                label = { Text(lbl, fontSize = 11.5.sp) }
               )
             }
           }
+
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = uiState.skipDuplicates, onCheckedChange = viewModel::setSkipDuplicates)
+            Text("Auto-stop / skip when page stops changing", fontSize = 12.5.sp, color = textPrimary)
+          }
+
           Button(
-            onClick = { startFloatingCaptureFlow() },
+            onClick = { startFloatingCaptureFlow(openAreaPicker = false) },
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
             shape = RoundedCornerShape(8.dp),
             modifier = Modifier.fillMaxWidth()
           ) {
-            Text("Start Floating Screen Capture Bubble", color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text("Start Floating Capture Bubble", color = Color.White, fontWeight = FontWeight.SemiBold)
           }
         }
       }
@@ -351,7 +458,6 @@ fun MainScreen(
             }
           }
 
-          // Thumbnail strip of queued pages with remove 'x' button
           if (uiState.pages.isNotEmpty()) {
             LazyRow(
               horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -558,10 +664,41 @@ fun MainScreen(
   }
 
   activeDialog?.let { dlgType ->
-    InfoModalDialog(
-      type = dlgType,
-      isDark = isDark,
-      onDismiss = { activeDialog = null }
+    InfoModalDialog(type = dlgType, isDark = isDark, onDismiss = { activeDialog = null })
+  }
+
+  val upd = uiState.updateState
+  if (upd.checking || upd.downloading || upd.message != null) {
+    AlertDialog(
+      onDismissRequest = { if (!upd.downloading) viewModel.dismissUpdateDialog() },
+      containerColor = cardColor,
+      title = { Text("App Update", fontWeight = FontWeight.Bold, color = textHeading) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text(upd.message ?: "Checking for updates...", fontSize = 13.5.sp, color = textPrimary)
+          if (upd.checking || upd.downloading) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+          }
+          upd.availableRelease?.notes?.takeIf { it.isNotBlank() }?.let { notes ->
+            Text(notes, fontSize = 12.sp, color = textMuted)
+          }
+        }
+      },
+      confirmButton = {
+        val apkUrl = upd.availableRelease?.apkDownloadUrl
+        if (apkUrl != null && !upd.downloading) {
+          Button(onClick = { viewModel.downloadAndInstallUpdate(context, apkUrl) }) {
+            Text("Download & Install")
+          }
+        } else if (!upd.downloading) {
+          TextButton(onClick = viewModel::dismissUpdateDialog) { Text("Close") }
+        }
+      },
+      dismissButton = {
+        if (upd.availableRelease != null && !upd.downloading) {
+          TextButton(onClick = viewModel::dismissUpdateDialog) { Text("Later") }
+        }
+      }
     )
   }
 }
@@ -570,51 +707,54 @@ fun MainScreen(
 private fun InfoModalDialog(type: InfoDialogType, isDark: Boolean, onDismiss: () -> Unit) {
   val (title, body) = when (type) {
     InfoDialogType.ABOUT -> "About Multi-Page Screen OCR" to """
-      Multi-Page Screen & Image OCR Extractor (Android v1.1.0)
+      Multi-Page Screen & Image OCR Extractor (Android v${BuildConfig.VERSION_NAME})
 
       • 100% Offline OCR powered by Google ML Kit Text Recognition (runs on-device with zero internet or API keys).
       • Auto / Light / Dark Theme synced with Android system mode.
-      • Floating Screen Capture Bubble lets you snap multiple pages across Brave, Chrome, slides, or any viewer in one session.
-      • Built-in Multi-Page PDF Renderer extracts text from up to 50 PDF pages in one batch.
-      • 2x upscaling, (Y, X) coordinate layout reconstruction, Clean Formatting, Clear Text & automatic queue reset.
+      • Area Select Overlay lets you crop strictly to your PDF/slide region.
+      • Optional Auto-Slide / Auto-Scroll (Accessibility gesture) captures multi-page documents automatically like the PC version.
+      • Built-in GitHub Releases Auto-Updater (Menu -> Check for Updates).
 
       License: MIT License (Open Source)
     """.trimIndent()
 
     InfoDialogType.GUIDE -> "How to Use" to """
-      1. Capture from Brave / Any App (Floating Bubble):
-      • Choose Auto interval (1.5s / 2s / 3.5s) and tap 'Start Floating Screen Capture Bubble'.
-      • Grant Overlay & Screen Capture permissions — the app automatically steps back to your viewer.
-      • Tap 'Snap' per page (feel gentle vibration) or 'Auto' while scrolling, then tap 'OCR (N)'!
+      1. Select Capture Area (Optional):
+      • Tap 'Select Area' (or 'Area' on the Floating Bubble) and drag your finger over the Slide/PDF area, then tap 'Save Area'.
 
-      2. Batch Images or PDF:
-      • Tap '+ Pick Images' or '+ Pick PDF', inspect thumbnails (tap × to remove any), then tap 'OCR Queue & Copy'.
-      • Queue resets cleanly after OCR finishes. Use 'Clean' to tidy spacing or 'Clear' to wipe output.
+      2. Auto-Slide + Capture (Like PC):
+      • Pick an Auto-Slide mode (e.g. Auto Scroll Down for Brave PDFs, or Auto Swipe Left for slides).
+      • Enable 'MultiPage OCR Auto-Scroll' in Accessibility Settings when prompted (strictly optional).
+      • Set Max Pages & Wait delay, tap 'Start Floating Capture Bubble', then tap 'Auto' on the bubble!
+
+      3. Batch Images or PDF:
+      • Tap '+ Pick Images' or '+ Pick PDF', review thumbnails, then tap 'OCR Queue & Copy'.
     """.trimIndent()
 
     InfoDialogType.HELP -> "Help & Support" to """
       Maintainer: Rahul Patel
       Support Email: pr918120@gmail.com
       GitHub: https://github.com/rawh00l/multi-page-screen-ocr
-      Version: v1.1.0 (MIT License)
+      Version: v${BuildConfig.VERSION_NAME} (MIT License)
 
       Troubleshooting:
-      • Floating bubble not appearing? Enable 'Display over other apps' in Android Settings for this app.
-      • Auto-capture skipping pages? Turn off 'Auto-skip duplicate pages' or pick 3.5s interval.
-      • Bug reports: Email pr918120@gmail.com with your Android version and steps to reproduce.
+      • Auto-Scroll not swiping? Make sure 'MultiPage OCR Auto-Scroll' is turned ON under Android Accessibility Settings.
+      • Area cropping wrong section? Tap 'Area' on the floating bubble and re-drag, or tap 'Full Screen'.
+      • Updates: Use Menu -> Check for Updates to download & install the latest APK directly.
     """.trimIndent()
 
     InfoDialogType.PRIVACY -> "Privacy Policy & Legal Disclaimer" to """
-      1. Privacy Policy (100% On-Device & Offline):
+      1. Privacy Policy (100% On-Device & Offline OCR):
       • All OCR processing runs locally on your Android device via Google ML Kit on-device models.
-      • Zero data is uploaded to any server, zero analytics/telemetry, and zero tracking.
-      • Screen capture runs only while the Floating Capture notification is active and stops immediately when you tap OCR or Close.
+      • Zero screenshots, documents, or extracted text are ever uploaded to any server.
+      • Network access is used ONLY when you explicitly tap 'Check for Updates' to fetch public release metadata/APK from GitHub Releases.
+      • Optional Accessibility permission is used strictly to dispatch scroll/swipe gestures during your active Auto-Capture session; it never reads screen text or keystrokes.
 
       2. User Responsibility & Copyright:
       • Users are solely responsible for ensuring they have permission to capture, OCR, or store any third-party documents, slides, or images.
 
       3. Disclaimer (MIT License):
-      • Provided 'AS IS', without warranty of any kind. Authors are not liable for any damages or inaccuracies arising from OCR output.
+      • Provided 'AS IS', without warranty of any kind.
     """.trimIndent()
   }
 

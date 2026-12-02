@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">MultiPage Screen OCR</string>
+    <string name="accessibility_service_desc">Optional helper used only during Auto-Capture to scroll or swipe to the next slide/page automatically.</string>
 </resources>

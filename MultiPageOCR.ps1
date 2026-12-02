@@ -16,6 +16,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
+$script:AppVersion = "1.2.0"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 
@@ -251,6 +252,7 @@ function Select-ScreenRegion {
                 <MenuItem x:Name="MenuAbout" Header="About"/>
                 <MenuItem x:Name="MenuGuide" Header="How to Use"/>
                 <MenuItem x:Name="MenuHelp" Header="Help &amp; Support"/>
+                <MenuItem x:Name="MenuUpdate" Header="Check for Updates"/>
                 <Separator/>
                 <MenuItem x:Name="MenuPrivacy" Header="Privacy Policy &amp; Terms"/>
               </ContextMenu>
@@ -412,7 +414,8 @@ $HeaderMenu       = $BtnMenu.ContextMenu
 $BtnAbout         = $HeaderMenu.Items[0]
 $BtnGuide         = $HeaderMenu.Items[1]
 $BtnHelp          = $HeaderMenu.Items[2]
-$BtnPrivacy       = $HeaderMenu.Items[4]
+$BtnUpdate        = $HeaderMenu.Items[3]
+$BtnPrivacy       = $HeaderMenu.Items[5]
 $BtnRegion        = $window.FindName("BtnRegion")
 $LblRegion        = $window.FindName("LblRegion")
 $ChkDuplicateStop = $window.FindName("ChkDuplicateStop")
@@ -839,14 +842,14 @@ $BtnSaveTxt.Add_Click({
 })
 
 $BtnAbout.Add_Click({
-    Show-FormattedDialog -Title "About Multi-Page Screen & Image OCR Extractor" -Subtitle "Windows 10/11 Offline Batch OCR Utility v1.1 (MIT License)" -Sections @(
+    Show-FormattedDialog -Title "About Multi-Page Screen & Image OCR Extractor" -Subtitle "Windows 10/11 Offline Batch OCR Utility v$($script:AppVersion) (MIT License)" -Sections @(
         @{
             Heading = "Purpose"
             Body = "Built-in screen text extractors only read a single visible frame. This tool captures multi-page slides, scrolling web documents, or image queues in one batch and copies all extracted text to your Clipboard."
         },
         @{
             Heading = "Key Engineering Features"
-            Body = "• Native Microsoft Windows.Media.Ocr engine (zero external downloads).`n• Auto / Light / Dark themes synced with Windows personalization.`n• 2x High-Quality Bicubic upscaling + Coordinate-sorted (Y, X) layout reconstruction.`n• Auto-detect end mode + Automatic repeated-header/watermark filter.`n• Clean Formatting, Clear Text, Append mode & Auto-reset queue."
+            Body = "• Native Microsoft Windows.Media.Ocr engine (zero external downloads).`n• Auto / Light / Dark themes synced with Windows personalization.`n• 2x High-Quality Bicubic upscaling + Coordinate-sorted (Y, X) layout reconstruction.`n• Auto-detect end mode + Automatic repeated-header/watermark filter.`n• Built-in GitHub Releases Auto-Updater (Menu -> Check for Updates)."
         }
     )
 })
@@ -865,10 +868,10 @@ $BtnGuide.Add_Click({
 })
 
 $BtnPrivacy.Add_Click({
-    Show-FormattedDialog -Title "Privacy Policy, Copyright & Legal Disclaimer" -Subtitle "100% Offline Execution • Zero Telemetry" -Sections @(
+    Show-FormattedDialog -Title "Privacy Policy, Copyright & Legal Disclaimer" -Subtitle "100% Offline OCR • Zero Telemetry" -Sections @(
         @{
             Heading = "1. Privacy Policy"
-            Body = "This application runs strictly locally on your Windows computer using Microsoft's built-in Windows.Media.Ocr API. It makes zero network requests, collects zero telemetry or analytics, and never uploads screenshots or text. Saved PNGs (captures/) and .txt exports stay exclusively on your device."
+            Body = "This application runs OCR strictly locally on your Windows computer using Microsoft's built-in Windows.Media.Ocr API. It never uploads screenshots or text and collects zero telemetry. Network access is used ONLY when you explicitly click 'Check for Updates' to query GitHub Releases."
         },
         @{
             Heading = "2. User Responsibility & Copyright"
@@ -882,16 +885,58 @@ $BtnPrivacy.Add_Click({
 })
 
 $BtnHelp.Add_Click({
-    Show-FormattedDialog -Title "Help, Troubleshooting & Support" -Subtitle "v1.1.0 • Support Contact: pr918120@gmail.com" -Sections @(
+    Show-FormattedDialog -Title "Help, Troubleshooting & Support" -Subtitle "v$($script:AppVersion) • Support Contact: pr918120@gmail.com" -Sections @(
         @{
             Heading = "Contact & Support"
-            Body = "Maintainer: Rahul Patel`nSupport Email: pr918120@gmail.com`nGitHub: https://github.com/rawh00l/multi-page-screen-ocr`nVersion: v1.1.0 (MIT License)`n`nFor bug reports or feature requests, email pr918120@gmail.com or open a GitHub Issue with your Windows version, browser/viewer name, and a brief description of the issue."
+            Body = "Maintainer: Rahul Patel`nSupport Email: pr918120@gmail.com`nGitHub: https://github.com/rawh00l/multi-page-screen-ocr`nVersion: v$($script:AppVersion) (MIT License)`n`nFor bug reports or feature requests, email pr918120@gmail.com or open a GitHub Issue with your Windows version, browser/viewer name, and a brief description of the issue."
         },
         @{
             Heading = "Common Troubleshooting (FAQs)"
-            Body = "• Pages are not turning automatically: Make sure you switch to your browser/PDF window during the 3-second countdown, or change 'Next-Page Action' from Page Down to Mouse Wheel Scroll Down.`n• Text lines or diagrams look incomplete: Increase Wait (ms) to 1800–2000 for slow pages, and check the high-res PNGs saved in captures/.`n• OCR engine error on startup: Open Windows Settings -> Time & Language -> Language & Region and verify English (US) / OCR language features are installed."
+            Body = "• Pages are not turning automatically: Make sure you switch to your browser/PDF window during the 3-second countdown, or change 'Next-Page Action' from Page Down to Mouse Wheel Scroll Down.`n• Text lines or diagrams look incomplete: Increase Wait (ms) to 1800–2000 for slow pages, and check the high-res PNGs saved in captures/.`n• Updates: Use Menu -> Check for Updates to download and apply the latest release automatically."
         }
     )
+})
+
+$BtnUpdate.Add_Click({
+    try {
+        $LblStatus.Text = "Checking GitHub Releases for updates..."
+        Pump-UI
+        $rel = Get-LatestGitHubRelease
+        if (Test-IsNewerVersion -Current $script:AppVersion -Latest $rel.Version) {
+            $ans = [System.Windows.MessageBox]::Show(
+                $window,
+                "New version $($rel.Version) is available (current: v$($script:AppVersion)).`n`nDownload and update automatically now?",
+                "Update Available",
+                "YesNo",
+                "Information"
+            )
+            if ($ans -eq "Yes" -and $rel.ZipUrl) {
+                $LblStatus.Text = "Downloading $($rel.Version)..."
+                Pump-UI
+                $tmpZip = Join-Path $env:TEMP "MultiPageOCR-update.zip"
+                $tmpExtract = Join-Path $env:TEMP "MultiPageOCR-update-dir"
+                if (Test-Path $tmpExtract) { Remove-Item $tmpExtract -Recurse -Force }
+                [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+                Invoke-WebRequest -Uri $rel.ZipUrl -OutFile $tmpZip -UseBasicParsing
+                Expand-Archive -Path $tmpZip -DestinationPath $tmpExtract -Force
+                $srcFolder = Get-ChildItem -Path $tmpExtract -Filter "MultiPageOCR.ps1" -Recurse | Select-Object -First 1 | ForEach-Object { $_.Directory.FullName }
+                if (-not $srcFolder) { throw "Downloaded archive did not contain MultiPageOCR.ps1." }
+
+                $targetDir = $PSScriptRoot
+                $updaterCmd = "Start-Sleep -Milliseconds 900; Copy-Item -Path '$srcFolder\*' -Destination '$targetDir' -Force; Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$targetDir\MultiPageOCR.ps1`"' -WindowStyle Hidden"
+                Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command $updaterCmd" -WindowStyle Hidden
+                $window.Close()
+            } else {
+                $LblStatus.Text = "Update available: $($rel.Version)"
+            }
+        } else {
+            $LblStatus.Text = "You are on the latest version (v$($script:AppVersion))."
+            [System.Windows.MessageBox]::Show($window, "You are already on the latest version (v$($script:AppVersion)).", "Up to Date", "OK", "Information") | Out-Null
+        }
+    } catch {
+        $LblStatus.Text = "Update check failed: $($_.Exception.Message)"
+        [System.Windows.MessageBox]::Show($window, "Could not check for updates: $($_.Exception.Message)", "Update Error", "OK", "Warning") | Out-Null
+    }
 })
 
 $window.Add_Closed({
