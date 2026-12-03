@@ -6,6 +6,7 @@ Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
 Add-Type -AssemblyName WindowsBase
 . (Join-Path $PSScriptRoot "ocr-core.ps1")
+if (Test-Path (Join-Path $PSScriptRoot "vision-ocr.ps1")) { . (Join-Path $PSScriptRoot "vision-ocr.ps1") }
 
 [NativeInput]::SetProcessDPIAware() | Out-Null
 [System.Windows.Forms.Application]::EnableVisualStyles()
@@ -16,24 +17,34 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.4.2"
+$script:AppVersion = "1.4.3"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 
-# Persist lightweight preferences (Theme, OCR Engine, Handwriting Script, Boost Ink)
+# Persist lightweight preferences (Theme, OCR Engine, Handwriting Script, Boost Ink, Page Headers, Optional AI Vision)
 $script:ConfigDir = Join-Path $env:LOCALAPPDATA "MultiPageScreenOCR"
 $script:ConfigPath = Join-Path $script:ConfigDir "settings.json"
 $script:ThemeMode = "Auto"
 $script:SavedEngineMode = "Standard"
 $script:SavedHwLang = "en"
 $script:SavedBoostInk = $false
+$script:SavedIncludeHeaders = $false
+$script:VisionProvider = "Gemini"
+$script:VisionApiKey = ""
+$script:VisionEndpoint = "http://localhost:11434/v1/chat/completions"
+$script:VisionModel = "llama3.2-vision"
 if (Test-Path $script:ConfigPath) {
     try {
         $cfg = Get-Content -Raw $script:ConfigPath | ConvertFrom-Json
         if ($cfg.theme -in @("Auto", "Light", "Dark")) { $script:ThemeMode = $cfg.theme }
-        if ($cfg.engine -in @("Standard", "Handwriting")) { $script:SavedEngineMode = $cfg.engine }
+        if ($cfg.engine -in @("Standard", "Handwriting", "Vision")) { $script:SavedEngineMode = $cfg.engine }
         if ($cfg.hwLang -in @("en", "devanagari", "latin")) { $script:SavedHwLang = $cfg.hwLang }
         if ($null -ne $cfg.boostInk) { $script:SavedBoostInk = [bool]$cfg.boostInk }
+        if ($null -ne $cfg.includeHeaders) { $script:SavedIncludeHeaders = [bool]$cfg.includeHeaders }
+        if ($cfg.visionProvider -in @("Gemini", "Custom")) { $script:VisionProvider = $cfg.visionProvider }
+        if ($null -ne $cfg.visionKey) { $script:VisionApiKey = [string]$cfg.visionKey }
+        if (-not [string]::IsNullOrWhiteSpace($cfg.visionEndpoint)) { $script:VisionEndpoint = [string]$cfg.visionEndpoint }
+        if (-not [string]::IsNullOrWhiteSpace($cfg.visionModel)) { $script:VisionModel = [string]$cfg.visionModel }
     } catch {}
 }
 
@@ -41,10 +52,15 @@ function Save-AppSettings {
     try {
         if (-not (Test-Path $script:ConfigDir)) { New-Item -ItemType Directory -Path $script:ConfigDir -Force | Out-Null }
         @{
-            theme    = $script:ThemeMode
-            engine   = $script:SavedEngineMode
-            hwLang   = $script:SavedHwLang
-            boostInk = $script:SavedBoostInk
+            theme          = $script:ThemeMode
+            engine         = $script:SavedEngineMode
+            hwLang         = $script:SavedHwLang
+            boostInk       = $script:SavedBoostInk
+            includeHeaders = $script:SavedIncludeHeaders
+            visionProvider = $script:VisionProvider
+            visionKey      = $script:VisionApiKey
+            visionEndpoint = $script:VisionEndpoint
+            visionModel    = $script:VisionModel
         } | ConvertTo-Json | Set-Content -Path $script:ConfigPath -Encoding UTF8
     } catch {}
 }
@@ -368,6 +384,7 @@ function Select-ScreenRegion {
           <ComboBox x:Name="CmbOcrEngine" Grid.Column="1" SelectedIndex="0" FontSize="12.5" Padding="8,4" Margin="0,0,12,0">
             <ComboBoxItem Content="Standard (Windows Print OCR)"/>
             <ComboBoxItem Content="Handwriting AI (PP-OCRv5 Offline)"/>
+            <ComboBoxItem Content="AI Vision (Free Gemini / Ollama)"/>
           </ComboBox>
           <TextBlock Grid.Column="2" Text="Script:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
           <ComboBox x:Name="CmbHwLang" Grid.Column="3" SelectedIndex="0" FontSize="12.5" Padding="8,4" Margin="0,0,10,0">
@@ -378,8 +395,19 @@ function Select-ScreenRegion {
           <Button x:Name="BtnSetupHw" Grid.Column="4" Content="Enable Offline Handwriting (~25 MB)" Style="{StaticResource BtnPrimary}" Padding="10,4" FontSize="12"/>
         </Grid>
 
+        <!-- Selected Image / PDF Visual Confirmation & Thumbnail Strip -->
+        <Border x:Name="PanelQueuePreview" Visibility="Collapsed" Background="{DynamicResource SubBg}" BorderBrush="#10B981" BorderThickness="1.5" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
+          <StackPanel>
+            <TextBlock x:Name="LblSelectedBanner" Text="✓ Selected 0 item(s)" Foreground="#10B981" FontWeight="Bold" FontSize="12" Margin="0,0,0,6"/>
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+              <StackPanel x:Name="PnlThumbnails" Orientation="Horizontal"/>
+            </ScrollViewer>
+          </StackPanel>
+        </Border>
+
         <Grid>
           <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="Auto"/>
@@ -388,12 +416,13 @@ function Select-ScreenRegion {
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
-          <CheckBox x:Name="ChkBoostInk" Grid.Column="0" Content="Boost faded ink" IsChecked="False" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center"/>
-          <CheckBox x:Name="ChkStripWatermarks" Grid.Column="1" Content="Remove repeated headers (3+)" IsChecked="True" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center"/>
-          <CheckBox x:Name="ChkSavePngs" Grid.Column="2" Content="Save PNGs" IsChecked="True" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center"/>
-          <CheckBox x:Name="ChkAutoResetQueue" Grid.Column="3" Content="Auto-reset queue" IsChecked="True" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center"/>
-          <CheckBox x:Name="ChkAppendMode" Grid.Column="4" Content="Append output" IsChecked="False" FontSize="12" VerticalAlignment="Center"/>
-          <Button x:Name="BtnOpenCaptures" Grid.Column="6" Content="Open captures/" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12"/>
+          <CheckBox x:Name="ChkBoostInk" Grid.Column="0" Content="Boost faded ink" IsChecked="False" FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center"/>
+          <CheckBox x:Name="ChkIncludeHeaders" Grid.Column="1" Content="Include page labels" IsChecked="False" FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center"/>
+          <CheckBox x:Name="ChkStripWatermarks" Grid.Column="2" Content="Strip headers (3+)" IsChecked="True" FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center"/>
+          <CheckBox x:Name="ChkSavePngs" Grid.Column="3" Content="Save PNGs" IsChecked="True" FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center"/>
+          <CheckBox x:Name="ChkAutoResetQueue" Grid.Column="4" Content="Auto-reset" IsChecked="True" FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center"/>
+          <CheckBox x:Name="ChkAppendMode" Grid.Column="5" Content="Append" IsChecked="False" FontSize="12" VerticalAlignment="Center"/>
+          <Button x:Name="BtnOpenCaptures" Grid.Column="7" Content="Open captures/" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12"/>
         </Grid>
       </StackPanel>
     </Border>
@@ -470,6 +499,10 @@ $CmbOcrEngine     = $window.FindName("CmbOcrEngine")
 $CmbHwLang        = $window.FindName("CmbHwLang")
 $BtnSetupHw       = $window.FindName("BtnSetupHw")
 $ChkBoostInk      = $window.FindName("ChkBoostInk")
+$ChkIncludeHeaders = $window.FindName("ChkIncludeHeaders")
+$PanelQueuePreview = $window.FindName("PanelQueuePreview")
+$LblSelectedBanner = $window.FindName("LblSelectedBanner")
+$PnlThumbnails     = $window.FindName("PnlThumbnails")
 $LblQueue         = $window.FindName("LblQueue")
 $BtnRunQueue      = $window.FindName("BtnRunQueue")
 $BtnClearQueue    = $window.FindName("BtnClearQueue")
@@ -638,8 +671,101 @@ function Show-FormattedDialog {
 }
 
 # ==================== HELPERS ====================
+function ConvertTo-WpfThumb {
+    param([System.Drawing.Bitmap]$Bitmap)
+    $ms = New-Object System.IO.MemoryStream
+    try {
+        $tw = 68; $th = [Math]::Max(48, [Math]::Min(88, [int](68.0 * $Bitmap.Height / [Math]::Max(1, $Bitmap.Width))))
+        $small = New-Object System.Drawing.Bitmap($tw, $th)
+        $g = [System.Drawing.Graphics]::FromImage($small)
+        try {
+            $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBilinear
+            $g.DrawImage($Bitmap, 0, 0, $tw, $th)
+        } finally { $g.Dispose() }
+        $small.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+        $small.Dispose()
+        $ms.Position = 0
+        $bi = New-Object System.Windows.Media.Imaging.BitmapImage
+        $bi.BeginInit()
+        $bi.CacheOption = [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+        $bi.StreamSource = $ms
+        $bi.EndInit()
+        $bi.Freeze()
+        return $bi
+    } finally { $ms.Dispose() }
+}
+
 function Update-QueueUI {
-    $LblQueue.Text = "Queued: $($script:Queue.Count)"
+    $count = $script:Queue.Count
+    $LblQueue.Text = "Queued: $count"
+    if ($PnlThumbnails) { $PnlThumbnails.Children.Clear() }
+    if ($count -le 0) {
+        if ($PanelQueuePreview) { $PanelQueuePreview.Visibility = [System.Windows.Visibility]::Collapsed }
+        return
+    }
+
+    if ($PanelQueuePreview) { $PanelQueuePreview.Visibility = [System.Windows.Visibility]::Visible }
+    $names = ($script:Queue | ForEach-Object { $_.Label } | Select-Object -First 3) -join ", "
+    if ($count -gt 3) { $names += " +$($count - 3) more" }
+    $LblSelectedBanner.Text = "✓ Selected $count item(s): $names — Ready! Click 'OCR Queue & Copy'"
+
+    for ($idx = 0; $idx -lt $count; $idx++) {
+        $q = $script:Queue[$idx]
+        if (-not $q.ContainsKey("Thumb") -or $null -eq $q.Thumb) {
+            try { $q.Thumb = ConvertTo-WpfThumb -Bitmap $q.Bitmap } catch {}
+        }
+
+        $card = New-Object System.Windows.Controls.Border
+        $card.Width = 86
+        $card.Margin = [System.Windows.Thickness]::new(0, 0, 8, 0)
+        $card.Padding = [System.Windows.Thickness]::new(4)
+        $card.CornerRadius = [System.Windows.CornerRadius]::new(6)
+        $card.BorderThickness = [System.Windows.Thickness]::new(1)
+        $card.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, "CardBg")
+        $card.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, "BorderBrushCol")
+
+        $sp = New-Object System.Windows.Controls.StackPanel
+        $grid = New-Object System.Windows.Controls.Grid
+        $imgCtrl = New-Object System.Windows.Controls.Image
+        $imgCtrl.Height = 56
+        $imgCtrl.Stretch = [System.Windows.Media.Stretch]::UniformToFill
+        if ($q.Thumb) { $imgCtrl.Source = $q.Thumb }
+        $grid.Children.Add($imgCtrl) | Out-Null
+
+        $btnDel = New-Object System.Windows.Controls.Button
+        $btnDel.Content = "×"
+        $btnDel.Tag = $idx
+        $btnDel.Width = 18; $btnDel.Height = 18
+        $btnDel.HorizontalAlignment = "Right"
+        $btnDel.VerticalAlignment = "Top"
+        $btnDel.FontWeight = "Bold"; $btnDel.FontSize = 11
+        $btnDel.Foreground = [System.Windows.Media.Brushes]::White
+        $btnDel.Background = (New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(210, 220, 38, 38)))
+        $btnDel.BorderThickness = [System.Windows.Thickness]::new(0)
+        $btnDel.Add_Click({
+            param($s, $e)
+            $remIdx = [int]$s.Tag
+            if ($remIdx -ge 0 -and $remIdx -lt $script:Queue.Count) {
+                $script:Queue[$remIdx].Bitmap.Dispose()
+                $script:Queue.RemoveAt($remIdx)
+                Update-QueueUI
+                $LblStatus.Text = "Removed item. Remaining in queue: $($script:Queue.Count)"
+            }
+        })
+        $grid.Children.Add($btnDel) | Out-Null
+        $sp.Children.Add($grid) | Out-Null
+
+        $lbl = New-Object System.Windows.Controls.TextBlock
+        $lbl.Text = $q.Label
+        $lbl.FontSize = 10
+        $lbl.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
+        $lbl.Margin = [System.Windows.Thickness]::new(0, 3, 0, 0)
+        $lbl.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, "TextMuted")
+        $sp.Children.Add($lbl) | Out-Null
+
+        $card.Child = $sp
+        $PnlThumbnails.Children.Add($card) | Out-Null
+    }
 }
 
 function Update-OutputStats {
@@ -673,8 +799,16 @@ function Get-SelectedHwLangId {
 }
 
 function Update-HandwritingStatusUI {
-    $isHw = ($CmbOcrEngine.SelectedIndex -eq 1)
+    $idx = $CmbOcrEngine.SelectedIndex
+    $isHw = ($idx -eq 1)
+    $isVision = ($idx -eq 2)
     $CmbHwLang.IsEnabled = $isHw
+    if ($isVision) {
+        $hasCfg = ($script:VisionProvider -eq "Custom") -or (-not [string]::IsNullOrWhiteSpace($script:VisionApiKey))
+        $BtnSetupHw.Content = if ($hasCfg) { "AI Vision Ready ($($script:VisionProvider)) ⚙" } else { "Configure Free Gemini / Ollama..." }
+        $BtnSetupHw.IsEnabled = $true
+        return
+    }
     $langId = Get-SelectedHwLangId
     $ready = Test-HandwritingPackInstalled -LangId $langId
     if ($ready) {
@@ -684,6 +818,64 @@ function Update-HandwritingStatusUI {
         $BtnSetupHw.Content = if ($isHw) { "Download Offline Pack (~25 MB)" } else { "Enable Handwriting AI (~25 MB)" }
         $BtnSetupHw.IsEnabled = $true
     }
+}
+
+function Show-AiVisionConfigDialog {
+    $isDark = Resolve-IsDarkTheme
+    $bgHex = if ($isDark) { "#0F172A" } else { "#F8FAFC" }
+    $fgHex = if ($isDark) { "#F1F5F9" } else { "#0F172A" }
+    $boxHex = if ($isDark) { "#1E293B" } else { "#FFFFFF" }
+    [xml]$vx = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AI Vision Setup (100% Free Gemini Key or Local Ollama)"
+        Width="490" Height="360" WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="$bgHex" Foreground="$fgHex" FontFamily="Segoe UI">
+  <StackPanel Margin="18">
+    <TextBlock Text="Pro AI Vision OCR (Best for Messy Cursive Handwriting)" FontWeight="Bold" FontSize="14.5" Margin="0,0,0,6"/>
+    <TextBlock Text="Get a 100% FREE API key at aistudio.google.com (no card required), or use local Ollama keyless." TextWrapping="Wrap" FontSize="12" Opacity="0.8" Margin="0,0,0,12"/>
+    <TextBlock Text="Provider:" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
+    <ComboBox x:Name="CmbVp" SelectedIndex="0" Padding="8,4" Margin="0,0,0,10">
+      <ComboBoxItem Content="Google Gemini 2.5 Flash (Free API Key)"/>
+      <ComboBoxItem Content="Local Ollama / OpenAI-Compatible Endpoint"/>
+    </ComboBox>
+    <TextBlock Text="API Key (leave blank for Local Ollama):" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
+    <TextBox x:Name="TxtVk" Padding="8,5" Background="$boxHex" Foreground="$fgHex" Margin="0,0,0,10"/>
+    <TextBlock Text="Endpoint URL (for Ollama / Groq / Custom only):" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
+    <TextBox x:Name="TxtVe" Padding="8,5" Background="$boxHex" Foreground="$fgHex" Margin="0,0,0,10"/>
+    <TextBlock Text="Model Name (for Ollama / Custom only):" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
+    <TextBox x:Name="TxtVm" Padding="8,5" Background="$boxHex" Foreground="$fgHex" Margin="0,0,0,14"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button x:Name="BtnVSave" Content="Save &amp; Activate" Padding="14,6" Margin="0,0,8,0" Background="#2563EB" Foreground="White" BorderThickness="0"/>
+      <Button x:Name="BtnVCancel" Content="Cancel" Padding="12,6"/>
+    </StackPanel>
+  </StackPanel>
+</Window>
+"@
+    $vd = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $vx))
+    $vd.Owner = $window
+    $cmbVp = $vd.FindName("CmbVp")
+    $txtVk = $vd.FindName("TxtVk")
+    $txtVe = $vd.FindName("TxtVe")
+    $txtVm = $vd.FindName("TxtVm")
+    $cmbVp.SelectedIndex = if ($script:VisionProvider -eq "Custom") { 1 } else { 0 }
+    $txtVk.Text = $script:VisionApiKey
+    $txtVe.Text = $script:VisionEndpoint
+    $txtVm.Text = $script:VisionModel
+
+    $script:_vSaved = $false
+    $vd.FindName("BtnVSave").Add_Click({
+        $script:VisionProvider = if ($cmbVp.SelectedIndex -eq 1) { "Custom" } else { "Gemini" }
+        $script:VisionApiKey = $txtVk.Text.Trim()
+        $script:VisionEndpoint = $txtVe.Text.Trim()
+        $script:VisionModel = $txtVm.Text.Trim()
+        Save-AppSettings
+        $script:_vSaved = $true
+        $vd.Close()
+    })
+    $vd.FindName("BtnVCancel").Add_Click({ $vd.Close() })
+    [void]$vd.ShowDialog()
+    return $script:_vSaved
 }
 
 function Ensure-HandwritingPackWithPrompt {
@@ -716,9 +908,10 @@ function Ensure-HandwritingPackWithPrompt {
 }
 
 # Apply saved engine preferences
-$CmbOcrEngine.SelectedIndex = if ($script:SavedEngineMode -eq "Handwriting") { 1 } else { 0 }
+$CmbOcrEngine.SelectedIndex = switch ($script:SavedEngineMode) { "Handwriting" { 1 } "Vision" { 2 } default { 0 } }
 $CmbHwLang.SelectedIndex = switch ($script:SavedHwLang) { "devanagari" { 1 } "latin" { 2 } default { 0 } }
 $ChkBoostInk.IsChecked = $script:SavedBoostInk
+$ChkIncludeHeaders.IsChecked = $script:SavedIncludeHeaders
 Update-HandwritingStatusUI
 
 function Set-ClipboardSafe {
@@ -747,10 +940,17 @@ function Run-OcrOnQueue {
         $rawPages = @()
 
         $useHw = ($CmbOcrEngine.SelectedIndex -eq 1)
+        $useVision = ($CmbOcrEngine.SelectedIndex -eq 2)
         $langId = Get-SelectedHwLangId
         if ($useHw -and -not (Test-HandwritingPackInstalled -LangId $langId)) {
             if (-not (Ensure-HandwritingPackWithPrompt)) {
                 $useHw = $false
+                $CmbOcrEngine.SelectedIndex = 0
+            }
+        }
+        if ($useVision -and $script:VisionProvider -eq "Gemini" -and [string]::IsNullOrWhiteSpace($script:VisionApiKey)) {
+            if (-not (Show-AiVisionConfigDialog) -or [string]::IsNullOrWhiteSpace($script:VisionApiKey)) {
+                $useVision = $false
                 $CmbOcrEngine.SelectedIndex = 0
             }
         }
@@ -764,7 +964,9 @@ function Run-OcrOnQueue {
         $boost = [bool]$ChkBoostInk.IsChecked
         for ($i = 0; $i -lt $total; $i++) {
             $item = $script:Queue[$i]
-            if ($useHw) {
+            if ($useVision) {
+                $LblStatus.Text = "Running AI Vision OCR on $($item.Label) ($($i + 1)/$total)..."
+            } elseif ($useHw) {
                 $LblStatus.Text = "Running PP-OCRv5 Handwriting AI on $($item.Label) ($($i + 1)/$total)..."
             } else {
                 $LblStatus.Text = "Running 2x Smart OCR on $($item.Label) ($($i + 1)/$total)..."
@@ -774,7 +976,9 @@ function Run-OcrOnQueue {
                 $safeName = ($item.Label -replace "[^a-zA-Z0-9_-]", "_")
                 $item.Bitmap.Save((Join-Path $sessionDir ("{0:D2}-{1}.png" -f ($i + 1), $safeName)), [System.Drawing.Imaging.ImageFormat]::Png)
             }
-            if ($useHw) {
+            if ($useVision) {
+                $text = Invoke-VisionOcrOnBitmap -Bitmap $item.Bitmap -Provider $script:VisionProvider -ApiKey $script:VisionApiKey -CustomEndpoint $script:VisionEndpoint -CustomModel $script:VisionModel
+            } elseif ($useHw) {
                 $text = Invoke-HandwritingOcrOnBitmap -Bitmap $item.Bitmap -LangId $langId -BoostInk:$boost
                 if ([string]::IsNullOrWhiteSpace($text)) {
                     $text = Invoke-OcrOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
@@ -789,15 +993,24 @@ function Run-OcrOnQueue {
             $rawPages = Remove-RepeatedWatermarks -PageTexts $rawPages -MinPageOccurrences 3
         }
 
+        $includeHdrs = [bool]$ChkIncludeHeaders.IsChecked
         $sb = New-Object System.Text.StringBuilder
         for ($i = 0; $i -lt $total; $i++) {
-            $null = $sb.AppendLine("===== $($script:Queue[$i].Label) =====")
-            if ([string]::IsNullOrWhiteSpace($rawPages[$i])) {
-                $null = $sb.AppendLine("[No text detected]")
+            $body = $rawPages[$i]
+            if ($includeHdrs) {
+                $null = $sb.AppendLine("===== $($script:Queue[$i].Label) =====")
+                if ([string]::IsNullOrWhiteSpace($body)) {
+                    $null = $sb.AppendLine("[No text detected]")
+                } else {
+                    $null = $sb.AppendLine($body)
+                }
+                $null = $sb.AppendLine("")
             } else {
-                $null = $sb.AppendLine($rawPages[$i])
+                if (-not [string]::IsNullOrWhiteSpace($body)) {
+                    $null = $sb.AppendLine($body.Trim())
+                    if ($i -lt ($total - 1)) { $null = $sb.AppendLine("") }
+                }
             }
-            $null = $sb.AppendLine("")
         }
         $newText = $sb.ToString().Trim()
         if ($ChkAppendMode.IsChecked -and -not [string]::IsNullOrWhiteSpace($TxtOut.Text)) {
@@ -978,7 +1191,7 @@ $BtnLoadPdf.Add_Click({
 })
 
 $CmbOcrEngine.Add_SelectionChanged({
-    $script:SavedEngineMode = if ($CmbOcrEngine.SelectedIndex -eq 1) { "Handwriting" } else { "Standard" }
+    $script:SavedEngineMode = switch ($CmbOcrEngine.SelectedIndex) { 1 { "Handwriting" } 2 { "Vision" } default { "Standard" } }
     Save-AppSettings
     Update-HandwritingStatusUI
 })
@@ -991,9 +1204,16 @@ $CmbHwLang.Add_SelectionChanged({
 
 $ChkBoostInk.Add_Checked({ $script:SavedBoostInk = $true; Save-AppSettings })
 $ChkBoostInk.Add_Unchecked({ $script:SavedBoostInk = $false; Save-AppSettings })
+$ChkIncludeHeaders.Add_Checked({ $script:SavedIncludeHeaders = $true; Save-AppSettings })
+$ChkIncludeHeaders.Add_Unchecked({ $script:SavedIncludeHeaders = $false; Save-AppSettings })
 
 $BtnSetupHw.Add_Click({
-    if (Ensure-HandwritingPackWithPrompt) {
+    if ($CmbOcrEngine.SelectedIndex -eq 2) {
+        if (Show-AiVisionConfigDialog) {
+            Update-HandwritingStatusUI
+            $LblStatus.Text = "AI Vision ($($script:VisionProvider)) saved! Zero bloat, ready for cursive handwriting."
+        }
+    } elseif (Ensure-HandwritingPackWithPrompt) {
         $CmbOcrEngine.SelectedIndex = 1
         $script:SavedEngineMode = "Handwriting"
         Save-AppSettings

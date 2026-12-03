@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.multipagescreenocr.BuildConfig
@@ -14,6 +15,8 @@ import com.example.multipagescreenocr.ocr.HandwritingLang
 import com.example.multipagescreenocr.ocr.HandwritingOcrEngine
 import com.example.multipagescreenocr.ocr.NormalizedRegion
 import com.example.multipagescreenocr.ocr.OcrEngineCore
+import com.example.multipagescreenocr.ocr.VisionOcrEngine
+import com.example.multipagescreenocr.ocr.VisionProvider
 import com.example.multipagescreenocr.update.AppUpdater
 import com.example.multipagescreenocr.update.ReleaseInfo
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +34,8 @@ enum class AppThemeMode(val label: String) {
 
 enum class OcrEngineMode(val label: String) {
   STANDARD_PRINT("Standard (Fast Print)"),
-  PRO_HANDWRITING("Handwriting AI (PP-OCRv5)")
+  PRO_HANDWRITING("Handwriting AI (PP-OCRv5)"),
+  AI_VISION("AI Vision (Gemini/Ollama)")
 }
 
 data class UpdateDialogState(
@@ -49,6 +53,7 @@ data class OcrUiState(
   val outputText: String = "",
   val upscale2x: Boolean = true,
   val boostInk: Boolean = false,
+  val includePageHeaders: Boolean = false,
   val stripWatermarks: Boolean = true,
   val skipDuplicates: Boolean = true,
   val autoResetQueue: Boolean = true,
@@ -61,12 +66,18 @@ data class OcrUiState(
   val isHandwritingPackReady: Boolean = false,
   val isDownloadingPack: Boolean = false,
   val downloadProgress: Float = 0f,
+  val visionProvider: VisionProvider = VisionProvider.GEMINI,
+  val visionApiKey: String = "",
+  val visionEndpoint: String = "http://127.0.0.1:11434/v1/chat/completions",
+  val visionModel: String = "llama3.2-vision",
+  val showVisionDialog: Boolean = false,
   val updateState: UpdateDialogState = UpdateDialogState()
 )
 
 private data class CoreFlags(
   val upscale2x: Boolean,
   val boostInk: Boolean,
+  val includePageHeaders: Boolean,
   val stripWatermarks: Boolean,
   val skipDuplicates: Boolean,
   val autoResetQueue: Boolean,
@@ -79,6 +90,14 @@ private data class EnginePrefs(
   val isPackReady: Boolean,
   val isDownloading: Boolean,
   val downloadProgress: Float
+)
+
+private data class VisionPrefs(
+  val provider: VisionProvider,
+  val apiKey: String,
+  val endpoint: String,
+  val model: String,
+  val showDialog: Boolean
 )
 
 class MainScreenViewModel(application: Application) : AndroidViewModel(application) {
@@ -95,6 +114,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private val _outputText = MutableStateFlow("")
   private val _upscale2x = MutableStateFlow(true)
   private val _boostInk = MutableStateFlow(prefs.getBoolean("boost_ink", false))
+  private val _includePageHeaders = MutableStateFlow(prefs.getBoolean("include_headers", false))
   private val _stripWatermarks = MutableStateFlow(true)
   private val _skipDuplicates = MutableStateFlow(true)
   private val _autoResetQueue = MutableStateFlow(true)
@@ -113,18 +133,32 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private val _isPackReady = MutableStateFlow(HandwritingOcrEngine.isPackInstalled(application, initialLang))
   private val _isDownloadingPack = MutableStateFlow(false)
   private val _downloadProgress = MutableStateFlow(0f)
+
+  private val _visionProvider = MutableStateFlow(
+    runCatching { VisionProvider.valueOf(prefs.getString("vision_provider", "GEMINI") ?: "GEMINI") }
+      .getOrDefault(VisionProvider.GEMINI)
+  )
+  private val _visionApiKey = MutableStateFlow(prefs.getString("vision_key", "") ?: "")
+  private val _visionEndpoint = MutableStateFlow(
+    prefs.getString("vision_endpoint", "http://127.0.0.1:11434/v1/chat/completions")
+      ?: "http://127.0.0.1:11434/v1/chat/completions"
+  )
+  private val _visionModel = MutableStateFlow(prefs.getString("vision_model", "llama3.2-vision") ?: "llama3.2-vision")
+  private val _showVisionDialog = MutableStateFlow(false)
+
   private val _updateState = MutableStateFlow(UpdateDialogState())
 
   private val coreFlagsFlow = combine(
-    listOf(_upscale2x, _boostInk, _stripWatermarks, _skipDuplicates, _autoResetQueue, _appendOutput)
+    listOf(_upscale2x, _boostInk, _includePageHeaders, _stripWatermarks, _skipDuplicates, _autoResetQueue, _appendOutput)
   ) { arr ->
     CoreFlags(
       upscale2x = arr[0],
       boostInk = arr[1],
-      stripWatermarks = arr[2],
-      skipDuplicates = arr[3],
-      autoResetQueue = arr[4],
-      appendOutput = arr[5]
+      includePageHeaders = arr[2],
+      stripWatermarks = arr[3],
+      skipDuplicates = arr[4],
+      autoResetQueue = arr[5],
+      appendOutput = arr[6]
     )
   }
 
@@ -144,6 +178,16 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     EnginePrefs(mode, lang, ready, dl, prog)
   }
 
+  private val visionPrefsFlow = combine(
+    _visionProvider,
+    _visionApiKey,
+    _visionEndpoint,
+    _visionModel,
+    _showVisionDialog
+  ) { p, k, e, m, s ->
+    VisionPrefs(p, k, e, m, s)
+  }
+
   val uiState: StateFlow<OcrUiState> = combine(
     listOf(
       CaptureRepository.pages,
@@ -155,6 +199,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       coreFlagsFlow,
       capturePrefsFlow,
       enginePrefsFlow,
+      visionPrefsFlow,
       _updateState
     )
   ) { arr ->
@@ -169,7 +214,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     @Suppress("UNCHECKED_CAST")
     val cap = arr[7] as Triple<Long, Int, AppThemeMode>
     val eng = arr[8] as EnginePrefs
-    val upd = arr[9] as UpdateDialogState
+    val vis = arr[9] as VisionPrefs
+    val upd = arr[10] as UpdateDialogState
 
     OcrUiState(
       pages = pages,
@@ -180,6 +226,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       outputText = out,
       upscale2x = flags.upscale2x,
       boostInk = flags.boostInk,
+      includePageHeaders = flags.includePageHeaders,
       stripWatermarks = flags.stripWatermarks,
       skipDuplicates = flags.skipDuplicates,
       autoResetQueue = flags.autoResetQueue,
@@ -192,6 +239,11 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       isHandwritingPackReady = eng.isPackReady,
       isDownloadingPack = eng.isDownloading,
       downloadProgress = eng.downloadProgress,
+      visionProvider = vis.provider,
+      visionApiKey = vis.apiKey,
+      visionEndpoint = vis.endpoint,
+      visionModel = vis.model,
+      showVisionDialog = vis.showDialog,
       updateState = upd
     )
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OcrUiState())
@@ -200,6 +252,10 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   fun setBoostInk(enabled: Boolean) {
     _boostInk.value = enabled
     prefs.edit().putBoolean("boost_ink", enabled).apply()
+  }
+  fun setIncludePageHeaders(enabled: Boolean) {
+    _includePageHeaders.value = enabled
+    prefs.edit().putBoolean("include_headers", enabled).apply()
   }
   fun setStripWatermarks(enabled: Boolean) { _stripWatermarks.value = enabled }
   fun setSkipDuplicates(enabled: Boolean) { _skipDuplicates.value = enabled }
@@ -210,17 +266,49 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   fun clearSelectedRegion() { CaptureRepository.setSelectedRegion(null) }
   fun updateOutputText(text: String) { _outputText.value = text }
 
+  fun openVisionDialog() { _showVisionDialog.value = true }
+  fun dismissVisionDialog() { _showVisionDialog.value = false }
+  fun saveVisionConfig(provider: VisionProvider, apiKey: String, endpoint: String, model: String) {
+    _visionProvider.value = provider
+    _visionApiKey.value = apiKey.trim()
+    _visionEndpoint.value = endpoint.trim()
+    _visionModel.value = model.trim()
+    _ocrMode.value = OcrEngineMode.AI_VISION
+    _showVisionDialog.value = false
+    prefs.edit()
+      .putString("vision_provider", provider.name)
+      .putString("vision_key", apiKey.trim())
+      .putString("vision_endpoint", endpoint.trim())
+      .putString("vision_model", model.trim())
+      .putString("ocr_mode", OcrEngineMode.AI_VISION.name)
+      .apply()
+    _statusText.value = "AI Vision (${provider.label}) active!"
+  }
+
   fun setOcrMode(context: Context, mode: OcrEngineMode) {
     _ocrMode.value = mode
     prefs.edit().putString("ocr_mode", mode.name).apply()
     val installed = HandwritingOcrEngine.isPackInstalled(context, _handwritingLang.value)
     _isPackReady.value = installed
-    if (mode == OcrEngineMode.PRO_HANDWRITING && !installed) {
-      _statusText.value = "Tap 'Download Handwriting Pack' (~12 MB) for offline handwritten note OCR."
-    } else if (mode == OcrEngineMode.PRO_HANDWRITING) {
-      _statusText.value = "Handwriting AI (PP-OCRv5 ${_handwritingLang.value.label}) active — 100% offline."
-    } else {
-      _statusText.value = "Standard (ML Kit) engine active."
+    when (mode) {
+      OcrEngineMode.PRO_HANDWRITING -> {
+        _statusText.value = if (!installed) {
+          "Tap 'Download Handwriting Pack' (~12 MB) for offline handwritten note OCR."
+        } else {
+          "Handwriting AI (PP-OCRv5 ${_handwritingLang.value.label}) active — 100% offline."
+        }
+      }
+      OcrEngineMode.AI_VISION -> {
+        if (_visionProvider.value == VisionProvider.GEMINI && _visionApiKey.value.isBlank()) {
+          _showVisionDialog.value = true
+          _statusText.value = "Enter your free Gemini key or Local Ollama endpoint."
+        } else {
+          _statusText.value = "AI Vision (${_visionProvider.value.label}) active — pro-level cursive OCR."
+        }
+      }
+      OcrEngineMode.STANDARD_PRINT -> {
+        _statusText.value = "Standard (ML Kit) engine active."
+      }
     }
   }
 
@@ -339,6 +427,14 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     _updateState.value = UpdateDialogState()
   }
 
+  private fun queryDisplayName(context: Context, uri: Uri, fallback: String): String {
+    return runCatching {
+      context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+        if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null
+      }
+    }.getOrNull() ?: fallback
+  }
+
   fun addImages(context: Context, uris: List<Uri>) {
     if (uris.isEmpty()) return
     viewModelScope.launch {
@@ -349,12 +445,13 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         val base = CaptureRepository.pages.value.size
         uris.forEachIndexed { idx, uri ->
           _progressText.value = "Loading ${idx + 1}/${uris.size}"
+          val label = queryDisplayName(context, uri, "Image ${base + idx + 1}")
           val bmp = OcrEngineCore.decodeUriBitmap(context, uri)
           val cropped = OcrEngineCore.cropBitmapToRegion(bmp, CaptureRepository.selectedRegion.value)
-          loaded.add(CapturedPage("Image ${base + idx + 1}", cropped))
+          loaded.add(CapturedPage(label, cropped))
         }
         CaptureRepository.addPages(loaded)
-        _statusText.value = "Added ${loaded.size} image(s) to queue. Tap 'OCR Queue & Copy'."
+        _statusText.value = "✓ Selected ${loaded.size} image(s) — Tap 'OCR Queue & Copy' below!"
       } catch (t: Throwable) {
         _statusText.value = "Error loading images: ${t.message}"
       } finally {
@@ -402,9 +499,9 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     val pages = CaptureRepository.pages.value
     if (pages.isEmpty()) return
 
-    var useProHandwriting = _ocrMode.value == OcrEngineMode.PRO_HANDWRITING
+    var mode = _ocrMode.value
     val lang = _handwritingLang.value
-    if (useProHandwriting && !HandwritingOcrEngine.isPackInstalled(context, lang)) {
+    if (mode == OcrEngineMode.PRO_HANDWRITING && !HandwritingOcrEngine.isPackInstalled(context, lang)) {
       _isDownloadingPack.value = true
       _downloadProgress.value = 0f
       val dlOk = runCatching {
@@ -416,9 +513,15 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       _isDownloadingPack.value = false
       _isPackReady.value = dlOk
       if (!dlOk) {
-        useProHandwriting = false
+        mode = OcrEngineMode.STANDARD_PRINT
         _statusText.value = "Could not download Handwriting AI pack; falling back to Standard ML Kit..."
       }
+    }
+
+    if (mode == OcrEngineMode.AI_VISION && _visionProvider.value == VisionProvider.GEMINI && _visionApiKey.value.isBlank()) {
+      _showVisionDialog.value = true
+      _statusText.value = "Please enter your free Gemini API key or switch engine."
+      return
     }
 
     val rawTexts = mutableListOf<String>()
@@ -426,24 +529,42 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
     for (i in pages.indices) {
       _progressText.value = "OCR ${i + 1}/${pages.size}"
-      val txt = if (useProHandwriting) {
-        _statusText.value = "Running PP-OCRv5 Handwriting AI on ${pages[i].label} (${i + 1}/${pages.size})..."
-        val src = pages[i].bitmap
-        val target = if (_boostInk.value) OcrEngineCore.enhanceNoteContrast(src) else src
-        try {
-          val hw = runCatching {
-            HandwritingOcrEngine.recognizeBitmapHandwriting(context, target, lang)
-          }.getOrElse { "" }
-          if (hw.isNotBlank()) hw
-          else runCatching { OcrEngineCore.recognizeBitmapOffline(src, _upscale2x.value, _boostInk.value) }.getOrElse { "" }
-        } finally {
-          if (target !== src) target.recycle()
+      val txt = when (mode) {
+        OcrEngineMode.AI_VISION -> {
+          _statusText.value = "Running AI Vision on ${pages[i].label} (${i + 1}/${pages.size})..."
+          runCatching {
+            VisionOcrEngine.recognizeBitmapVision(
+              bitmap = pages[i].bitmap,
+              provider = _visionProvider.value,
+              apiKey = _visionApiKey.value,
+              customEndpoint = _visionEndpoint.value,
+              customModel = _visionModel.value
+            )
+          }.getOrElse { err ->
+            _statusText.value = "AI Vision error: ${err.message}"
+            ""
+          }
         }
-      } else {
-        _statusText.value = "Running offline ML Kit OCR on ${pages[i].label} (${i + 1}/${pages.size})..."
-        runCatching {
-          OcrEngineCore.recognizeBitmapOffline(pages[i].bitmap, _upscale2x.value, _boostInk.value)
-        }.getOrElse { "" }
+        OcrEngineMode.PRO_HANDWRITING -> {
+          _statusText.value = "Running PP-OCRv5 Handwriting AI on ${pages[i].label} (${i + 1}/${pages.size})..."
+          val src = pages[i].bitmap
+          val target = if (_boostInk.value) OcrEngineCore.enhanceNoteContrast(src) else src
+          try {
+            val hw = runCatching {
+              HandwritingOcrEngine.recognizeBitmapHandwriting(context, target, lang)
+            }.getOrElse { "" }
+            if (hw.isNotBlank()) hw
+            else runCatching { OcrEngineCore.recognizeBitmapOffline(src, _upscale2x.value, _boostInk.value) }.getOrElse { "" }
+          } finally {
+            if (target !== src) target.recycle()
+          }
+        }
+        OcrEngineMode.STANDARD_PRINT -> {
+          _statusText.value = "Running offline ML Kit OCR on ${pages[i].label} (${i + 1}/${pages.size})..."
+          runCatching {
+            OcrEngineCore.recognizeBitmapOffline(pages[i].bitmap, _upscale2x.value, _boostInk.value)
+          }.getOrElse { "" }
+        }
       }
       rawTexts.add(txt)
     }
@@ -454,7 +575,11 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       rawTexts
     }
 
-    val newCombined = OcrEngineCore.formatCombinedOutput(labels, cleaned)
+    val newCombined = OcrEngineCore.formatCombinedOutput(
+      labels = labels,
+      pageTexts = cleaned,
+      includeHeaders = _includePageHeaders.value
+    )
     val finalOutput = if (_appendOutput.value && _outputText.value.isNotBlank()) {
       "${_outputText.value.trimEnd()}\n\n$newCombined"
     } else {
@@ -470,7 +595,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       copyToClipboard(context, finalOutput)
       _statusText.value = "Done! Extracted ${pages.size} page(s) & copied to Clipboard."
     } else {
-      _statusText.value = "Finished OCR on ${pages.size} page(s), but no text was detected."
+      _statusText.value = "No text detected on ${pages.size} page(s). Try Handwriting AI or AI Vision!"
     }
   }
 

@@ -19,7 +19,7 @@ $scriptText = Get-Content -Raw -Path $multiPagePath
 if ($scriptText -match '(?s)\[xml\]\$xaml\s*=\s*@[''"]\r?\n(.*?)\r?\n[''"]@') {
     [xml]$parsedXaml = $Matches[1]
     $wpfWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $parsedXaml))
-    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnMenu") -or -not $wpfWin.FindName("BtnTheme") -or -not $wpfWin.FindName("BtnClearText") -or -not $wpfWin.FindName("BtnLoadPdf") -or -not $wpfWin.FindName("CmbOcrEngine") -or -not $wpfWin.FindName("CmbHwLang") -or -not $wpfWin.FindName("BtnSetupHw") -or -not $wpfWin.FindName("ChkBoostInk")) {
+    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnMenu") -or -not $wpfWin.FindName("BtnTheme") -or -not $wpfWin.FindName("BtnClearText") -or -not $wpfWin.FindName("BtnLoadPdf") -or -not $wpfWin.FindName("CmbOcrEngine") -or -not $wpfWin.FindName("CmbHwLang") -or -not $wpfWin.FindName("BtnSetupHw") -or -not $wpfWin.FindName("ChkBoostInk") -or -not $wpfWin.FindName("ChkIncludeHeaders") -or -not $wpfWin.FindName("PanelQueuePreview")) {
         throw "Missing expected WPF controls."
     }
     $wpfWin.Close()

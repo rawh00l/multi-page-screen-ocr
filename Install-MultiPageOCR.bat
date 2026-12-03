@@ -7,6 +7,7 @@ if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
 
 copy /Y "%~dp0MultiPageOCR.ps1" "%INSTALL_DIR%\" >nul
 copy /Y "%~dp0ocr-core.ps1" "%INSTALL_DIR%\" >nul
+if exist "%~dp0vision-ocr.ps1" copy /Y "%~dp0vision-ocr.ps1" "%INSTALL_DIR%\" >nul
 copy /Y "%~dp0Launch-MultiPageOCR.bat" "%INSTALL_DIR%\" >nul
 copy /Y "%~dp0Uninstall-MultiPageOCR.bat" "%INSTALL_DIR%\" >nul
 if exist "%~dp0app-icon.ico" copy /Y "%~dp0app-icon.ico" "%INSTALL_DIR%\" >nul

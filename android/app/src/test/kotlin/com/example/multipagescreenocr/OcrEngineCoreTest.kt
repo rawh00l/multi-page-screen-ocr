@@ -47,6 +47,14 @@ class OcrEngineCoreTest {
     )
     assertTrue(out.contains("===== Page 1 =====\nHello"))
     assertTrue(out.contains("===== Page 2 =====\n[No text detected]"))
+
+    val cleanOut = OcrEngineCore.formatCombinedOutput(
+      labels = listOf("WhatsApp_Image.jpg"),
+      pageTexts = listOf("Priya Patel"),
+      includeHeaders = false
+    )
+    assertEquals("Priya Patel", cleanOut)
+    assertFalse(cleanOut.contains("WhatsApp"))
   }
 
   @Test

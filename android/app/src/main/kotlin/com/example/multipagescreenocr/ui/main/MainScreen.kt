@@ -78,10 +78,12 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.text.style.TextOverflow
 import com.example.multipagescreenocr.BuildConfig
 import com.example.multipagescreenocr.capture.FloatingCaptureService
 import com.example.multipagescreenocr.data.CaptureRepository
 import com.example.multipagescreenocr.ocr.HandwritingLang
+import com.example.multipagescreenocr.ocr.VisionProvider
 
 private enum class InfoDialogType { ABOUT, GUIDE, HELP, PRIVACY }
 
@@ -399,47 +401,74 @@ fun MainScreen(
           }
 
           if (uiState.pages.isNotEmpty()) {
-            LazyRow(
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-              contentPadding = PaddingValues(vertical = 4.dp)
+            Surface(
+              color = if (isDark) Color(0xFF064E3B) else Color(0xFFECFDF5),
+              border = BorderStroke(1.5.dp, Color(0xFF10B981)),
+              shape = RoundedCornerShape(8.dp),
+              modifier = Modifier.fillMaxWidth()
             ) {
-              itemsIndexed(uiState.pages) { idx, page ->
-                Box(
-                  modifier = Modifier
-                    .width(74.dp)
-                    .height(96.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xFF0F172A))
+              Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val namesPreview = uiState.pages.take(2).joinToString(", ") { it.label } +
+                  if (uiState.pages.size > 2) " +${uiState.pages.size - 2} more" else ""
+                Text(
+                  "✓ Selected ${uiState.pages.size} item(s): $namesPreview — Tap 'OCR Queue & Copy'",
+                  color = if (isDark) Color(0xFF6EE7B7) else Color(0xFF047857),
+                  fontWeight = FontWeight.Bold,
+                  fontSize = 12.sp
+                )
+                LazyRow(
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  contentPadding = PaddingValues(vertical = 2.dp)
                 ) {
-                  if (!page.bitmap.isRecycled) {
-                    Image(
-                      bitmap = page.bitmap.asImageBitmap(),
-                      contentDescription = page.label,
-                      contentScale = ContentScale.Crop,
-                      modifier = Modifier.fillMaxSize()
-                    )
-                  }
-                  Text(
-                    "${idx + 1}",
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                      .align(Alignment.BottomStart)
-                      .background(Color(0xAA0F172A), RoundedCornerShape(topEnd = 4.dp))
-                      .padding(horizontal = 5.dp, vertical = 2.dp)
-                  )
-                  Surface(
-                    onClick = { viewModel.removePageAt(idx) },
-                    color = Color(0xCCDC2626),
-                    shape = CircleShape,
-                    modifier = Modifier
-                      .align(Alignment.TopEnd)
-                      .padding(3.dp)
-                      .size(20.dp)
-                  ) {
-                    Box(contentAlignment = Alignment.Center) {
-                      Text("×", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                  itemsIndexed(uiState.pages) { idx, page ->
+                    Column(modifier = Modifier.width(80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                      Box(
+                        modifier = Modifier
+                          .width(80.dp)
+                          .height(92.dp)
+                          .clip(RoundedCornerShape(6.dp))
+                          .background(Color(0xFF0F172A))
+                      ) {
+                        if (!page.bitmap.isRecycled) {
+                          Image(
+                            bitmap = page.bitmap.asImageBitmap(),
+                            contentDescription = page.label,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                          )
+                        }
+                        Text(
+                          "${idx + 1}",
+                          color = Color.White,
+                          fontSize = 10.sp,
+                          fontWeight = FontWeight.Bold,
+                          modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .background(Color(0xAA0F172A), RoundedCornerShape(topEnd = 4.dp))
+                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                        )
+                        Surface(
+                          onClick = { viewModel.removePageAt(idx) },
+                          color = Color(0xCCDC2626),
+                          shape = CircleShape,
+                          modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(3.dp)
+                            .size(20.dp)
+                        ) {
+                          Box(contentAlignment = Alignment.Center) {
+                            Text("×", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                          }
+                        }
+                      }
+                      Text(
+                        page.label,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = textMuted,
+                        modifier = Modifier.padding(top = 2.dp)
+                      )
                     }
                   }
                 }
@@ -465,6 +494,31 @@ fun MainScreen(
                   onClick = { viewModel.setOcrMode(context, mode) },
                   label = { Text(mode.label, fontSize = 11.5.sp) }
                 )
+              }
+            }
+
+            if (uiState.ocrMode == OcrEngineMode.AI_VISION) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                val configured = uiState.visionProvider == VisionProvider.CUSTOM || uiState.visionApiKey.isNotBlank()
+                Text(
+                  if (configured) "✓ ${uiState.visionProvider.label} Ready"
+                  else "Needs Free Gemini Key (aistudio.google.com) or Local Ollama",
+                  fontSize = 11.5.sp,
+                  color = if (configured) Color(0xFF16A34A) else Color(0xFFD97706),
+                  fontWeight = FontWeight.Medium,
+                  modifier = Modifier.weight(1f)
+                )
+                OutlinedButton(
+                  onClick = viewModel::openVisionDialog,
+                  shape = RoundedCornerShape(8.dp),
+                  contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                  Text("Setup Key", fontSize = 11.5.sp, color = textPrimary)
+                }
               }
             }
 
@@ -532,16 +586,21 @@ fun MainScreen(
             Checkbox(checked = uiState.boostInk, onCheckedChange = viewModel::setBoostInk)
             Text("Boost Ink", fontSize = 12.5.sp, color = textPrimary)
             Spacer(modifier = Modifier.width(6.dp))
+            Checkbox(checked = uiState.includePageHeaders, onCheckedChange = viewModel::setIncludePageHeaders)
+            Text("Page labels", fontSize = 12.5.sp, color = textPrimary)
+          }
+          Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
             Checkbox(checked = uiState.stripWatermarks, onCheckedChange = viewModel::setStripWatermarks)
             Text("Strip headers (3+)", fontSize = 12.5.sp, color = textPrimary)
-          }
-          Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(modifier = Modifier.width(6.dp))
             Checkbox(checked = uiState.autoResetQueue, onCheckedChange = viewModel::setAutoResetQueue)
-            Text("Auto-reset queue after OCR", fontSize = 12.5.sp, color = textPrimary)
-          }
-          Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Auto-reset", fontSize = 12.5.sp, color = textPrimary)
+            Spacer(modifier = Modifier.width(6.dp))
             Checkbox(checked = uiState.appendOutput, onCheckedChange = viewModel::setAppendOutput)
-            Text("Append to existing text", fontSize = 12.5.sp, color = textPrimary)
+            Text("Append", fontSize = 12.5.sp, color = textPrimary)
           }
 
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -686,6 +745,67 @@ fun MainScreen(
 
   activeDialog?.let { dlgType ->
     InfoModalDialog(type = dlgType, isDark = isDark, onDismiss = { activeDialog = null })
+  }
+
+  if (uiState.showVisionDialog) {
+    var selProvider by remember(uiState.showVisionDialog) { mutableStateOf(uiState.visionProvider) }
+    var keyInput by remember(uiState.showVisionDialog) { mutableStateOf(uiState.visionApiKey) }
+    var epInput by remember(uiState.showVisionDialog) { mutableStateOf(uiState.visionEndpoint) }
+    var modelInput by remember(uiState.showVisionDialog) { mutableStateOf(uiState.visionModel) }
+    AlertDialog(
+      onDismissRequest = viewModel::dismissVisionDialog,
+      containerColor = cardColor,
+      title = { Text("Pro AI Vision Setup", fontWeight = FontWeight.Bold, color = textHeading) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text(
+            "Best for tough cursive handwriting. Get a 100% free Gemini key at aistudio.google.com or use local Ollama.",
+            fontSize = 12.sp,
+            color = textMuted
+          )
+          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            VisionProvider.entries.forEach { vp ->
+              FilterChip(
+                selected = selProvider == vp,
+                onClick = { selProvider = vp },
+                label = { Text(if (vp == VisionProvider.GEMINI) "Gemini (Free Key)" else "Ollama / Custom", fontSize = 11.sp) }
+              )
+            }
+          }
+          OutlinedTextField(
+            value = keyInput,
+            onValueChange = { keyInput = it },
+            label = { Text("API Key (optional for Ollama)", fontSize = 12.sp) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+          )
+          if (selProvider == VisionProvider.CUSTOM) {
+            OutlinedTextField(
+              value = epInput,
+              onValueChange = { epInput = it },
+              label = { Text("Endpoint URL", fontSize = 12.sp) },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+              value = modelInput,
+              onValueChange = { modelInput = it },
+              label = { Text("Model Name", fontSize = 12.sp) },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth()
+            )
+          }
+        }
+      },
+      confirmButton = {
+        Button(onClick = { viewModel.saveVisionConfig(selProvider, keyInput, epInput, modelInput) }) {
+          Text("Save")
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = viewModel::dismissVisionDialog) { Text("Cancel") }
+      }
+    )
   }
 
   val upd = uiState.updateState

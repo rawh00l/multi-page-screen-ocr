@@ -138,8 +138,22 @@ object OcrEngineCore {
     }
   }
 
-  fun formatCombinedOutput(labels: List<String>, pageTexts: List<String>): String {
+  fun formatCombinedOutput(
+    labels: List<String>,
+    pageTexts: List<String>,
+    includeHeaders: Boolean = true
+  ): String {
     val sb = StringBuilder()
+    if (!includeHeaders) {
+      for (i in labels.indices) {
+        val body = pageTexts.getOrNull(i).orEmpty().trim()
+        if (body.isNotEmpty()) {
+          if (sb.isNotEmpty()) sb.append("\n\n")
+          sb.append(body)
+        }
+      }
+      return sb.toString().trim()
+    }
     for (i in labels.indices) {
       sb.appendLine("===== ${labels[i]} =====")
       val body = pageTexts.getOrNull(i).orEmpty().trim()

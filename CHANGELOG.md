@@ -2,6 +2,12 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.4.3] - 2026-12-03
+### Added & Fixed
+- **Clean Text Copy (No Unwanted Filename Headers):** Added **`Include page labels`** toggle (unchecked by default on both Windows and Android) so importing images copies pure extracted text cleanly instead of pasting `===== WhatsApp_Image_... =====`.
+- **Visible Selection Banner & Thumbnail Preview Strip:** Added live thumbnail cards (`×` remove + short filename) and a green **`✓ Selected N item(s)`** confirmation banner on Windows (`PanelQueuePreview`) and Android (`MainScreen`).
+- **Optional Pro AI Vision Mode (Free Gemini Key / Local Ollama):** Added a 3rd engine option for messy/cursive handwriting alongside zero-key Offline Standard & PP-OCRv5 modes.
+
 ## [1.4.2] - 2026-12-03
 ### Changed
 - **Shortened Displayed Name (`MLPocr`)**: Updated Android home screen launcher label (`app_name`), TopAppBar, foreground notification, Windows title/header bar, and Desktop/Start Menu shortcuts (`MLPocr.lnk`) so names display cleanly without truncation.
