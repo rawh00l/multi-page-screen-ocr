@@ -1,25 +1,15 @@
-# Privacy Policy, Copyright Notice & Legal Disclaimer
+# Privacy Policy — Multi-Page Screen & Image OCR
 
-**Effective Date:** November 30, 2026
+**Effective Date:** December 3, 2026
 
 ## 1. Privacy Policy (100% Local & Offline)
 
-**Multi-Page Screen & Image OCR Extractor** operates exclusively on your local Windows machine:
+**Multi-Page Screen & Image OCR Extractor** operates strictly locally on your Windows PC or Android device:
 
-- **Offline Built-in OCR:** Windows uses Microsoft's native `Windows.Media.Ocr` WinRT API; Android uses Google ML Kit's on-device offline Text Recognition model.
-- **Zero Telemetry / Optional Update Check Only:** Neither app uploads screenshots, documents, or extracted text, and neither collects analytics or telemetry. Network access is used **only** when you explicitly tap/click **Check for Updates** to fetch public release metadata/installers from GitHub Releases.
+- **Offline Dual-Engine OCR:**
+  - **Windows:** Uses Microsoft's native `Windows.Media.Ocr` API and `Windows.Data.Pdf.PdfDocument`, plus optional on-device **PP-OCRv5 Mobile** models via ONNX Runtime (`%LOCALAPPDATA%\MultiPageScreenOCR\handwriting`).
+  - **Android:** Uses Google ML Kit's on-device Text Recognition v2 model and Android `PdfRenderer`, plus optional on-device **PP-OCRv5 Mobile** models (`filesDir/handwriting_models`).
+- **Zero Telemetry / Explicit Network Actions Only:** Neither app uploads screenshots, PDFs, handwritten notes, or extracted text to any server or cloud AI API, and neither collects analytics. Network access is used **only** when you explicitly choose **Check for Updates** (GitHub Releases) or **Download Handwriting Pack** (public model files).
 - **Local Files & Android Permissions:** On Windows, optional PNGs in `captures/` and `.txt` exports stay locally on your PC. On Android, Screen Capture (`MediaProjection`) and Overlay (`SYSTEM_ALERT_WINDOW`) operate strictly while the Floating Capture notification is active and stop immediately when you tap `OCR` or `Close`.
 
----
-
-## 2. User Responsibility & Copyright Compliance
-
-- This tool is a general-purpose accessibility and productivity utility.
-- Users are solely responsible for ensuring they have the necessary rights, licenses, or permissions to capture, extract text from, or store any documents, slides, or images.
-- Do not use this tool to circumvent digital rights management (DRM) or to redistribute copyrighted third-party materials without authorization.
-
----
-
-## 3. Disclaimer of Warranties & Limitation of Liability
-
-This software is provided **"AS IS"** under the [MIT License](LICENSE), without warranty of any kind. OCR accuracy varies depending on screen DPI, fonts, watermarks, and mathematical formatting. In no event shall the author(s) or contributor(s) be liable for any claim, damages, or liability arising from use of this software.
+For full usage terms and disclaimers, see [TERMS.md](TERMS.md) and the [MIT License](LICENSE).

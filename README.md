@@ -1,58 +1,71 @@
-# Multi-Page Screen & Image OCR Extractor (Windows)
+<div align="center">
 
-[![CI](https://github.com/rawh00l/multi-page-screen-ocr/actions/workflows/ci.yml/badge.svg)](https://github.com/rawh00l/multi-page-screen-ocr/actions/workflows/ci.yml)
-![Platform: Windows 10/11](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6)
-![Zero External Deps](https://img.shields.io/badge/OCR%20Engine-Windows%20Built--in%20WinRT-brightgreen)
-![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+# Multi-Page Screen & Image OCR Extractor
 
-A fast, offline, zero-dependency Windows desktop utility that overcomes the single-screen limitation of built-in screen text extractors by capturing **multiple slides, scrolling web pages, or batch image queues** and copying all extracted text to your Clipboard in one operation.
+**Offline multi-page screen, PDF, image & handwritten notes OCR suite for Windows & Android**
 
-> **Privacy & Copyright Notice:** Runs 100% locally via Microsoft's built-in `Windows.Media.Ocr` API. No data leaves your computer. See [PRIVACY.md](PRIVACY.md).
+[![Release](https://img.shields.io/github/v/release/rawh00l/multi-page-screen-ocr?style=for-the-badge&color=0A84FF)](https://github.com/rawh00l/multi-page-screen-ocr/releases)
+[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=for-the-badge&logo=windows)](DOWNLOADS.md#1-windows-desktop-zip)
+[![Android ARM64](https://img.shields.io/badge/Android%20arm64-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](DOWNLOADS.md#2-android--modern-phones-arm64-v8a-recommended)
+[![Android ARMv7](https://img.shields.io/badge/Android%20armv7-32--bit-28CD41?style=for-the-badge&logo=android&logoColor=white)](DOWNLOADS.md#3-android--older-32-bit-phones-armeabi-v7a)
+[![Android x86_64](https://img.shields.io/badge/Android%20x86__64-Emulators-64748B?style=for-the-badge&logo=android&logoColor=white)](DOWNLOADS.md#4-android--emulators--x86_64-tablets-x86_64)
+[![License: MIT](https://img.shields.io/badge/License-MIT-34C759?style=for-the-badge)](LICENSE)
+
+Extract text from **multi-page slides, scrolling web documents, local PDFs, image batches, and handwritten notebook scans** — 100% free, zero API keys, zero telemetry, with coordinate-aligned output auto-copied straight to your Clipboard.
+
+[Downloads & Release History](DOWNLOADS.md) • [All GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases) • [Privacy Policy](PRIVACY.md) • [Terms of Service](TERMS.md) • [Changelog](CHANGELOG.md) • [User Guide](GUIDE.md)
+
+</div>
+
+---
+
+## Downloads & Version History
+
+All previous releases (`v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.3.0`, `v1.4.0`) remain archived and downloadable on GitHub. Choose your target platform:
+
+### 1. Windows Desktop (`.zip`)
+- **Latest (`v1.4.0`)**: [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.0/Multi-Page-Screen-OCR-win.zip) *(31 KB)* — Windows 10/11 (`x64`), includes `Install-MultiPageOCR.bat` (Desktop + Start Menu shortcuts) and portable `Launch-MultiPageOCR.bat`.
+- **Full Windows History**: [View all Windows releases (`v1.0.0` – `v1.4.0`)](DOWNLOADS.md#1-windows-desktop-zip)
+
+### 2. Android — Modern Phones (`arm64-v8a` Recommended)
+- **Latest (`v1.4.0`)**: [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.0/MultiPageScreenOCR-arm64-v8a.apk) *(20.8 MB)* — Android 8.0+ (API 26+), Release-signed R8 split build for modern 64-bit ARM smartphones with bundled ML Kit + ONNX Runtime.
+- **Full arm64-v8a History**: [View arm64-v8a releases & archive](DOWNLOADS.md#2-android--modern-phones-arm64-v8a-recommended)
+
+### 3. Android — Older 32-bit Phones (`armeabi-v7a`)
+- **Latest (`v1.4.0`)**: [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.0/MultiPageScreenOCR-armeabi-v7a.apk) *(18.7 MB)* — Android 8.0+ (API 26+), lean Release-signed split build for older 32-bit ARM phones.
+- **Full armeabi-v7a History**: [View armeabi-v7a releases & archive](DOWNLOADS.md#3-android--older-32-bit-phones-armeabi-v7a)
+
+### 4. Android — Emulators & `x86_64` Tablets
+- **Latest (`v1.4.0`)**: [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.0/MultiPageScreenOCR-x86_64.apk) *(23.5 MB)* — Android Studio / PC Android Emulators & `x86_64` devices.
+- **Archived Pre-Split Builds (`v1.0.0` – `v1.2.0`)**: [View archived unified APKs](DOWNLOADS.md#5-archived-unified-android-releases-v100--v120)
 
 ---
 
 ## Key Features
 
-- **Pro Handwriting AI (100% Free, Offline, Zero API Key):** Optional on-demand **PP-OCRv5 Mobile** engine via ONNX Runtime (`English`, `Hindi / Devanagari`, `Latin` scripts) on both Windows and Android, paired with **Boost Faded Ink** illumination cleaning for shadowed handwritten notebook scans & PDFs.
-- **Direct Multi-Page PDF Support (Windows & Android):** Render `.pdf` documents locally via built-in `Windows.Data.Pdf` (Windows) and `PdfRenderer` (Android) in addition to screen capture and image batches.
-- **Auto / Light / Dark Theme:** Follows Windows/Android system theme in `Auto` mode or lets you switch manually anytime (persisted across launches).
-- **Clean & Clear Output Controls:** One-tap **Clear Text**, **Clean Formatting**, **Append Mode**, and **Auto-reset queue after OCR** so consecutive batches start cleanly.
-- **Auto Multi-Page Capture:** Select a screen region once, set page count or enable **Auto-detect total pages (capture until end)**, choose a page-turn action (`Page Down`, `Right Arrow`, `Down Arrow`, `Spacebar`, or `Mouse Wheel Scroll Down`), and let the tool capture every page automatically.
-- **Manual Multi-Snap & File Batch Queue:** Snap irregular pages manually, paste screenshots from Clipboard, or load multiple `.png` / `.jpg` / `.bmp` files and OCR them all in order.
-- **2x Bicubic Upscaling:** Doubles image resolution before OCR for higher accuracy on small fonts, options, and subscripts.
-- **Coordinate-Sorted Layout Reconstruction:** Groups OCR words by visual `(Y, X)` coordinates so numbered questions and multi-column tables stay properly aligned.
-- **Auto-Watermark / Footer Filter:** Automatically strips lines repeated identically across 3 or more pages.
-- **Local PNG Archiving:** Optionally saves clean page PNGs under `captures/` for reviewing visual diagrams and equations.
-- **In-App Help & Legal Dialogs:** Built-in *About*, *How to Use*, *Help & Support*, and *Privacy & Terms* dialogs inside `Menu ▾`.
+- **Dual Offline OCR Engines (Free, Zero API Keys)**:
+  - **Standard (Fast Print):** Instant printed text OCR using Microsoft `Windows.Media.Ocr` (Windows) and Google ML Kit Text Recognition (Android).
+  - **Pro Handwriting AI (`PP-OCRv5 Mobile`):** On-demand offline neural detector + recognizer via ONNX Runtime supporting **English**, **Hindi / Devanagari**, and **Latin** handwritten notes without uploading a single byte to any server.
+- **Boost Faded Ink & Shadows (`Boost Ink`)**: Illumination-flattening contrast filter removes shadows on notebook photos while preserving pen strokes cleanly.
+- **Direct Multi-Page PDF & Batch Image Queue**: Render `.pdf` documents locally via `Windows.Data.Pdf` (Windows) and `PdfRenderer` (Android), or load up to 50 images in one batch.
+- **Auto Multi-Page Screen Capture & Area Crop**:
+  - **Windows:** Drag a region rectangle, set page count or **Auto-detect end**, pick a navigation trigger (`Page Down`, `Arrow`, `Space`, or `Scroll`), and auto-capture entire decks.
+  - **Android:** **Floating Capture Bubble** (`Snap`, `Auto 1.5s / 2s / 3.5s`, `Area` crop overlay, `OCR`) using `MediaProjection` over any reader app.
+- **Smart Formatting & Cleanup**: `(Y, X)` coordinate row reconstruction for aligned columns/questions, automatic 3+ page watermark/header removal, **Clean Formatting**, **Append Mode**, and **Auto-reset queue**.
+- **Auto / Light / Dark Themes & GitHub Updates**: System-synced themes + built-in ABI/platform-aware GitHub Releases update checker.
 
 ---
 
-## Download & Quick Start (Windows & Android)
+## How It Works
 
-### Option A: Windows 10/11 — Direct Download & 1-Click Install
-1. Download **[Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest/download/Multi-Page-Screen-OCR-win.zip)** from [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest).
-2. Extract the ZIP folder.
-3. Double-click **`Install-MultiPageOCR.bat`** to install to `%LOCALAPPDATA%\MultiPageScreenOCR` and add **Desktop + Start Menu** shortcuts *(or double-click **`Launch-MultiPageOCR.bat`** to run portably without installing)*.
+### Windows Dual-Engine Batch Suite
+1. **Capture & Import:** Grabs DPI-aware screen regions (`CopyFromScreen`), pastes Clipboard images, loads image batches, or renders local PDFs via WinRT `Windows.Data.Pdf.PdfDocument`.
+2. **Preprocessing & OCR:** Optional **Boost Ink** (`LockBits` illumination normalization) + **2x Bicubic Upscaling**, processed locally via `Windows.Media.Ocr` or optional `HandwritingOrt` (`PP-OCRv5` ONNX via `Microsoft.ML.OnnxRuntime` stored in `%LOCALAPPDATA%\MultiPageScreenOCR\handwriting`).
+3. **Layout & Export:** Clusters words by `(Y, X)` coordinates, strips headers repeated across 3+ pages, and copies formatted text to Clipboard.
 
-### Option B: Android 8.0+ — Lightweight Per-ABI APK Downloads
-Choose the APK matching your device *(split APKs remove unused architectures while bundling offline ML Kit + ONNX Runtime for on-demand PP-OCRv5 Handwriting AI)*:
-- **Modern Phones (64-bit ARM — Recommended):** **[MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest/download/MultiPageScreenOCR-arm64-v8a.apk)**
-- **Older 32-bit Phones:** **[MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest/download/MultiPageScreenOCR-armeabi-v7a.apk)**
-- **Android Emulators / x86_64:** **[MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest/download/MultiPageScreenOCR-x86_64.apk)**
-
-**Android Capabilities:**
-   - **Select Capture Area Overlay:** Tap *Select Area* (or `Area` on the floating bubble) and drag over your PDF/slide region to exclude browser toolbars, or reset to Full Screen anytime.
-   - **Floating Capture Bubble:** Tap `Snap` per page with haptic feedback, or `Auto` (`1.5s / 2s / 3.5s`) while scrolling manually, with automatic duplicate-page stopping.
-   - **Thumbnail Queue Strip** with individual `×` remove, **Multi-Image Batch Picker** (`PickMultipleVisualMedia`), and **Built-in Multi-Page PDF Renderer** (`PdfRenderer`).
-   - **100% Offline On-Device OCR** via Google ML Kit + Auto/Light/Dark theme + Clean/Clear/Append/Auto-reset + **ABI-aware Update Checker** (`Menu -> Check for Updates`) + Copy All / Share / Save `.txt`.
-
-### Option C: Run Windows Version From Source
-- Windows 10 or Windows 11 with PowerShell 5.1+ (built-in)
-- English (or user profile) Windows OCR language pack installed (default on Windows 10/11)
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File ".\MultiPageOCR.ps1"
-```
+### Android Floating Capture & Handwriting Suite
+1. **Floating Overlay & Region Crop:** Uses `SYSTEM_ALERT_WINDOW` + `MediaProjection` (`FOREGROUND_SERVICE_MEDIA_PROJECTION`) to capture frames cleanly while you read/scroll any app, with optional region crop (`NormalizedRegion`).
+2. **On-Device OCR Pipeline:** Processes bitmaps with ML Kit (`TextRecognition`) or on-demand **PP-OCRv5 ONNX** (`HandwritingOcrEngine.kt` using DBNet BFS + PCA deskew + CTC greedy decoding in pure Kotlin + `onnxruntime-android`).
 
 ---
 
@@ -60,30 +73,54 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\MultiPageOCR.ps1"
 
 ```text
 multi-page-ocr/
-├── MultiPageOCR.ps1             # WinForms/WPF GUI, region selector overlay & batch queue
-├── ocr-core.ps1                 # WinRT OcrEngine bridge, 2x upscale, layout sort & watermark filter
+├── MultiPageOCR.ps1             # Windows WPF GUI, region selector, PDF & batch OCR controller
+├── ocr-core.ps1                 # WinRT Ocr/Pdf bridge, Boost Ink, PP-OCRv5 C# ONNX engine, updater
 ├── Install-MultiPageOCR.bat     # 1-click Windows installer (Desktop + Start Menu shortcuts)
-├── Launch-MultiPageOCR.bat      # Portable 1-click launcher
-├── Uninstall-MultiPageOCR.bat   # Clean uninstaller
-├── android/                     # Jetpack Compose Android app (ML Kit offline OCR + Floating Bubble + PDF)
+├── Launch-MultiPageOCR.bat      # Portable 1-click Windows launcher
+├── Uninstall-MultiPageOCR.bat   # Clean Windows uninstaller
+├── app-icon.ico                 # Subtle custom Windows app icon
 ├── tests/
-│   └── ocr.test.ps1             # Automated syntax, OCR & watermark filter verification
-├── README.md
-├── GUIDE.md                     # Step-by-step usage guide for browsers, slides & images
-├── PRIVACY.md                   # Offline privacy policy, copyright notice & MIT disclaimer
+│   └── ocr.test.ps1             # Automated syntax, WPF XAML, OCR & watermark filter tests
+├── android/                     # Native Kotlin + Jetpack Compose Android app
+│   ├── app/build.gradle.kts     # minSdk 26, R8 minify, RSA release signing & per-ABI splits
+│   ├── gradle/libs.versions.toml
+│   └── app/src/main/kotlin/com/example/multipagescreenocr/
+│       ├── capture/FloatingCaptureService.kt
+│       ├── data/CaptureRepository.kt
+│       ├── ocr/{OcrEngineCore,HandwritingOcrEngine}.kt
+│       ├── ui/{main/MainScreen,MainScreenViewModel,theme}/
+│       └── update/AppUpdater.kt
+├── DOWNLOADS.md                 # Platform-separated downloads & full release history (v1.0.0–v1.4.0)
+├── CHANGELOG.md                 # Detailed release changelog
+├── PRIVACY.md                   # Offline privacy policy
+├── TERMS.md                     # Terms of Service & user responsibility
+├── GUIDE.md                     # Step-by-step usage guide
 └── LICENSE                      # MIT License
 ```
 
 ---
 
-## Running Tests
+## Running & Building From Source
 
+### Windows (`PowerShell 5.1+`)
 ```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\MultiPageOCR.ps1"
+# Run automated Windows tests:
 powershell -NoProfile -ExecutionPolicy Bypass -File ".\tests\ocr.test.ps1"
+```
+
+### Android (`Gradle / Split Release APKs`)
+```powershell
+cd android
+.\gradlew.bat testDebugUnitTest assembleRelease --no-daemon
+# Outputs:
+#   app\build\outputs\apk\release\app-arm64-v8a-release.apk
+#   app\build\outputs\apk\release\app-armeabi-v7a-release.apk
+#   app\build\outputs\apk\release\app-x86_64-release.apk
 ```
 
 ---
 
-## Support, Privacy & License
-- **Support / Contact:** Rahul Patel — `pr918120@gmail.com`
-- **[User Guide](GUIDE.md)** • **[Privacy Policy & Legal Disclaimer](PRIVACY.md)** • **[MIT License](LICENSE)**
+## Support & License
+- **Maintainer & Support:** Rahul Patel — `pr918120@gmail.com`
+- Released under the [MIT License](LICENSE). See [PRIVACY.md](PRIVACY.md) and [TERMS.md](TERMS.md).

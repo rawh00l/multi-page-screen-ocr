@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
+
+## [1.4.0] - 2026-12-03
+### Added
+- **Offline Pro Handwriting AI (`PP-OCRv5 Mobile` via ONNX Runtime — Free, Zero API Keys)**:
+  - Integrated `PP-OCRv5` detection + recognition pipeline natively in both Kotlin (`HandwritingOcrEngine.kt` + `onnxruntime-android`) and Windows PowerShell/C# (`HandwritingOrt` via `Microsoft.ML.OnnxRuntime`).
+  - Supports **English (Handwriting)** (`4.6 MB det + 7.5 MB rec`), **Hindi / Devanagari** (`~7.6 MB`), and **Latin Multilingual** (`~7.5 MB`), downloaded on-demand once to local app storage.
+- **Direct Windows `.pdf` Import (`+ PDF File...`)**:
+  - Uses Windows 10/11 built-in `Windows.Data.Pdf.PdfDocument` to render multi-page PDFs locally with zero external dependencies.
+- **Smart Faded Ink & Shadow Cleaner (`Boost Ink`)**:
+  - Illumination-leveling contrast enhancer clears shadows and faint pencil/pen strokes on notebook scans on both Windows and Android.
+- **Compressed Lightweight Split APKs (`useLegacyPackaging = true`)**:
+  - Reduced `arm64-v8a` APK download size from 48.8 MB down to **20.8 MB** while bundling ONNX Runtime + ML Kit.
+
+## [1.3.0] - 2026-12-02
+### Changed & Fixed
+- **Play-Protect-Safe Release Signing & R8 Optimization**:
+  - Configured dedicated RSA 2048 release signing (`isDebuggable = false`, `isMinifyEnabled = true`, `isShrinkResources = true`).
+  - Removed `REQUEST_INSTALL_PACKAGES` and `BIND_ACCESSIBILITY_SERVICE` manifest permissions that triggered Play Protect warnings on sideloaded builds; switched `Auto` capture to manual-scroll timed snapping (`1.5s / 2s / 3.5s`) and `AppUpdater` to ABI-matched browser downloads.
+- **Per-ABI Split APKs**:
+  - Enabled Android ABI splits (`arm64-v8a` 14.0 MB, `armeabi-v7a` 9.9 MB, `x86_64` 14.5 MB), cutting APK size by ~74% vs v1.2.0's 53.8 MB fat build.
+
+## [1.2.0] - 2026-12-02
+### Added
+- **Android Area Crop Overlay (`Select Area`)**: Drag to select a custom capture rectangle over PDFs/slides to exclude toolbars and navigation chrome.
+- **Auto-Capture Timer Controls & Max-Page Limits** on Android floating bubble (`1.5s / 2s / 3.5s`, duplicate-frame auto-stop).
+- **In-App GitHub Releases Updater**: Added automatic update check & replacement on Windows (`Menu -> Check for Updates`) and release check dialog on Android.
+
+## [1.1.0] - 2026-11-30
+### Added & Fixed
+- **Auto / Light / Dark Theme Support** across Windows (synced with Windows `AppsUseLightTheme`) and Android (synced with `isSystemInDarkTheme()`).
+- **Output & Queue Ergonomics**: Added **Clear Text**, **Clean Formatting**, **Auto-reset queue after OCR**, **Append output**, Android thumbnail preview strip with `×` removal, and custom adaptive icons.
+- **Windows Startup Fix (`SolidColorBrush`)**: Mutated theme brush colors in-place instead of replacing frozen dynamic resources so WPF launches reliably.
+
+## [1.0.0] - 2026-11-30
+### Added
+- **Initial Cross-Platform Release (Windows & Android)**:
+  - **Windows:** DPI-safe WPF batch screen & image OCR extractor powered by `Windows.Media.Ocr`, 2x Bicubic upscaling, `(Y, X)` coordinate layout reconstruction, 3+ page repeated watermark removal, and 1-click installer/uninstaller `.bat` scripts.
+  - **Android:** Jetpack Compose offline OCR app with Floating Capture Bubble (`MediaProjection`), ML Kit Text Recognition v2, multi-image picker, and `PdfRenderer` PDF import.
