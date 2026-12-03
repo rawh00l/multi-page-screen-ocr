@@ -212,7 +212,7 @@ function Remove-RepeatedWatermarks {
         [Parameter(Mandatory)][string[]]$PageTexts,
         [int]$MinPageOccurrences = 3
     )
-    if ($PageTexts.Count -lt $MinPageOccurrences) { return $PageTexts }
+    if ($PageTexts.Count -lt $MinPageOccurrences) { return ,([string[]]$PageTexts) }
 
     $linePageCounts = @{}
     foreach ($p in $PageTexts) {
@@ -243,7 +243,7 @@ function Remove-RepeatedWatermarks {
         }
         $cleaned += ($kept -join [Environment]::NewLine)
     }
-    return $cleaned
+    return ,([string[]]$cleaned)
 }
 
 function Clean-ExtractedText {

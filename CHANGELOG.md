@@ -2,6 +2,11 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.4.4] - 2026-12-03
+### Fixed
+- **Single-Page Array Unwrap Bug (The `'P'` / `Char.Trim()` Bug):** Fixed `Remove-RepeatedWatermarks` in `ocr-core.ps1` and `Run-OcrOnQueue` in `MultiPageOCR.ps1` so single-page OCR returns stay a 1-element `[string[]]` instead of PowerShell unwrapping to `[string]` (which caused `$rawPages[0]` to extract only the first character `'P'` and throw `[System.Char].Trim()`).
+- **Responsive Checkbox Layout:** Wrapped Card 2 option checkboxes in a `WrapPanel` so all options remain visible when the selection thumbnail banner expands.
+
 ## [1.4.3] - 2026-12-03
 ### Added & Fixed
 - **Clean Text Copy (No Unwanted Filename Headers):** Added **`Include page labels`** toggle (unchecked by default on both Windows and Android) so importing images copies pure extracted text cleanly instead of pasting `===== WhatsApp_Image_... =====`.

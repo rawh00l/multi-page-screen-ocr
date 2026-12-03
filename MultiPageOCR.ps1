@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.4.3"
+$script:AppVersion = "1.4.4"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 
@@ -407,22 +407,18 @@ function Select-ScreenRegion {
 
         <Grid>
           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
-          <CheckBox x:Name="ChkBoostInk" Grid.Column="0" Content="Boost faded ink" IsChecked="False" FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center"/>
-          <CheckBox x:Name="ChkIncludeHeaders" Grid.Column="1" Content="Include page labels" IsChecked="False" FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center"/>
-          <CheckBox x:Name="ChkStripWatermarks" Grid.Column="2" Content="Strip headers (3+)" IsChecked="True" FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center"/>
-          <CheckBox x:Name="ChkSavePngs" Grid.Column="3" Content="Save PNGs" IsChecked="True" FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center"/>
-          <CheckBox x:Name="ChkAutoResetQueue" Grid.Column="4" Content="Auto-reset" IsChecked="True" FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center"/>
-          <CheckBox x:Name="ChkAppendMode" Grid.Column="5" Content="Append" IsChecked="False" FontSize="12" VerticalAlignment="Center"/>
-          <Button x:Name="BtnOpenCaptures" Grid.Column="7" Content="Open captures/" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12"/>
+          <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+            <CheckBox x:Name="ChkBoostInk" Content="Boost faded ink" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
+            <CheckBox x:Name="ChkIncludeHeaders" Content="Include page labels" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
+            <CheckBox x:Name="ChkStripWatermarks" Content="Strip headers (3+)" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
+            <CheckBox x:Name="ChkSavePngs" Content="Save PNGs" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
+            <CheckBox x:Name="ChkAutoResetQueue" Content="Auto-reset" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
+            <CheckBox x:Name="ChkAppendMode" Content="Append" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
+          </WrapPanel>
+          <Button x:Name="BtnOpenCaptures" Grid.Column="1" Content="Open captures/" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" VerticalAlignment="Center"/>
         </Grid>
       </StackPanel>
     </Border>
@@ -990,13 +986,15 @@ function Run-OcrOnQueue {
         }
 
         if ($ChkStripWatermarks.IsChecked) {
-            $rawPages = Remove-RepeatedWatermarks -PageTexts $rawPages -MinPageOccurrences 3
+            $rawPages = Remove-RepeatedWatermarks -PageTexts ([string[]]$rawPages) -MinPageOccurrences 3
+        } else {
+            $rawPages = @($rawPages)
         }
 
         $includeHdrs = [bool]$ChkIncludeHeaders.IsChecked
         $sb = New-Object System.Text.StringBuilder
         for ($i = 0; $i -lt $total; $i++) {
-            $body = $rawPages[$i]
+            [string]$body = if ($i -lt $rawPages.Count) { [string]$rawPages[$i] } else { "" }
             if ($includeHdrs) {
                 $null = $sb.AppendLine("===== $($script:Queue[$i].Label) =====")
                 if ([string]::IsNullOrWhiteSpace($body)) {

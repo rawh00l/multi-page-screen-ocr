@@ -1,6 +1,6 @@
 # Downloads & Release History — Multi-Page Screen & Image OCR
 
-Choose the package tailored for your device below. **All previous versions (`v1.0.0` – `v1.4.3`) remain permanently archived and downloadable on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases)** for rollback, legacy hardware, or testing.
+Choose the package tailored for your device below. **All previous versions (`v1.0.0` – `v1.4.4`) remain permanently archived and downloadable on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases)** for rollback, legacy hardware, or testing.
 
 ---
 
@@ -9,7 +9,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.4.3 (Latest)** | 2026-12-03 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.3/Multi-Page-Screen-OCR-win.zip) | ~138 KB | Added live **Thumbnail Preview Strip + Selection Banner**, **clean text copy** (no `===== filename =====` details by default), and optional **AI Vision** (Free Gemini Key / Local Ollama). |
+| **v1.4.4 (Latest)** | 2026-12-03 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.4/Multi-Page-Screen-OCR-win.zip) | ~142 KB | Fixed single-page PowerShell array unwrap bug (`[System.Char].Trim()` / `'P'` only output) and wrapped Card 2 checkboxes cleanly. |
+| **v1.4.3** | 2026-12-03 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.3/Multi-Page-Screen-OCR-win.zip) | 139 KB | Added live **Thumbnail Preview Strip + Selection Banner**, **clean text copy** (no `===== filename =====` details by default), and optional **AI Vision** (Free Gemini Key / Local Ollama). |
 | **v1.4.2** | 2026-12-03 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.2/Multi-Page-Screen-OCR-win.zip) | 134 KB | Renamed displayed app & shortcuts to **MLPocr** and updated `app-icon.ico` (16–256px) to the **Viewfinder + Multi-Page Handwriting Scan** icon. |
 | **v1.4.1** | 2026-12-03 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.1/Multi-Page-Screen-OCR-win.zip) | 38.5 KB | Fixed PC app crash (`OrtAsmResolver` pure C# assembly resolver + WPF dispatcher recovery), fixed `Boost Ink` erasing large handwriting, and improved single-word handwriting alignment. |
 | **v1.4.0** | 2026-12-03 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.0/Multi-Page-Screen-OCR-win.zip) | 31 KB | Added offline **Pro Handwriting AI** (`PP-OCRv5 Mobile` via ONNX Runtime — English, Hindi/Devanagari, Latin), direct **`+ PDF File...`** loader (`Windows.Data.Pdf`), and **Boost faded ink** cleaner. |
@@ -25,7 +26,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.4.3 (Latest)** | 2026-12-03 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.3/MultiPageScreenOCR-arm64-v8a.apk) | ~20.9 MB | Added green **✓ Selected** banner + filename captions, **clean text copy** (no `===== Image 1 =====` clutter by default), and optional **AI Vision** (Gemini / Ollama). |
+| **v1.4.4 (Latest)** | 2026-12-03 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.4/MultiPageScreenOCR-arm64-v8a.apk) | ~20.9 MB | Version-alignment release (`v1.4.4`) matching Windows single-page extraction fix. |
+| **v1.4.3** | 2026-12-03 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.3/MultiPageScreenOCR-arm64-v8a.apk) | 20.9 MB | Added green **✓ Selected** banner + filename captions, **clean text copy** (no `===== Image 1 =====` clutter by default), and optional **AI Vision** (Gemini / Ollama). |
 | **v1.4.2** | 2026-12-03 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.2/MultiPageScreenOCR-arm64-v8a.apk) | 20.9 MB | Renamed launcher & app label to **MLPocr** and updated launcher/adaptive icon to Concept B (**Area Viewfinder + Multi-Page Handwriting Scan**). |
 | **v1.4.1** | 2026-12-03 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.1/MultiPageScreenOCR-arm64-v8a.apk) | 20.8 MB | Fixed `Boost Ink` contrast filter on shadowed handwriting and prevented PCA diagonal rotation on single handwritten words. |
 | **v1.4.0** | 2026-12-03 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.0/MultiPageScreenOCR-arm64-v8a.apk) | 20.8 MB | Added **Pro Handwriting AI (`PP-OCRv5 Mobile`)** via compressed ONNX Runtime (`English`, `Hindi/Devanagari`, `Latin` on-demand offline packs) and **Boost Ink** illumination cleaner. |
@@ -39,7 +41,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.4.3 (Latest)** | 2026-12-03 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.3/MultiPageScreenOCR-armeabi-v7a.apk) | ~18.8 MB | Added green **✓ Selected** banner + filename captions, **clean text copy**, and optional **AI Vision** (Gemini / Ollama). |
+| **v1.4.4 (Latest)** | 2026-12-03 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.4/MultiPageScreenOCR-armeabi-v7a.apk) | ~18.8 MB | Version-alignment release (`v1.4.4`) matching Windows single-page extraction fix. |
+| **v1.4.3** | 2026-12-03 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.3/MultiPageScreenOCR-armeabi-v7a.apk) | 18.8 MB | Added green **✓ Selected** banner + filename captions, **clean text copy**, and optional **AI Vision** (Gemini / Ollama). |
 | **v1.4.2** | 2026-12-03 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.2/MultiPageScreenOCR-armeabi-v7a.apk) | 18.8 MB | Renamed launcher & app label to **MLPocr** and updated launcher/adaptive icon to Concept B (**Area Viewfinder + Multi-Page Handwriting Scan**). |
 | **v1.4.1** | 2026-12-03 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.1/MultiPageScreenOCR-armeabi-v7a.apk) | 18.7 MB | Fixed `Boost Ink` contrast filter on shadowed handwriting and prevented PCA diagonal rotation on single handwritten words. |
 | **v1.4.0** | 2026-12-03 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.0/MultiPageScreenOCR-armeabi-v7a.apk) | 18.7 MB | Added **Pro Handwriting AI (`PP-OCRv5 Mobile`)** via compressed ONNX Runtime + **Boost Ink** contrast cleaner. |
@@ -53,7 +56,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.4.3 (Latest)** | 2026-12-03 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.3/MultiPageScreenOCR-x86_64.apk) | ~23.6 MB | Added green **✓ Selected** banner + filename captions, **clean text copy**, and optional **AI Vision** (Gemini / Ollama). |
+| **v1.4.4 (Latest)** | 2026-12-03 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.4/MultiPageScreenOCR-x86_64.apk) | ~23.6 MB | Version-alignment release (`v1.4.4`) matching Windows single-page extraction fix. |
+| **v1.4.3** | 2026-12-03 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.3/MultiPageScreenOCR-x86_64.apk) | 23.6 MB | Added green **✓ Selected** banner + filename captions, **clean text copy**, and optional **AI Vision** (Gemini / Ollama). |
 | **v1.4.2** | 2026-12-03 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.2/MultiPageScreenOCR-x86_64.apk) | 23.6 MB | Renamed launcher & app label to **MLPocr** and updated launcher/adaptive icon to Concept B (**Area Viewfinder + Multi-Page Handwriting Scan**). |
 | **v1.4.1** | 2026-12-03 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.1/MultiPageScreenOCR-x86_64.apk) | 23.5 MB | Fixed `Boost Ink` contrast filter on shadowed handwriting and prevented PCA diagonal rotation on single handwritten words. |
 | **v1.4.0** | 2026-12-03 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.0/MultiPageScreenOCR-x86_64.apk) | 23.5 MB | Added **Pro Handwriting AI (`PP-OCRv5 Mobile`)** via compressed ONNX Runtime + **Boost Ink** illumination cleaner. |
