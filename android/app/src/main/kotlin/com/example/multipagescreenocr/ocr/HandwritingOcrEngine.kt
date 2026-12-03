@@ -339,10 +339,20 @@ object HandwritingOcrEngine {
 
       var sumX = 0f
       var sumY = 0f
+      var minPxX = rw
+      var maxPxX = 0
+      var minPxY = rh
+      var maxPxY = 0
       for (k in 0 until compSize) {
         val idx = compCoords[k]
-        sumX += (idx % rw).toFloat()
-        sumY += (idx / rw).toFloat()
+        val pxX = idx % rw
+        val pxY = idx / rw
+        sumX += pxX.toFloat()
+        sumY += pxY.toFloat()
+        if (pxX < minPxX) minPxX = pxX
+        if (pxX > maxPxX) maxPxX = pxX
+        if (pxY < minPxY) minPxY = pxY
+        if (pxY > maxPxY) maxPxY = pxY
       }
       val mx = sumX / compSize
       val my = sumY / compSize
@@ -358,7 +368,13 @@ object HandwritingOcrEngine {
         covYY += dy * dy
         covXY += dx * dy
       }
-      val angle = 0.5 * atan2((2f * covXY).toDouble(), (covXX - covYY).toDouble())
+      var angle = 0.5 * atan2((2f * covXY).toDouble(), (covXX - covYY).toDouble())
+      val deg = Math.toDegrees(angle)
+      val rawBoxW = (maxPxX - minPxX + 1).toFloat()
+      val rawBoxH = (maxPxY - minPxY + 1).toFloat()
+      if (rawBoxW < rawBoxH * 2.5f || abs(deg) < 4.0 || abs(deg) > 35.0) {
+        angle = 0.0
+      }
       val ca = cos(angle).toFloat()
       val sa = sin(angle).toFloat()
 
@@ -383,11 +399,12 @@ object HandwritingOcrEngine {
       if (min(bw, bh) < 3f) continue
 
       val unclip = (bw * bh) * 1.6f / max(2f * (bw + bh), 1e-4f)
-      val pad = unclip * 1.1f
-      val u0 = uMin - pad
-      val u1 = uMax + pad
-      val v0 = vMin - pad
-      val v1 = vMax + pad
+      val padU = max(14f, unclip * 1.25f)
+      val padV = max(10f, unclip * 1.25f)
+      val u0 = uMin - padU
+      val u1 = uMax + padU
+      val v0 = vMin - padV
+      val v1 = vMax + padV
 
       val rawPts = arrayOf(
         Pair(mx + u0 * ca - v0 * sa, my + u0 * sa + v0 * ca),

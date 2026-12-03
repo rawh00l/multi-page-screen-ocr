@@ -2,6 +2,15 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.4.1] - 2026-12-03
+### Fixed
+- **Windows App Crash / Sudden Exit After Handwriting Setup**:
+  - Replaced the PowerShell `ScriptBlock` delegate in `AppDomain.CurrentDomain.AssemblyResolve` (which crashed when Win32/COM background threads like File Open dialogs resolved assemblies without a PowerShell Runspace) with a compiled thread-safe C# resolver (`OrtAsmResolver`).
+  - Added `Set-ClipboardSafe` retry handling and a WPF `Dispatcher.UnhandledException` recovery guard + `last-error.log` so errors never silently terminate the desktop app.
+- **`Boost Ink` Erasing Large Handwriting & Single-Word Tilt Distortion**:
+  - Replaced local grid shadow division (`w / 28`, which erased large pen words on shadowed notebook photos) with safe `1%–85%` luminance histogram Auto-Levels across both Windows and Android.
+  - Guarded PCA rotation in `HandwritingOcrEngine` & `HandwritingOrt` so short/single handwritten words (`Priya`, `Patel`) stay upright with generous unclip padding instead of tilting diagonally.
+
 ## [1.4.0] - 2026-12-03
 ### Added
 - **Offline Pro Handwriting AI (`PP-OCRv5 Mobile` via ONNX Runtime — Free, Zero API Keys)**:

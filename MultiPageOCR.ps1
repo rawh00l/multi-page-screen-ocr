@@ -16,7 +16,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.4.0"
+$script:AppVersion = "1.4.1"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 
@@ -721,82 +721,112 @@ $CmbHwLang.SelectedIndex = switch ($script:SavedHwLang) { "devanagari" { 1 } "la
 $ChkBoostInk.IsChecked = $script:SavedBoostInk
 Update-HandwritingStatusUI
 
+function Set-ClipboardSafe {
+    param([string]$Text)
+    if ([string]::IsNullOrEmpty($Text)) { return $false }
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        try {
+            [System.Windows.Clipboard]::SetDataObject($Text, $true)
+            return $true
+        } catch {
+            try {
+                [System.Windows.Forms.Clipboard]::SetText($Text)
+                return $true
+            } catch {
+                Start-Sleep -Milliseconds 120
+            }
+        }
+    }
+    return $false
+}
+
 function Run-OcrOnQueue {
     if ($script:Queue.Count -eq 0) { return }
-    $total = $script:Queue.Count
-    $rawPages = @()
+    try {
+        $total = $script:Queue.Count
+        $rawPages = @()
 
-    $useHw = ($CmbOcrEngine.SelectedIndex -eq 1)
-    $langId = Get-SelectedHwLangId
-    if ($useHw -and -not (Test-HandwritingPackInstalled -LangId $langId)) {
-        if (-not (Ensure-HandwritingPackWithPrompt)) {
-            $useHw = $false
-            $CmbOcrEngine.SelectedIndex = 0
+        $useHw = ($CmbOcrEngine.SelectedIndex -eq 1)
+        $langId = Get-SelectedHwLangId
+        if ($useHw -and -not (Test-HandwritingPackInstalled -LangId $langId)) {
+            if (-not (Ensure-HandwritingPackWithPrompt)) {
+                $useHw = $false
+                $CmbOcrEngine.SelectedIndex = 0
+            }
         }
-    }
 
-    $sessionDir = $null
-    if ($ChkSavePngs.IsChecked) {
-        $sessionDir = Join-Path $PSScriptRoot ("captures\session-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
-        New-Item -ItemType Directory -Path $sessionDir -Force | Out-Null
-    }
+        $sessionDir = $null
+        if ($ChkSavePngs.IsChecked) {
+            $sessionDir = Join-Path $PSScriptRoot ("captures\session-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+            New-Item -ItemType Directory -Path $sessionDir -Force | Out-Null
+        }
 
-    $boost = [bool]$ChkBoostInk.IsChecked
-    for ($i = 0; $i -lt $total; $i++) {
-        $item = $script:Queue[$i]
-        if ($useHw) {
-            $LblStatus.Text = "Running PP-OCRv5 Handwriting AI on $($item.Label) ($($i + 1)/$total)..."
-        } else {
-            $LblStatus.Text = "Running 2x Smart OCR on $($item.Label) ($($i + 1)/$total)..."
-        }
-        Pump-UI
-        if ($sessionDir) {
-            $safeName = ($item.Label -replace "[^a-zA-Z0-9_-]", "_")
-            $item.Bitmap.Save((Join-Path $sessionDir ("{0:D2}-{1}.png" -f ($i + 1), $safeName)), [System.Drawing.Imaging.ImageFormat]::Png)
-        }
-        if ($useHw) {
-            $text = Invoke-HandwritingOcrOnBitmap -Bitmap $item.Bitmap -LangId $langId -BoostInk:$boost
-            if ([string]::IsNullOrWhiteSpace($text)) {
+        $boost = [bool]$ChkBoostInk.IsChecked
+        for ($i = 0; $i -lt $total; $i++) {
+            $item = $script:Queue[$i]
+            if ($useHw) {
+                $LblStatus.Text = "Running PP-OCRv5 Handwriting AI on $($item.Label) ($($i + 1)/$total)..."
+            } else {
+                $LblStatus.Text = "Running 2x Smart OCR on $($item.Label) ($($i + 1)/$total)..."
+            }
+            Pump-UI
+            if ($sessionDir) {
+                $safeName = ($item.Label -replace "[^a-zA-Z0-9_-]", "_")
+                $item.Bitmap.Save((Join-Path $sessionDir ("{0:D2}-{1}.png" -f ($i + 1), $safeName)), [System.Drawing.Imaging.ImageFormat]::Png)
+            }
+            if ($useHw) {
+                $text = Invoke-HandwritingOcrOnBitmap -Bitmap $item.Bitmap -LangId $langId -BoostInk:$boost
+                if ([string]::IsNullOrWhiteSpace($text)) {
+                    $text = Invoke-OcrOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
+                }
+            } else {
                 $text = Invoke-OcrOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
             }
-        } else {
-            $text = Invoke-OcrOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
+            $rawPages += $text
         }
-        $rawPages += $text
-    }
 
-    if ($ChkStripWatermarks.IsChecked) {
-        $rawPages = Remove-RepeatedWatermarks -PageTexts $rawPages -MinPageOccurrences 3
-    }
-
-    $sb = New-Object System.Text.StringBuilder
-    for ($i = 0; $i -lt $total; $i++) {
-        $null = $sb.AppendLine("===== $($script:Queue[$i].Label) =====")
-        if ([string]::IsNullOrWhiteSpace($rawPages[$i])) {
-            $null = $sb.AppendLine("[No text detected]")
-        } else {
-            $null = $sb.AppendLine($rawPages[$i])
+        if ($ChkStripWatermarks.IsChecked) {
+            $rawPages = Remove-RepeatedWatermarks -PageTexts $rawPages -MinPageOccurrences 3
         }
-        $null = $sb.AppendLine("")
-    }
-    $newText = $sb.ToString().Trim()
-    if ($ChkAppendMode.IsChecked -and -not [string]::IsNullOrWhiteSpace($TxtOut.Text)) {
-        $TxtOut.Text = ($TxtOut.Text.TrimEnd() + [Environment]::NewLine + [Environment]::NewLine + $newText)
-    } else {
-        $TxtOut.Text = $newText
-    }
-    Update-OutputStats
 
-    if ($ChkAutoResetQueue.IsChecked) {
-        Clear-QueueInternal
-    }
+        $sb = New-Object System.Text.StringBuilder
+        for ($i = 0; $i -lt $total; $i++) {
+            $null = $sb.AppendLine("===== $($script:Queue[$i].Label) =====")
+            if ([string]::IsNullOrWhiteSpace($rawPages[$i])) {
+                $null = $sb.AppendLine("[No text detected]")
+            } else {
+                $null = $sb.AppendLine($rawPages[$i])
+            }
+            $null = $sb.AppendLine("")
+        }
+        $newText = $sb.ToString().Trim()
+        if ($ChkAppendMode.IsChecked -and -not [string]::IsNullOrWhiteSpace($TxtOut.Text)) {
+            $TxtOut.Text = ($TxtOut.Text.TrimEnd() + [Environment]::NewLine + [Environment]::NewLine + $newText)
+        } else {
+            $TxtOut.Text = $newText
+        }
+        Update-OutputStats
 
-    if (-not [string]::IsNullOrWhiteSpace($TxtOut.Text)) {
-        [System.Windows.Forms.Clipboard]::SetText($TxtOut.Text)
-        $extra = if ($sessionDir) { " PNGs saved in captures/." } else { "" }
-        $LblStatus.Text = "Done! Extracted $total page(s) and copied ALL text to Clipboard.$extra"
-    } else {
-        $LblStatus.Text = "Finished OCR on $total page(s), but no text was detected."
+        if ($ChkAutoResetQueue.IsChecked) {
+            Clear-QueueInternal
+        }
+
+        if (-not [string]::IsNullOrWhiteSpace($TxtOut.Text)) {
+            $copied = Set-ClipboardSafe -Text $TxtOut.Text
+            $extra = if ($sessionDir) { " PNGs saved in captures/." } else { "" }
+            $clipNote = if ($copied) { "copied ALL text to Clipboard." } else { "extracted text ready (click Copy All Text)." }
+            $LblStatus.Text = "Done! Extracted $total page(s) and $clipNote$extra"
+        } else {
+            $LblStatus.Text = "Finished OCR on $total page(s), but no text was detected."
+        }
+    } catch {
+        $errMsg = $_.Exception.Message
+        $LblStatus.Text = "OCR error: $errMsg"
+        try {
+            if (-not (Test-Path $script:ConfigDir)) { New-Item -ItemType Directory -Path $script:ConfigDir -Force | Out-Null }
+            "[$(Get-Date -Format s)] Run-OcrOnQueue: $($_.Exception.ToString())" | Add-Content -Path (Join-Path $script:ConfigDir "last-error.log") -Encoding UTF8
+        } catch {}
+        [System.Windows.MessageBox]::Show($window, "OCR failed cleanly without closing:`n$errMsg", "OCR Error", "OK", "Warning") | Out-Null
     }
 }
 
@@ -903,18 +933,24 @@ $BtnLoadFiles.Add_Click({
     $dlg = New-Object System.Windows.Forms.OpenFileDialog
     $dlg.Multiselect = $true
     $dlg.Filter = "Images (*.png;*.jpg;*.jpeg;*.bmp;*.webp)|*.png;*.jpg;*.jpeg;*.bmp;*.webp"
-    if ($dlg.ShowDialog() -eq "OK") {
-        foreach ($file in ($dlg.FileNames | Sort-Object)) {
-            $fs = [System.IO.File]::OpenRead($file)
-            $img = [System.Drawing.Image]::FromStream($fs)
-            $bmp = New-Object System.Drawing.Bitmap($img)
-            $img.Dispose(); $fs.Dispose()
-            $script:Queue.Add(@{ Label = [System.IO.Path]::GetFileName($file); Bitmap = $bmp })
+    try {
+        if ($dlg.ShowDialog() -eq "OK") {
+            foreach ($file in ($dlg.FileNames | Sort-Object)) {
+                $fs = [System.IO.File]::OpenRead($file)
+                $img = [System.Drawing.Image]::FromStream($fs)
+                $bmp = New-Object System.Drawing.Bitmap($img)
+                $img.Dispose(); $fs.Dispose()
+                $script:Queue.Add(@{ Label = [System.IO.Path]::GetFileName($file); Bitmap = $bmp })
+            }
+            Update-QueueUI
+            $LblStatus.Text = "Loaded $($dlg.FileNames.Count) image(s) into queue. Click 'OCR Queue & Copy'."
         }
-        Update-QueueUI
-        $LblStatus.Text = "Loaded $($dlg.FileNames.Count) image(s) into queue. Click 'OCR Queue & Copy'."
+    } catch {
+        $LblStatus.Text = "Image load error: $($_.Exception.Message)"
+        [System.Windows.MessageBox]::Show($window, "Could not load selected image:`n$($_.Exception.Message)", "Image Error", "OK", "Warning") | Out-Null
+    } finally {
+        $dlg.Dispose()
     }
-    $dlg.Dispose()
 })
 
 $BtnLoadPdf.Add_Click({
@@ -994,8 +1030,11 @@ $BtnClearText.Add_Click({
 
 $BtnCopyAll.Add_Click({
     if (-not [string]::IsNullOrWhiteSpace($TxtOut.Text)) {
-        [System.Windows.Forms.Clipboard]::SetText($TxtOut.Text)
-        $LblStatus.Text = "Copied all extracted text to Clipboard!"
+        if (Set-ClipboardSafe -Text $TxtOut.Text) {
+            $LblStatus.Text = "Copied all extracted text to Clipboard!"
+        } else {
+            $LblStatus.Text = "Clipboard busy — please press Ctrl+A then Ctrl+C in the text box."
+        }
     }
 })
 
@@ -1106,6 +1145,18 @@ $BtnUpdate.Add_Click({
         $LblStatus.Text = "Update check failed: $($_.Exception.Message)"
         [System.Windows.MessageBox]::Show($window, "Could not check for updates: $($_.Exception.Message)", "Update Error", "OK", "Warning") | Out-Null
     }
+})
+
+$window.Dispatcher.add_UnhandledException({
+    param($sender, $e)
+    $e.Handled = $true
+    $msg = if ($e.Exception) { $e.Exception.Message } else { "Unknown UI error" }
+    try {
+        $LblStatus.Text = "Recovered from error: $msg"
+        if (-not (Test-Path $script:ConfigDir)) { New-Item -ItemType Directory -Path $script:ConfigDir -Force | Out-Null }
+        "[$(Get-Date -Format s)] DispatcherUnhandled: $($e.Exception.ToString())" | Add-Content -Path (Join-Path $script:ConfigDir "last-error.log") -Encoding UTF8
+    } catch {}
+    [System.Windows.MessageBox]::Show($window, "An unexpected error was safely caught:`n$msg", "Recovered Error", "OK", "Warning") | Out-Null
 })
 
 $window.Add_Closed({

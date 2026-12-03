@@ -207,30 +207,46 @@ object OcrEngineCore {
   fun enhanceNoteContrast(bitmap: Bitmap): Bitmap {
     val w = bitmap.width
     val h = bitmap.height
-    val gridW = max(12, w / 28)
-    val gridH = max(12, h / 28)
-    val tiny = Bitmap.createScaledBitmap(bitmap, gridW, gridH, true)
-    val bg = Bitmap.createScaledBitmap(tiny, w, h, true)
-    tiny.recycle()
-
     val total = w * h
     val srcPx = IntArray(total)
-    val bgPx = IntArray(total)
     bitmap.getPixels(srcPx, 0, w, 0, 0, w, h)
-    bg.getPixels(bgPx, 0, w, 0, 0, w, h)
-    bg.recycle()
 
+    // Safe 1%-85% luminance histogram stretch: darkens ink cleanly without erasing large strokes
+    val hist = IntArray(256)
+    for (i in 0 until total) {
+      val sp = srcPx[i]
+      val lum = ((299 * Color.red(sp) + 587 * Color.green(sp) + 114 * Color.blue(sp)) / 1000).coerceIn(0, 255)
+      hist[lum]++
+    }
+    val tLo = (total * 0.01f).toInt()
+    val tHi = (total * 0.85f).toInt()
+    var cum = 0
+    var lo = 0
+    var hi = 255
+    var foundLo = false
+    for (k in 0 until 256) {
+      cum += hist[k]
+      if (!foundLo && cum >= tLo) {
+        lo = k
+        foundLo = true
+      }
+      if (cum >= tHi) {
+        hi = k
+        break
+      }
+    }
+    val span = hi - lo
+    if (span < 25) return bitmap.copy(Bitmap.Config.ARGB_8888, false)
+
+    val scale = 255f / span
+    val lut = IntArray(256) { k -> ((k - lo) * scale).toInt().coerceIn(0, 255) }
     val outPx = IntArray(total)
     for (i in 0 until total) {
       val sp = srcPx[i]
-      val bp = bgPx[i]
-      val sLum = 0.299f * Color.red(sp) + 0.587f * Color.green(sp) + 0.114f * Color.blue(sp)
-      val bLum = max(32f, 0.299f * Color.red(bp) + 0.587f * Color.green(bp) + 0.114f * Color.blue(bp))
-      val ratio = (sLum / bLum).coerceIn(0f, 1.25f)
-      // Gentle soft-level stretch preserving pen strokes while brightening shadows
-      val stretched = ((ratio - 0.18f) / (0.94f - 0.18f)).coerceIn(0f, 1f)
-      val g = (stretched * 255f).toInt().coerceIn(0, 255)
-      outPx[i] = (0xFF shl 24) or (g shl 16) or (g shl 8) or g
+      val r = lut[Color.red(sp)]
+      val g = lut[Color.green(sp)]
+      val b = lut[Color.blue(sp)]
+      outPx[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
     }
     val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     out.setPixels(outPx, 0, w, 0, 0, w, h)

@@ -340,61 +340,68 @@ function Enhance-BitmapInk {
     param([Parameter(Mandatory)][System.Drawing.Bitmap]$Bitmap)
     $w = $Bitmap.Width
     $h = $Bitmap.Height
-    $gw = [Math]::Max(12, [int]($w / 28))
-    $gh = [Math]::Max(12, [int]($h / 28))
-
-    $tiny = New-Object System.Drawing.Bitmap($gw, $gh)
-    $bg = New-Object System.Drawing.Bitmap($w, $h)
-    $g1 = [System.Drawing.Graphics]::FromImage($tiny)
-    $g2 = [System.Drawing.Graphics]::FromImage($bg)
-    try {
-        $g1.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBilinear
-        $g1.DrawImage($Bitmap, 0, 0, $gw, $gh)
-        $g2.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBilinear
-        $g2.DrawImage($tiny, 0, 0, $w, $h)
-    } finally {
-        $g1.Dispose()
-        $g2.Dispose()
-        $tiny.Dispose()
-    }
 
     $src24 = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
     $gSrc = [System.Drawing.Graphics]::FromImage($src24)
-    try { $gSrc.DrawImage($Bitmap, 0, 0, $w, $h) } finally { $gSrc.Dispose() }
-
-    $bg24 = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
-    $gBg = [System.Drawing.Graphics]::FromImage($bg24)
-    try { $gBg.DrawImage($bg, 0, 0, $w, $h) } finally { $gBg.Dispose(); $bg.Dispose() }
+    try {
+        $gSrc.DrawImage($Bitmap, (New-Object System.Drawing.Rectangle(0, 0, $w, $h)), 0, 0, $w, $h, [System.Drawing.GraphicsUnit]::Pixel)
+    } finally { $gSrc.Dispose() }
 
     $outBmp = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
     $rect = New-Object System.Drawing.Rectangle(0, 0, $w, $h)
     $dSrc = $src24.LockBits($rect, [System.Drawing.Imaging.ImageLockMode]::ReadOnly, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
-    $dBg  = $bg24.LockBits($rect, [System.Drawing.Imaging.ImageLockMode]::ReadOnly, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
     $dOut = $outBmp.LockBits($rect, [System.Drawing.Imaging.ImageLockMode]::WriteOnly, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
     try {
         $bytes = [Math]::Abs($dSrc.Stride) * $h
         $bSrc = New-Object byte[] $bytes
-        $bBg  = New-Object byte[] $bytes
         $bOut = New-Object byte[] $bytes
         [System.Runtime.InteropServices.Marshal]::Copy($dSrc.Scan0, $bSrc, 0, $bytes)
-        [System.Runtime.InteropServices.Marshal]::Copy($dBg.Scan0, $bBg, 0, $bytes)
         $stride = [Math]::Abs($dSrc.Stride)
+
+        # Build 256-bin luminance histogram (1% black ink -> 85% paper white stretch)
+        $hist = New-Object int[] 256
+        $totalPx = $w * $h
         for ($y = 0; $y -lt $h; $y++) {
             $row = $y * $stride
             for ($x = 0; $x -lt $w; $x++) {
                 $i = $row + ($x * 3)
-                $sLum = 0.114 * $bSrc[$i] + 0.587 * $bSrc[$i + 1] + 0.299 * $bSrc[$i + 2]
-                $bLum = [Math]::Max(32.0, 0.114 * $bBg[$i] + 0.587 * $bBg[$i + 1] + 0.299 * $bBg[$i + 2])
-                $ratio = [Math]::Min(1.25, [Math]::Max(0.0, $sLum / $bLum))
-                $stretched = [Math]::Min(1.0, [Math]::Max(0.0, ($ratio - 0.18) / (0.94 - 0.18)))
-                $v = [byte][Math]::Min(255, [Math]::Max(0, [int]($stretched * 255.0)))
-                $bOut[$i] = $v; $bOut[$i + 1] = $v; $bOut[$i + 2] = $v
+                $lum = [int](0.114 * $bSrc[$i] + 0.587 * $bSrc[$i + 1] + 0.299 * $bSrc[$i + 2])
+                if ($lum -gt 255) { $lum = 255 }
+                $hist[$lum]++
+            }
+        }
+        $tLo = [int]($totalPx * 0.01)
+        $tHi = [int]($totalPx * 0.85)
+        $cum = 0; $lo = 0; $hi = 255; $foundLo = $false
+        for ($k = 0; $k -lt 256; $k++) {
+            $cum += $hist[$k]
+            if (-not $foundLo -and $cum -ge $tLo) { $lo = $k; $foundLo = $true }
+            if ($cum -ge $tHi) { $hi = $k; break }
+        }
+        $span = $hi - $lo
+        if ($span -lt 25) {
+            [System.Array]::Copy($bSrc, $bOut, $bytes)
+        } else {
+            $scale = 255.0 / $span
+            $lut = New-Object byte[] 256
+            for ($k = 0; $k -lt 256; $k++) {
+                $v = [int](($k - $lo) * $scale)
+                if ($v -lt 0) { $v = 0 } elseif ($v -gt 255) { $v = 255 }
+                $lut[$k] = [byte]$v
+            }
+            for ($y = 0; $y -lt $h; $y++) {
+                $row = $y * $stride
+                for ($x = 0; $x -lt $w; $x++) {
+                    $i = $row + ($x * 3)
+                    $bOut[$i]     = $lut[$bSrc[$i]]
+                    $bOut[$i + 1] = $lut[$bSrc[$i + 1]]
+                    $bOut[$i + 2] = $lut[$bSrc[$i + 2]]
+                }
             }
         }
         [System.Runtime.InteropServices.Marshal]::Copy($bOut, 0, $dOut.Scan0, $bytes)
     } finally {
         $src24.UnlockBits($dSrc); $src24.Dispose()
-        $bg24.UnlockBits($dBg);  $bg24.Dispose()
         $outBmp.UnlockBits($dOut)
     }
     return $outBmp
@@ -570,7 +577,6 @@ function Install-HandwritingPack {
 
 $script:_OrtInitialized = $false
 $script:_OrtLoadedLang = ""
-$script:_OrtResolving = @{}
 
 function Initialize-HandwritingOrtEngine {
     param([string]$LangId = "en")
@@ -582,19 +588,44 @@ function Initialize-HandwritingOrtEngine {
 
     if (-not $script:_OrtInitialized) {
         $env:PATH = "$dir;$env:PATH"
-        $script:_OrtBinDir = $dir
-        $resolver = [System.ResolveEventHandler]{
-            param($sender, $args)
-            $short = ($args.Name -split ',')[0]
-            if ($script:_OrtResolving.ContainsKey($short)) { return $null }
-            $p = Join-Path $script:_OrtBinDir ($short + ".dll")
-            if (Test-Path $p) {
-                $script:_OrtResolving[$short] = $true
-                try { return [System.Reflection.Assembly]::LoadFrom($p) } finally { $script:_OrtResolving.Remove($short) }
-            }
-            return $null
+        if (-not ("OrtAsmResolver" -as [type])) {
+            Add-Type -TypeDefinition @"
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+
+public static class OrtAsmResolver {
+    private static string _dir;
+    private static bool _installed;
+    [ThreadStatic]
+    private static HashSet<string> _busy;
+
+    public static void Install(string dir) {
+        _dir = dir;
+        if (_installed) return;
+        _installed = true;
+        AppDomain.CurrentDomain.AssemblyResolve += Resolve;
+    }
+
+    private static Assembly Resolve(object sender, ResolveEventArgs args) {
+        try {
+            if (string.IsNullOrEmpty(_dir) || string.IsNullOrEmpty(args.Name)) return null;
+            string shortName = args.Name.Split(',')[0].Trim();
+            if (shortName.EndsWith(".resources", StringComparison.OrdinalIgnoreCase)) return null;
+            if (_busy == null) _busy = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (_busy.Contains(shortName)) return null;
+            string path = Path.Combine(_dir, shortName + ".dll");
+            if (!File.Exists(path)) return null;
+            _busy.Add(shortName);
+            try { return Assembly.LoadFrom(path); }
+            finally { _busy.Remove(shortName); }
+        } catch { return null; }
+    }
+}
+"@
         }
-        [AppDomain]::CurrentDomain.add_AssemblyResolve($resolver)
+        [OrtAsmResolver]::Install($dir)
         Add-Type -Path (Join-Path $dir "Microsoft.ML.OnnxRuntime.dll")
 
         if (-not ("HandwritingOrt" -as [type])) {
@@ -696,7 +727,7 @@ public class HandwritingOrt {
         using (var res = new Bitmap(rw, rh, PixelFormat.Format24bppRgb)) {
             using (var g = Graphics.FromImage(res)) {
                 g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-                g.DrawImage(bmp, 0, 0, rw, rh);
+                g.DrawImage(bmp, new Rectangle(0, 0, rw, rh), 0, 0, w, h, GraphicsUnit.Pixel);
             }
             var chw = BitmapToBgrChw(res);
             var tensor = new DenseTensor<float>(chw, new[] { 1, 3, rh, rw });
@@ -751,7 +782,13 @@ public class HandwritingOrt {
             if (csz < 12 || (pSum / csz) < 0.42f) continue;
 
             float sx = 0f, sy = 0f;
-            for (int k = 0; k < csz; k++) { sx += comp[k] % rw; sy += comp[k] / rw; }
+            int minPxX = rw, maxPxX = 0, minPxY = rh, maxPxY = 0;
+            for (int k = 0; k < csz; k++) {
+                int pxX = comp[k] % rw, pxY = comp[k] / rw;
+                sx += pxX; sy += pxY;
+                if (pxX < minPxX) minPxX = pxX; if (pxX > maxPxX) maxPxX = pxX;
+                if (pxY < minPxY) minPxY = pxY; if (pxY > maxPxY) maxPxY = pxY;
+            }
             float mx = sx / csz, my = sy / csz;
             float cxx = 0f, cyy = 0f, cxy = 0f;
             for (int k = 0; k < csz; k++) {
@@ -759,6 +796,9 @@ public class HandwritingOrt {
                 cxx += dx * dx; cyy += dy * dy; cxy += dx * dy;
             }
             double ang = 0.5 * Math.Atan2(2.0 * cxy, cxx - cyy);
+            double deg = ang * (180.0 / Math.PI);
+            float rawBoxW = (maxPxX - minPxX + 1), rawBoxH = (maxPxY - minPxY + 1);
+            if (rawBoxW < rawBoxH * 2.5f || Math.Abs(deg) < 4.0 || Math.Abs(deg) > 35.0) ang = 0.0;
             float ca = (float)Math.Cos(ang), sa = (float)Math.Sin(ang);
             float uMin = float.MaxValue, uMax = float.MinValue, vMin = float.MaxValue, vMax = float.MinValue;
             for (int k = 0; k < csz; k++) {
@@ -770,8 +810,9 @@ public class HandwritingOrt {
             float bw = uMax - uMin, bh = vMax - vMin;
             if (Math.Min(bw, bh) < 3f) continue;
             float unclip = (bw * bh) * 1.6f / Math.Max(2f * (bw + bh), 1e-4f);
-            float pad = unclip * 1.1f;
-            float u0 = uMin - pad, u1 = uMax + pad, v0 = vMin - pad, v1 = vMax + pad;
+            float padU = Math.Max(14f, unclip * 1.25f);
+            float padV = Math.Max(10f, unclip * 1.25f);
+            float u0 = uMin - padU, u1 = uMax + padU, v0 = vMin - padV, v1 = vMax + padV;
             var pts = new[] {
                 new PointF(Math.Max(0, Math.Min(w, (mx + u0 * ca - v0 * sa) / rw * w)), Math.Max(0, Math.Min(h, (my + u0 * sa + v0 * ca) / rh * h))),
                 new PointF(Math.Max(0, Math.Min(w, (mx + u1 * ca - v0 * sa) / rw * w)), Math.Max(0, Math.Min(h, (my + u1 * sa + v0 * ca) / rh * h))),
@@ -809,7 +850,7 @@ public class HandwritingOrt {
                     using (var rc = new Bitmap(rrw, 48, PixelFormat.Format24bppRgb)) {
                         using (var gr = Graphics.FromImage(rc)) {
                             gr.InterpolationMode = InterpolationMode.HighQualityBilinear;
-                            gr.DrawImage(recSrc, 0, 0, rrw, 48);
+                            gr.DrawImage(recSrc, new Rectangle(0, 0, rrw, 48), 0, 0, recSrc.Width, recSrc.Height, GraphicsUnit.Pixel);
                         }
                         var rChw = BitmapToBgrChw(rc);
                         var rTen = new DenseTensor<float>(rChw, new[] { 1, 3, 48, rrw });
