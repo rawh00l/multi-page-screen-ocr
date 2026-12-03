@@ -114,4 +114,24 @@ $rawInkBmp.Dispose()
 $devCfg = Get-HandwritingLangConfig -LangId "devanagari"
 if ($devCfg.RecFile -ne "devanagari_PP-OCRv5_rec_mobile.onnx") { throw "Get-HandwritingLangConfig mismatch." }
 
+# 8. Verify ConvertTo-OpaqueBitmapFromStream (transparent PNG -> opaque 24bppRgb white) & Get-ClipboardImages safety
+$transBmp = New-Object System.Drawing.Bitmap(40, 20, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$gTr = [System.Drawing.Graphics]::FromImage($transBmp)
+$gTr.Clear([System.Drawing.Color]::Transparent)
+$gTr.Dispose()
+$msPng = New-Object System.IO.MemoryStream
+$transBmp.Save($msPng, [System.Drawing.Imaging.ImageFormat]::Png)
+$transBmp.Dispose()
+$opaque = ConvertTo-OpaqueBitmapFromStream -Stream $msPng
+$msPng.Dispose()
+$px = $opaque.GetPixel(0, 0)
+if ($opaque.PixelFormat -ne [System.Drawing.Imaging.PixelFormat]::Format24bppRgb -or $px.R -ne 255 -or $px.G -ne 255 -or $px.B -ne 255) {
+    $opaque.Dispose()
+    throw "ConvertTo-OpaqueBitmapFromStream did not flatten transparent PNG onto white 24bppRgb."
+}
+$opaque.Dispose()
+
+$clipImgs = @(Get-ClipboardImages)
+if ($null -eq $clipImgs) { throw "Get-ClipboardImages returned null." }
+
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

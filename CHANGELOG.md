@@ -2,6 +2,11 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.4.5] - 2026-12-03
+### Fixed & Improved
+- **Clipboard `+ Paste Image` Constructor Crash (`Bitmap($null)`):** Replaced unsafe `[System.Windows.Forms.Clipboard]::GetImage()` + `New-Object System.Drawing.Bitmap($img)` with `Get-ClipboardImages` + `ConvertTo-OpaqueBitmapFromStream` (tries copied image files, raw `"PNG"` stream, WPF `BitmapSource` for `CF_DIBV5`/transparent screenshots, and null-guarded WinForms fallback, plus WIC `BitmapDecoder` fallback for WebP/exotic formats).
+- **Keyboard Paste Shortcut (`Ctrl+V`):** Added window-wide `Ctrl+V` shortcut to paste clipboard images directly into the OCR queue when not typing in a text box.
+
 ## [1.4.4] - 2026-12-03
 ### Fixed
 - **Single-Page Array Unwrap Bug (The `'P'` / `Char.Trim()` Bug):** Fixed `Remove-RepeatedWatermarks` in `ocr-core.ps1` and `Run-OcrOnQueue` in `MultiPageOCR.ps1` so single-page OCR returns stay a 1-element `[string[]]` instead of PowerShell unwrapping to `[string]` (which caused `$rawPages[0]` to extract only the first character `'P'` and throw `[System.Char].Trim()`).

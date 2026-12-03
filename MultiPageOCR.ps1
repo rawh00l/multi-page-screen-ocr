@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.4.4"
+$script:AppVersion = "1.4.5"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 
@@ -1126,31 +1126,60 @@ $BtnSnapAdd.Add_Click({
     $LblStatus.Text = "Added Snap $idx to queue. Scroll manually & snap again, or click 'OCR Queue & Copy'."
 })
 
+function Invoke-PasteFromClipboard {
+    try {
+        $items = @(Get-ClipboardImages)
+        if ($items.Count -eq 0) {
+            [System.Windows.MessageBox]::Show($window, "Clipboard does not contain a readable image (or copied image file).`n`nTip: Take a screenshot (Win+Shift+S), right-click Copy Image, or copy an image file and click '+ Paste Image'.", "No Image in Clipboard", "OK", "Information") | Out-Null
+            return
+        }
+        $added = 0
+        foreach ($item in $items) {
+            if ($null -eq $item -or $null -eq $item.Bitmap) { continue }
+            $idx = $script:Queue.Count + 1
+            $lbl = if ($item.Label -eq "Clipboard" -or [string]::IsNullOrWhiteSpace($item.Label)) { "Clipboard $idx" } else { [string]$item.Label }
+            $script:Queue.Add(@{ Label = $lbl; Bitmap = $item.Bitmap })
+            $added++
+        }
+        if ($added -gt 0) {
+            Update-QueueUI
+            $LblStatus.Text = if ($added -eq 1) { "Added clipboard image to queue." } else { "Added $added clipboard image(s) to queue." }
+        } else {
+            [System.Windows.MessageBox]::Show($window, "Clipboard image could not be decoded cleanly.", "Clipboard Paste", "OK", "Warning") | Out-Null
+        }
+    } catch {
+        $LblStatus.Text = "Clipboard paste error: $($_.Exception.Message)"
+        [System.Windows.MessageBox]::Show($window, "Could not paste image from Clipboard:`n$($_.Exception.Message)", "Paste Error", "OK", "Warning") | Out-Null
+    }
+}
+
 $BtnPasteAdd.Add_Click({
-    if ([System.Windows.Forms.Clipboard]::ContainsImage()) {
-        $img = [System.Windows.Forms.Clipboard]::GetImage()
-        $bmp = New-Object System.Drawing.Bitmap($img)
-        $img.Dispose()
-        $idx = $script:Queue.Count + 1
-        $script:Queue.Add(@{ Label = "Clipboard $idx"; Bitmap = $bmp })
-        Update-QueueUI
-        $LblStatus.Text = "Added Clipboard image #$idx to queue."
-    } else {
-        [System.Windows.MessageBox]::Show($window, "Clipboard does not currently contain an image.", "No Image", "OK", "Information") | Out-Null
+    Invoke-PasteFromClipboard
+})
+
+$window.Add_PreviewKeyDown({
+    param($sender, $e)
+    if ($e.Key -eq [System.Windows.Input.Key]::V -and ([System.Windows.Input.Keyboard]::Modifiers -band [System.Windows.Input.ModifierKeys]::Control)) {
+        if ([System.Windows.Input.Keyboard]::FocusedElement -isnot [System.Windows.Controls.Primitives.TextBoxBase]) {
+            $e.Handled = $true
+            Invoke-PasteFromClipboard
+        }
     }
 })
 
 $BtnLoadFiles.Add_Click({
     $dlg = New-Object System.Windows.Forms.OpenFileDialog
     $dlg.Multiselect = $true
-    $dlg.Filter = "Images (*.png;*.jpg;*.jpeg;*.bmp;*.webp)|*.png;*.jpg;*.jpeg;*.bmp;*.webp"
+    $dlg.Filter = "Images (*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.gif;*.tif;*.tiff)|*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.gif;*.tif;*.tiff"
     try {
         if ($dlg.ShowDialog() -eq "OK") {
             foreach ($file in ($dlg.FileNames | Sort-Object)) {
                 $fs = [System.IO.File]::OpenRead($file)
-                $img = [System.Drawing.Image]::FromStream($fs)
-                $bmp = New-Object System.Drawing.Bitmap($img)
-                $img.Dispose(); $fs.Dispose()
+                try {
+                    $bmp = ConvertTo-OpaqueBitmapFromStream -Stream $fs
+                } finally {
+                    $fs.Dispose()
+                }
                 $script:Queue.Add(@{ Label = [System.IO.Path]::GetFileName($file); Bitmap = $bmp })
             }
             Update-QueueUI

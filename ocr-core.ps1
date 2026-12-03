@@ -41,6 +41,7 @@ $null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRunt
 $null = [Windows.Data.Pdf.PdfDocument, Windows.Data.Pdf, ContentType = WindowsRuntime]
 $null = [Windows.Data.Pdf.PdfPageRenderOptions, Windows.Data.Pdf, ContentType = WindowsRuntime]
 $null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics.Imaging, ContentType = WindowsRuntime]
+$null = [Windows.Graphics.Imaging.BitmapEncoder, Windows.Graphics.Imaging, ContentType = WindowsRuntime]
 $null = [Windows.Graphics.Imaging.SoftwareBitmap, Windows.Graphics.Imaging, ContentType = WindowsRuntime]
 $null = [Windows.Media.Ocr.OcrEngine, Windows.Media.Ocr, ContentType = WindowsRuntime]
 $null = [Windows.Media.Ocr.OcrResult, Windows.Media.Ocr, ContentType = WindowsRuntime]
@@ -407,6 +408,164 @@ function Enhance-BitmapInk {
     return $outBmp
 }
 
+function New-OpaqueBitmapFromImage {
+    param([Parameter(Mandatory)][System.Drawing.Image]$Image)
+    $w = [Math]::Max(1, [int]$Image.Width)
+    $h = [Math]::Max(1, [int]$Image.Height)
+    $bmp = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    try {
+        $g.Clear([System.Drawing.Color]::White)
+        $g.DrawImage($Image, 0, 0, $w, $h)
+    } finally {
+        $g.Dispose()
+    }
+    return $bmp
+}
+
+function ConvertTo-OpaqueBitmapFromStream {
+    param([Parameter(Mandatory)][System.IO.Stream]$Stream)
+    if ($Stream.CanSeek) { $Stream.Position = 0 }
+    try {
+        $img = [System.Drawing.Image]::FromStream($Stream)
+        try {
+            return (New-OpaqueBitmapFromImage -Image $img)
+        } finally {
+            $img.Dispose()
+        }
+    } catch {
+        # Fallback to WinRT WIC BitmapDecoder (handles WebP, HEIF, exotic PNGs)
+        if ($Stream.CanSeek) { $Stream.Position = 0 }
+        $ras = New-Object Windows.Storage.Streams.InMemoryRandomAccessStream
+        $encMs = New-Object System.IO.MemoryStream
+        try {
+            $netWrite = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForWrite($ras)
+            $Stream.CopyTo($netWrite)
+            $netWrite.Flush()
+            $ras.Seek(0)
+            $dec = Await-WinRT -WinRtTask ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($ras)) -ResultType ([Windows.Graphics.Imaging.BitmapDecoder])
+            $sb = Await-WinRT -WinRtTask ($dec.GetSoftwareBitmapAsync()) -ResultType ([Windows.Graphics.Imaging.SoftwareBitmap])
+            $outRas = New-Object Windows.Storage.Streams.InMemoryRandomAccessStream
+            try {
+                $enc = Await-WinRT -WinRtTask ([Windows.Graphics.Imaging.BitmapEncoder]::CreateAsync([Windows.Graphics.Imaging.BitmapEncoder]::PngEncoderId, $outRas)) -ResultType ([Windows.Graphics.Imaging.BitmapEncoder])
+                $enc.SetSoftwareBitmap($sb)
+                Await-WinRTAction -WinRtAction ($enc.FlushAsync())
+                $outRead = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($outRas)
+                $outRead.Position = 0
+                $img2 = [System.Drawing.Image]::FromStream($outRead)
+                try {
+                    return (New-OpaqueBitmapFromImage -Image $img2)
+                } finally {
+                    $img2.Dispose()
+                    $outRead.Dispose()
+                }
+            } finally {
+                $sb.Dispose()
+                $outRas.Dispose()
+            }
+        } finally {
+            $encMs.Dispose()
+            $ras.Dispose()
+        }
+    }
+}
+
+function Get-ClipboardImages {
+    $results = New-Object System.Collections.Generic.List[hashtable]
+
+    # 1. Copied image files from File Explorer / desktop apps (Ctrl+C on files)
+    try {
+        if ([System.Windows.Forms.Clipboard]::ContainsFileDropList()) {
+            $exts = @(".png", ".jpg", ".jpeg", ".bmp", ".webp", ".gif", ".tif", ".tiff")
+            foreach ($p in [System.Windows.Forms.Clipboard]::GetFileDropList()) {
+                if (-not [string]::IsNullOrWhiteSpace($p) -and (Test-Path $p -PathType Leaf)) {
+                    $ext = [System.IO.Path]::GetExtension($p).ToLowerInvariant()
+                    if ($exts -contains $ext) {
+                        $fs = [System.IO.File]::OpenRead($p)
+                        try {
+                            $bmp = ConvertTo-OpaqueBitmapFromStream -Stream $fs
+                            $results.Add(@{ Label = [System.IO.Path]::GetFileName($p); Bitmap = $bmp })
+                        } finally {
+                            $fs.Dispose()
+                        }
+                    }
+                }
+            }
+            if ($results.Count -gt 0) {
+                return ,([object[]]$results.ToArray())
+            }
+        }
+    } catch {}
+
+    # 2. Lossless PNG stream (Chrome, Edge, WhatsApp, Snipping Tool)
+    foreach ($fmt in @("PNG", "image/png")) {
+        try {
+            if ([System.Windows.Forms.Clipboard]::ContainsData($fmt)) {
+                $data = [System.Windows.Forms.Clipboard]::GetData($fmt)
+                if ($data -is [System.IO.Stream]) {
+                    try {
+                        $bmp = ConvertTo-OpaqueBitmapFromStream -Stream $data
+                        $results.Add(@{ Label = "Clipboard"; Bitmap = $bmp })
+                        return ,([object[]]$results.ToArray())
+                    } finally {
+                        $data.Dispose()
+                    }
+                } elseif ($data -is [byte[]]) {
+                    $ms = New-Object System.IO.MemoryStream(,([byte[]]$data))
+                    try {
+                        $bmp = ConvertTo-OpaqueBitmapFromStream -Stream $ms
+                        $results.Add(@{ Label = "Clipboard"; Bitmap = $bmp })
+                        return ,([object[]]$results.ToArray())
+                    } finally {
+                        $ms.Dispose()
+                    }
+                }
+            }
+        } catch {}
+    }
+
+    # 3. WPF Clipboard BitmapSource (handles CF_DIBV5 & alpha screenshots where WinForms returns $null)
+    try {
+        if (-not ("System.Windows.Clipboard" -as [type])) {
+            Add-Type -AssemblyName PresentationCore
+        }
+        if ([System.Windows.Clipboard]::ContainsImage()) {
+            $src = [System.Windows.Clipboard]::GetImage()
+            if ($null -ne $src) {
+                $enc = New-Object System.Windows.Media.Imaging.PngBitmapEncoder
+                $enc.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($src))
+                $ms = New-Object System.IO.MemoryStream
+                try {
+                    $enc.Save($ms)
+                    $bmp = ConvertTo-OpaqueBitmapFromStream -Stream $ms
+                    $results.Add(@{ Label = "Clipboard"; Bitmap = $bmp })
+                    return ,([object[]]$results.ToArray())
+                } finally {
+                    $ms.Dispose()
+                }
+            }
+        }
+    } catch {}
+
+    # 4. WinForms Clipboard.GetImage fallback (explicit null guard so Bitmap($null) never throws)
+    try {
+        if ([System.Windows.Forms.Clipboard]::ContainsImage()) {
+            $img = [System.Windows.Forms.Clipboard]::GetImage()
+            if ($null -ne $img) {
+                try {
+                    $bmp = New-OpaqueBitmapFromImage -Image $img
+                    $results.Add(@{ Label = "Clipboard"; Bitmap = $bmp })
+                    return ,([object[]]$results.ToArray())
+                } finally {
+                    $img.Dispose()
+                }
+            }
+        }
+    } catch {}
+
+    return ,([object[]]@())
+}
+
 function Convert-PdfToBitmaps {
     param(
         [Parameter(Mandatory)][string]$PdfPath,
@@ -425,16 +584,9 @@ function Convert-PdfToBitmaps {
             $opts.DestinationWidth = [uint32]$targetW
             Await-WinRTAction -WinRtAction ($page.RenderToStreamAsync($ras, $opts))
             $netStream = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($ras)
-            $netStream.Position = 0
-            $img = [System.Drawing.Image]::FromStream($netStream)
-            $bmp = New-Object System.Drawing.Bitmap($img.Width, $img.Height, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
-            $g = [System.Drawing.Graphics]::FromImage($bmp)
             try {
-                $g.Clear([System.Drawing.Color]::White)
-                $g.DrawImage($img, 0, 0, $img.Width, $img.Height)
+                $bmp = ConvertTo-OpaqueBitmapFromStream -Stream $netStream
             } finally {
-                $g.Dispose()
-                $img.Dispose()
                 $netStream.Dispose()
             }
             $results.Add(@{ Label = "PDF Page $($i + 1)"; Bitmap = $bmp })
