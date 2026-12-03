@@ -37,6 +37,9 @@ public class NativeInput {
 "@
 
 $null = [Windows.Storage.Streams.InMemoryRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
+$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
+$null = [Windows.Data.Pdf.PdfDocument, Windows.Data.Pdf, ContentType = WindowsRuntime]
+$null = [Windows.Data.Pdf.PdfPageRenderOptions, Windows.Data.Pdf, ContentType = WindowsRuntime]
 $null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics.Imaging, ContentType = WindowsRuntime]
 $null = [Windows.Graphics.Imaging.SoftwareBitmap, Windows.Graphics.Imaging, ContentType = WindowsRuntime]
 $null = [Windows.Media.Ocr.OcrEngine, Windows.Media.Ocr, ContentType = WindowsRuntime]
@@ -54,6 +57,15 @@ function Await-WinRT {
     $netTask = $asTask.Invoke($null, @($WinRtTask))
     $netTask.Wait(-1) | Out-Null
     return $netTask.Result
+}
+
+function Await-WinRTAction {
+    param([Parameter(Mandatory)]$WinRtAction)
+    $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+        $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction'
+    })[0]
+    $netTask = $asTask.Invoke($null, @($WinRtAction))
+    $netTask.Wait(-1) | Out-Null
 }
 
 function Get-WindowsOcrEngine {
@@ -153,12 +165,19 @@ function Invoke-OcrOnBitmap {
     param(
         [Parameter(Mandatory)][System.Drawing.Bitmap]$Bitmap,
         [Parameter(Mandatory)]$OcrEngine,
-        [bool]$Upscale2x = $true
+        [bool]$Upscale2x = $true,
+        [bool]$BoostInk = $false
     )
-    $targetBmp = $Bitmap
+    $boostedBmp = $null
+    $workBmp = $Bitmap
+    if ($BoostInk) {
+        $boostedBmp = Enhance-BitmapInk -Bitmap $Bitmap
+        $workBmp = $boostedBmp
+    }
+    $targetBmp = $workBmp
     $createdScaled = $null
     if ($Upscale2x) {
-        $createdScaled = Scale-BitmapForOcr -Bitmap $Bitmap -Scale 2.0
+        $createdScaled = Scale-BitmapForOcr -Bitmap $workBmp -Scale 2.0
         if ($createdScaled) { $targetBmp = $createdScaled }
     }
 
@@ -184,6 +203,7 @@ function Invoke-OcrOnBitmap {
         $ms.Dispose()
         $ras.Dispose()
         if ($createdScaled) { $createdScaled.Dispose() }
+        if ($boostedBmp) { $boostedBmp.Dispose() }
     }
 }
 
@@ -313,5 +333,587 @@ function Get-BitmapSignature {
     } finally {
         $g.Dispose()
         $thumb.Dispose()
+    }
+}
+
+function Enhance-BitmapInk {
+    param([Parameter(Mandatory)][System.Drawing.Bitmap]$Bitmap)
+    $w = $Bitmap.Width
+    $h = $Bitmap.Height
+    $gw = [Math]::Max(12, [int]($w / 28))
+    $gh = [Math]::Max(12, [int]($h / 28))
+
+    $tiny = New-Object System.Drawing.Bitmap($gw, $gh)
+    $bg = New-Object System.Drawing.Bitmap($w, $h)
+    $g1 = [System.Drawing.Graphics]::FromImage($tiny)
+    $g2 = [System.Drawing.Graphics]::FromImage($bg)
+    try {
+        $g1.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBilinear
+        $g1.DrawImage($Bitmap, 0, 0, $gw, $gh)
+        $g2.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBilinear
+        $g2.DrawImage($tiny, 0, 0, $w, $h)
+    } finally {
+        $g1.Dispose()
+        $g2.Dispose()
+        $tiny.Dispose()
+    }
+
+    $src24 = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    $gSrc = [System.Drawing.Graphics]::FromImage($src24)
+    try { $gSrc.DrawImage($Bitmap, 0, 0, $w, $h) } finally { $gSrc.Dispose() }
+
+    $bg24 = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    $gBg = [System.Drawing.Graphics]::FromImage($bg24)
+    try { $gBg.DrawImage($bg, 0, 0, $w, $h) } finally { $gBg.Dispose(); $bg.Dispose() }
+
+    $outBmp = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    $rect = New-Object System.Drawing.Rectangle(0, 0, $w, $h)
+    $dSrc = $src24.LockBits($rect, [System.Drawing.Imaging.ImageLockMode]::ReadOnly, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    $dBg  = $bg24.LockBits($rect, [System.Drawing.Imaging.ImageLockMode]::ReadOnly, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    $dOut = $outBmp.LockBits($rect, [System.Drawing.Imaging.ImageLockMode]::WriteOnly, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    try {
+        $bytes = [Math]::Abs($dSrc.Stride) * $h
+        $bSrc = New-Object byte[] $bytes
+        $bBg  = New-Object byte[] $bytes
+        $bOut = New-Object byte[] $bytes
+        [System.Runtime.InteropServices.Marshal]::Copy($dSrc.Scan0, $bSrc, 0, $bytes)
+        [System.Runtime.InteropServices.Marshal]::Copy($dBg.Scan0, $bBg, 0, $bytes)
+        $stride = [Math]::Abs($dSrc.Stride)
+        for ($y = 0; $y -lt $h; $y++) {
+            $row = $y * $stride
+            for ($x = 0; $x -lt $w; $x++) {
+                $i = $row + ($x * 3)
+                $sLum = 0.114 * $bSrc[$i] + 0.587 * $bSrc[$i + 1] + 0.299 * $bSrc[$i + 2]
+                $bLum = [Math]::Max(32.0, 0.114 * $bBg[$i] + 0.587 * $bBg[$i + 1] + 0.299 * $bBg[$i + 2])
+                $ratio = [Math]::Min(1.25, [Math]::Max(0.0, $sLum / $bLum))
+                $stretched = [Math]::Min(1.0, [Math]::Max(0.0, ($ratio - 0.18) / (0.94 - 0.18)))
+                $v = [byte][Math]::Min(255, [Math]::Max(0, [int]($stretched * 255.0)))
+                $bOut[$i] = $v; $bOut[$i + 1] = $v; $bOut[$i + 2] = $v
+            }
+        }
+        [System.Runtime.InteropServices.Marshal]::Copy($bOut, 0, $dOut.Scan0, $bytes)
+    } finally {
+        $src24.UnlockBits($dSrc); $src24.Dispose()
+        $bg24.UnlockBits($dBg);  $bg24.Dispose()
+        $outBmp.UnlockBits($dOut)
+    }
+    return $outBmp
+}
+
+function Convert-PdfToBitmaps {
+    param(
+        [Parameter(Mandatory)][string]$PdfPath,
+        [int]$MaxPages = 50
+    )
+    $results = New-Object System.Collections.Generic.List[hashtable]
+    $file = Await-WinRT -WinRtTask ([Windows.Storage.StorageFile]::GetFileFromPathAsync($PdfPath)) -ResultType ([Windows.Storage.StorageFile])
+    $pdfDoc = Await-WinRT -WinRtTask ([Windows.Data.Pdf.PdfDocument]::LoadFromFileAsync($file)) -ResultType ([Windows.Data.Pdf.PdfDocument])
+    $count = [Math]::Min([int]$pdfDoc.PageCount, $MaxPages)
+    for ($i = 0; $i -lt $count; $i++) {
+        $page = $pdfDoc.GetPage([uint32]$i)
+        $ras = New-Object Windows.Storage.Streams.InMemoryRandomAccessStream
+        try {
+            $opts = New-Object Windows.Data.Pdf.PdfPageRenderOptions
+            $targetW = [Math]::Max(1600, [Math]::Min(2600, [int]($page.Size.Width * 2.2)))
+            $opts.DestinationWidth = [uint32]$targetW
+            Await-WinRTAction -WinRtAction ($page.RenderToStreamAsync($ras, $opts))
+            $netStream = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($ras)
+            $netStream.Position = 0
+            $img = [System.Drawing.Image]::FromStream($netStream)
+            $bmp = New-Object System.Drawing.Bitmap($img.Width, $img.Height, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            try {
+                $g.Clear([System.Drawing.Color]::White)
+                $g.DrawImage($img, 0, 0, $img.Width, $img.Height)
+            } finally {
+                $g.Dispose()
+                $img.Dispose()
+                $netStream.Dispose()
+            }
+            $results.Add(@{ Label = "PDF Page $($i + 1)"; Bitmap = $bmp })
+        } finally {
+            $ras.Dispose()
+            $page.Dispose()
+        }
+    }
+    return $results
+}
+
+# ==================== OFFLINE PRO HANDWRITING AI (PP-OCRv5 ONNX) ====================
+function Get-HandwritingDataDir {
+    $dir = Join-Path $env:LOCALAPPDATA "MultiPageScreenOCR\handwriting"
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    return $dir
+}
+
+function Get-HandwritingLangConfig {
+    param([string]$LangId = "en")
+    switch ($LangId) {
+        "devanagari" {
+            return @{
+                Id = "devanagari"
+                Label = "Hindi / Devanagari"
+                RecFile = "devanagari_PP-OCRv5_rec_mobile.onnx"
+                RecUrl = "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/devanagari_PP-OCRv5_rec_mobile.onnx"
+            }
+        }
+        "latin" {
+            return @{
+                Id = "latin"
+                Label = "Latin Multilingual"
+                RecFile = "latin_PP-OCRv5_rec_mobile.onnx"
+                RecUrl = "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/latin_PP-OCRv5_rec_mobile.onnx"
+            }
+        }
+        default {
+            return @{
+                Id = "en"
+                Label = "English (Handwriting)"
+                RecFile = "en_PP-OCRv5_rec_mobile.onnx"
+                RecUrl = "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/en_PP-OCRv5_rec_mobile.onnx"
+            }
+        }
+    }
+}
+
+function Test-HandwritingPackInstalled {
+    param([string]$LangId = "en")
+    $dir = Get-HandwritingDataDir
+    $cfg = Get-HandwritingLangConfig -LangId $LangId
+    $req = @(
+        (Join-Path $dir "Microsoft.ML.OnnxRuntime.dll"),
+        (Join-Path $dir "onnxruntime.dll"),
+        (Join-Path $dir "System.Memory.dll"),
+        (Join-Path $dir "ch_PP-OCRv5_det_mobile.onnx"),
+        (Join-Path $dir $cfg.RecFile)
+    )
+    foreach ($f in $req) {
+        if (-not (Test-Path $f)) { return $false }
+        if ((Get-Item $f).Length -lt 10240) { return $false }
+    }
+    return $true
+}
+
+function Install-HandwritingPack {
+    param(
+        [string]$LangId = "en",
+        [scriptblock]$OnProgress
+    )
+    $dir = Get-HandwritingDataDir
+    $cfg = Get-HandwritingLangConfig -LangId $LangId
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+    $report = { param($msg) if ($OnProgress) { & $OnProgress $msg } }
+
+    # 1. Extract ONNX Runtime win-x64 + netstandard2.0 managed DLLs if missing
+    if (-not (Test-Path (Join-Path $dir "onnxruntime.dll"))) {
+        & $report "Downloading ONNX Runtime for Windows x64 (~12 MB)..."
+        $dmlPkg = Join-Path $env:TEMP "ort_dml_1244.nupkg"
+        Invoke-WebRequest -Uri "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.directml/1.24.4/microsoft.ml.onnxruntime.directml.1.24.4.nupkg" -OutFile $dmlPkg -UseBasicParsing
+        $z = [System.IO.Compression.ZipFile]::OpenRead($dmlPkg)
+        try {
+            foreach ($fn in @("runtimes/win-x64/native/onnxruntime.dll", "runtimes/win-x64/native/onnxruntime_providers_shared.dll")) {
+                $e = $z.GetEntry($fn)
+                if ($e) { [System.IO.Compression.ZipFileExtensions]::ExtractToFile($e, (Join-Path $dir (Split-Path $fn -Leaf)), $true) }
+            }
+        } finally { $z.Dispose(); Remove-Item $dmlPkg -Force -ErrorAction SilentlyContinue }
+    }
+
+    if (-not (Test-Path (Join-Path $dir "Microsoft.ML.OnnxRuntime.dll"))) {
+        & $report "Downloading ONNX Managed Runtime (~230 KB)..."
+        $mPkg = Join-Path $env:TEMP "ort_man_1244.nupkg"
+        Invoke-WebRequest -Uri "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.managed/1.24.4/microsoft.ml.onnxruntime.managed.1.24.4.nupkg" -OutFile $mPkg -UseBasicParsing
+        $z = [System.IO.Compression.ZipFile]::OpenRead($mPkg)
+        try {
+            $e = $z.GetEntry("lib/netstandard2.0/Microsoft.ML.OnnxRuntime.dll")
+            [System.IO.Compression.ZipFileExtensions]::ExtractToFile($e, (Join-Path $dir "Microsoft.ML.OnnxRuntime.dll"), $true)
+        } finally { $z.Dispose(); Remove-Item $mPkg -Force -ErrorAction SilentlyContinue }
+    }
+
+    $shimMap = @{
+        "System.Memory" = @{ Ver = "4.5.5"; Pattern = "lib/netstandard2\.0/System\.Memory\.dll$" }
+        "System.Buffers" = @{ Ver = "4.5.1"; Pattern = "lib/netstandard2\.0/System\.Buffers\.dll$" }
+        "System.Numerics.Vectors" = @{ Ver = "4.5.0"; Pattern = "lib/netstandard2\.0/System\.Numerics\.Vectors\.dll$" }
+        "System.Runtime.CompilerServices.Unsafe" = @{ Ver = "4.5.3"; Pattern = "lib/net461/System\.Runtime\.CompilerServices\.Unsafe\.dll$" }
+    }
+    foreach ($k in $shimMap.Keys) {
+        $dest = Join-Path $dir "$k.dll"
+        if (-not (Test-Path $dest)) {
+            $v = $shimMap[$k].Ver
+            $pkg = Join-Path $env:TEMP "$k.nupkg"
+            Invoke-WebRequest -Uri "https://api.nuget.org/v3-flatcontainer/$($k.ToLower())/$v/$($k.ToLower()).$v.nupkg" -OutFile $pkg -UseBasicParsing
+            $z = [System.IO.Compression.ZipFile]::OpenRead($pkg)
+            try {
+                $e = $z.Entries | Where-Object { $_.FullName -match $shimMap[$k].Pattern } | Select-Object -First 1
+                if (-not $e) { $e = $z.Entries | Where-Object { $_.FullName -match "/$k\.dll$" } | Select-Object -First 1 }
+                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($e, $dest, $true)
+            } finally { $z.Dispose(); Remove-Item $pkg -Force -ErrorAction SilentlyContinue }
+        }
+    }
+
+    # 2. Download PP-OCRv5 Mobile Detection + Language Recognition models
+    $detPath = Join-Path $dir "ch_PP-OCRv5_det_mobile.onnx"
+    if (-not (Test-Path $detPath) -or (Get-Item $detPath).Length -lt 1000000) {
+        & $report "Downloading PP-OCRv5 text detector (4.6 MB)..."
+        Invoke-WebRequest -Uri "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/det/ch_PP-OCRv5_det_mobile.onnx" -OutFile $detPath -UseBasicParsing
+    }
+
+    $recPath = Join-Path $dir $cfg.RecFile
+    if (-not (Test-Path $recPath) -or (Get-Item $recPath).Length -lt 1000000) {
+        & $report "Downloading PP-OCRv5 $($cfg.Label) recognizer (~7.5 MB)..."
+        Invoke-WebRequest -Uri $cfg.RecUrl -OutFile $recPath -UseBasicParsing
+    }
+
+    & $report "Handwriting AI Pack ready!"
+}
+
+$script:_OrtInitialized = $false
+$script:_OrtLoadedLang = ""
+$script:_OrtResolving = @{}
+
+function Initialize-HandwritingOrtEngine {
+    param([string]$LangId = "en")
+    $dir = Get-HandwritingDataDir
+    $cfg = Get-HandwritingLangConfig -LangId $LangId
+    if (-not (Test-HandwritingPackInstalled -LangId $LangId)) {
+        throw "Handwriting AI Pack ($($cfg.Label)) is not installed yet."
+    }
+
+    if (-not $script:_OrtInitialized) {
+        $env:PATH = "$dir;$env:PATH"
+        $script:_OrtBinDir = $dir
+        $resolver = [System.ResolveEventHandler]{
+            param($sender, $args)
+            $short = ($args.Name -split ',')[0]
+            if ($script:_OrtResolving.ContainsKey($short)) { return $null }
+            $p = Join-Path $script:_OrtBinDir ($short + ".dll")
+            if (Test-Path $p) {
+                $script:_OrtResolving[$short] = $true
+                try { return [System.Reflection.Assembly]::LoadFrom($p) } finally { $script:_OrtResolving.Remove($short) }
+            }
+            return $null
+        }
+        [AppDomain]::CurrentDomain.add_AssemblyResolve($resolver)
+        Add-Type -Path (Join-Path $dir "Microsoft.ML.OnnxRuntime.dll")
+
+        if (-not ("HandwritingOrt" -as [type])) {
+            $cs = @"
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.ML.OnnxRuntime;
+using Microsoft.ML.OnnxRuntime.Tensors;
+
+public class HandwritingOrt {
+    private static InferenceSession _det;
+    private static InferenceSession _rec;
+    private static List<string> _vocab = new List<string>();
+    private static string _loadedRec = "";
+
+    private class WordBox {
+        public string Text;
+        public float Left, Right, YCenter, Height;
+    }
+
+    public static void Load(string detPath, string recPath) {
+        if (_det == null) {
+            var opts = new SessionOptions();
+            opts.IntraOpNumThreads = Math.Max(2, Math.Min(4, Environment.ProcessorCount));
+            _det = new InferenceSession(detPath, opts);
+        }
+        if (_rec == null || _loadedRec != recPath) {
+            if (_rec != null) { _rec.Dispose(); _rec = null; }
+            var opts = new SessionOptions();
+            opts.IntraOpNumThreads = Math.Max(2, Math.Min(4, Environment.ProcessorCount));
+            _rec = new InferenceSession(recPath, opts);
+            _loadedRec = recPath;
+            string rawMeta = "";
+            _rec.ModelMetadata.CustomMetadataMap.TryGetValue("character", out rawMeta);
+            _vocab = ParseVocab(rawMeta ?? "");
+        }
+    }
+
+    private static List<string> ParseVocab(string raw) {
+        var v = new List<string> { "blank" };
+        var lines = raw.Replace("\r\n", "\n").Split('\n');
+        int end = lines.Length;
+        while (end > 0 && string.IsNullOrEmpty(lines[end - 1])) end--;
+        for (int i = 0; i < end; i++) v.Add(lines[i]);
+        v.Add(" ");
+        return v;
+    }
+
+    private static float[] BitmapToBgrChw(Bitmap bmp) {
+        int w = bmp.Width, h = bmp.Height, plane = w * h;
+        var b24 = (bmp.PixelFormat == PixelFormat.Format24bppRgb) ? bmp : new Bitmap(w, h, PixelFormat.Format24bppRgb);
+        if (b24 != bmp) { using (var g = Graphics.FromImage(b24)) g.DrawImage(bmp, 0, 0, w, h); }
+        var outArr = new float[3 * plane];
+        var rect = new Rectangle(0, 0, w, h);
+        var bd = b24.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+        try {
+            int stride = Math.Abs(bd.Stride);
+            var raw = new byte[stride * h];
+            Marshal.Copy(bd.Scan0, raw, 0, raw.Length);
+            float inv = 1.0f / 127.5f;
+            for (int y = 0; y < h; y++) {
+                int rOff = y * stride, pOff = y * w;
+                for (int x = 0; x < w; x++) {
+                    int s = rOff + x * 3, dst = pOff + x;
+                    outArr[dst] = raw[s] * inv - 1.0f;
+                    outArr[plane + dst] = raw[s + 1] * inv - 1.0f;
+                    outArr[2 * plane + dst] = raw[s + 2] * inv - 1.0f;
+                }
+            }
+        } finally {
+            b24.UnlockBits(bd);
+            if (b24 != bmp) b24.Dispose();
+        }
+        return outArr;
+    }
+
+    private static PointF[] OrderQuad(PointF[] pts) {
+        var xSorted = pts.OrderBy(p => p.X).ToArray();
+        var left = xSorted.Take(2).OrderBy(p => p.Y).ToArray();
+        var right = xSorted.Skip(2).OrderBy(p => p.Y).ToArray();
+        return new[] { left[0], right[0], right[1], left[1] };
+    }
+
+    public static string Recognize(Bitmap bmp) {
+        int w = bmp.Width, h = bmp.Height;
+        int minSide = Math.Min(w, h);
+        float ratio = (minSide < 736) ? (736f / Math.Max(1, minSide)) : 1f;
+        if (Math.Max(w * ratio, h * ratio) > 1600f) ratio = 1600f / Math.Max(1, Math.Max(w, h));
+        int rw = Math.Max(32, (int)Math.Round(w * ratio / 32f) * 32);
+        int rh = Math.Max(32, (int)Math.Round(h * ratio / 32f) * 32);
+
+        float[] prob;
+        using (var res = new Bitmap(rw, rh, PixelFormat.Format24bppRgb)) {
+            using (var g = Graphics.FromImage(res)) {
+                g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+                g.DrawImage(bmp, 0, 0, rw, rh);
+            }
+            var chw = BitmapToBgrChw(res);
+            var tensor = new DenseTensor<float>(chw, new[] { 1, 3, rh, rw });
+            var inName = _det.InputMetadata.Keys.First();
+            using (var resOut = _det.Run(new[] { NamedOnnxValue.CreateFromTensor(inName, tensor) })) {
+                prob = resOut.First().AsEnumerable<float>().ToArray();
+            }
+        }
+
+        int total = rw * rh;
+        var dil = new bool[total];
+        for (int y = 0; y < rh; y++) {
+            for (int x = 0; x < rw; x++) {
+                if (prob[y * rw + x] > 0.30f) {
+                    for (int dy = -1; dy <= 1; dy++) {
+                        int ny = y + dy; if (ny < 0 || ny >= rh) continue;
+                        for (int dx = -1; dx <= 1; dx++) {
+                            int nx = x + dx; if (nx >= 0 && nx < rw) dil[ny * rw + nx] = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        var visited = new bool[total];
+        var q = new int[total];
+        var comp = new int[total];
+        var words = new List<WordBox>();
+        var recInName = _rec.InputMetadata.Keys.First();
+
+        for (int start = 0; start < total; start++) {
+            if (!dil[start] || visited[start]) continue;
+            int qh = 0, qt = 0, csz = 0;
+            float pSum = 0f;
+            visited[start] = true;
+            q[qt++] = start;
+            while (qh < qt) {
+                int cur = q[qh++];
+                comp[csz++] = cur;
+                int cy = cur / rw, cx = cur % rw;
+                pSum += prob[cur];
+                for (int dy = -1; dy <= 1; dy++) {
+                    int ny = cy + dy; if (ny < 0 || ny >= rh) continue;
+                    for (int dx = -1; dx <= 1; dx++) {
+                        if (dy == 0 && dx == 0) continue;
+                        int nx = cx + dx; if (nx < 0 || nx >= rw) continue;
+                        int ni = ny * rw + nx;
+                        if (dil[ni] && !visited[ni]) { visited[ni] = true; q[qt++] = ni; }
+                    }
+                }
+            }
+            if (csz < 12 || (pSum / csz) < 0.42f) continue;
+
+            float sx = 0f, sy = 0f;
+            for (int k = 0; k < csz; k++) { sx += comp[k] % rw; sy += comp[k] / rw; }
+            float mx = sx / csz, my = sy / csz;
+            float cxx = 0f, cyy = 0f, cxy = 0f;
+            for (int k = 0; k < csz; k++) {
+                float dx = (comp[k] % rw) - mx, dy = (comp[k] / rw) - my;
+                cxx += dx * dx; cyy += dy * dy; cxy += dx * dy;
+            }
+            double ang = 0.5 * Math.Atan2(2.0 * cxy, cxx - cyy);
+            float ca = (float)Math.Cos(ang), sa = (float)Math.Sin(ang);
+            float uMin = float.MaxValue, uMax = float.MinValue, vMin = float.MaxValue, vMax = float.MinValue;
+            for (int k = 0; k < csz; k++) {
+                float dx = (comp[k] % rw) - mx, dy = (comp[k] / rw) - my;
+                float u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
+                if (u < uMin) uMin = u; if (u > uMax) uMax = u;
+                if (v < vMin) vMin = v; if (v > vMax) vMax = v;
+            }
+            float bw = uMax - uMin, bh = vMax - vMin;
+            if (Math.Min(bw, bh) < 3f) continue;
+            float unclip = (bw * bh) * 1.6f / Math.Max(2f * (bw + bh), 1e-4f);
+            float pad = unclip * 1.1f;
+            float u0 = uMin - pad, u1 = uMax + pad, v0 = vMin - pad, v1 = vMax + pad;
+            var pts = new[] {
+                new PointF(Math.Max(0, Math.Min(w, (mx + u0 * ca - v0 * sa) / rw * w)), Math.Max(0, Math.Min(h, (my + u0 * sa + v0 * ca) / rh * h))),
+                new PointF(Math.Max(0, Math.Min(w, (mx + u1 * ca - v0 * sa) / rw * w)), Math.Max(0, Math.Min(h, (my + u1 * sa + v0 * ca) / rh * h))),
+                new PointF(Math.Max(0, Math.Min(w, (mx + u1 * ca - v1 * sa) / rw * w)), Math.Max(0, Math.Min(h, (my + u1 * sa + v1 * ca) / rh * h))),
+                new PointF(Math.Max(0, Math.Min(w, (mx + u0 * ca - v1 * sa) / rw * w)), Math.Max(0, Math.Min(h, (my + u0 * sa + v1 * ca) / rh * h)))
+            };
+            var ord = OrderQuad(pts);
+            int cw = (int)Math.Round(Math.Max(
+                Math.Sqrt(Math.Pow(ord[1].X - ord[0].X, 2) + Math.Pow(ord[1].Y - ord[0].Y, 2)),
+                Math.Sqrt(Math.Pow(ord[2].X - ord[3].X, 2) + Math.Pow(ord[2].Y - ord[3].Y, 2))));
+            int ch = (int)Math.Round(Math.Max(
+                Math.Sqrt(Math.Pow(ord[3].X - ord[0].X, 2) + Math.Pow(ord[3].Y - ord[0].Y, 2)),
+                Math.Sqrt(Math.Pow(ord[2].X - ord[1].X, 2) + Math.Pow(ord[2].Y - ord[1].Y, 2))));
+            if (cw < 8 || ch < 8) continue;
+
+            using (var crop = new Bitmap(cw, ch, PixelFormat.Format24bppRgb)) {
+                using (var g = Graphics.FromImage(crop)) {
+                    g.Clear(Color.White);
+                    g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+                    using (var mat = new Matrix(new RectangleF(0, 0, cw, ch), new[] { ord[0], ord[1], ord[3] })) {
+                        mat.Invert();
+                        g.Transform = mat;
+                        g.DrawImage(bmp, new Rectangle(0, 0, w, h), 0, 0, w, h, GraphicsUnit.Pixel);
+                    }
+                }
+                Bitmap recSrc = crop;
+                bool rotDis = false;
+                if (ch >= cw * 1.5f) {
+                    recSrc = (Bitmap)crop.Clone();
+                    recSrc.RotateFlip(RotateFlipType.Rotate90FlipNone);
+                    rotDis = true;
+                }
+                try {
+                    int rrw = Math.Max(16, (int)Math.Ceiling(48.0 * recSrc.Width / Math.Max(1, recSrc.Height)));
+                    using (var rc = new Bitmap(rrw, 48, PixelFormat.Format24bppRgb)) {
+                        using (var gr = Graphics.FromImage(rc)) {
+                            gr.InterpolationMode = InterpolationMode.HighQualityBilinear;
+                            gr.DrawImage(recSrc, 0, 0, rrw, 48);
+                        }
+                        var rChw = BitmapToBgrChw(rc);
+                        var rTen = new DenseTensor<float>(rChw, new[] { 1, 3, 48, rrw });
+                        using (var rOut = _rec.Run(new[] { NamedOnnxValue.CreateFromTensor(recInName, rTen) })) {
+                            var rFlat = rOut.First().AsEnumerable<float>().ToArray();
+                            int vocabSz = Math.Max(1, _vocab.Count);
+                            int seqLen = rFlat.Length / vocabSz;
+                            var sb = new StringBuilder();
+                            float pTotal = 0f; int cnt = 0, prev = -1;
+                            for (int t = 0; t < seqLen; t++) {
+                                int baseOff = t * vocabSz;
+                                int bestI = 0; float bestV = float.NegativeInfinity;
+                                for (int j = 0; j < vocabSz; j++) {
+                                    float v = rFlat[baseOff + j];
+                                    if (v > bestV) { bestV = v; bestI = j; }
+                                }
+                                if (bestI != 0 && bestI != prev && bestI < _vocab.Count) {
+                                    sb.Append(_vocab[bestI]);
+                                    pTotal += Math.Max(0f, Math.Min(1f, bestV));
+                                    cnt++;
+                                }
+                                prev = bestI;
+                            }
+                            string txt = sb.ToString().Trim();
+                            float avgC = (cnt > 0) ? (pTotal / cnt) : 0f;
+                            if (!string.IsNullOrEmpty(txt) && avgC >= 0.42f) {
+                                words.Add(new WordBox {
+                                    Text = txt,
+                                    Left = Math.Min(ord[0].X, ord[3].X),
+                                    Right = Math.Max(ord[1].X, ord[2].X),
+                                    YCenter = (ord[0].Y + ord[1].Y + ord[2].Y + ord[3].Y) * 0.25f,
+                                    Height = Math.Max(8f, ch)
+                                });
+                            }
+                        }
+                    }
+                } finally {
+                    if (rotDis) recSrc.Dispose();
+                }
+            }
+        }
+
+        if (words.Count == 0) return "";
+        var sorted = words.OrderBy(x => x.YCenter).ThenBy(x => x.Left).ToList();
+        var rows = new List<List<WordBox>>();
+        var curRow = new List<WordBox>();
+        float anchorY = sorted[0].YCenter, tol = sorted[0].Height * 0.42f;
+        foreach (var wb in sorted) {
+            if (Math.Abs(wb.YCenter - anchorY) <= tol) curRow.Add(wb);
+            else {
+                rows.Add(curRow);
+                curRow = new List<WordBox> { wb };
+                anchorY = wb.YCenter; tol = wb.Height * 0.42f;
+            }
+        }
+        if (curRow.Count > 0) rows.Add(curRow);
+
+        var outLines = new List<string>();
+        foreach (var r in rows) {
+            var ordRow = r.OrderBy(x => x.Left).ToList();
+            var lineSb = new StringBuilder();
+            float? prevR = null;
+            foreach (var wb in ordRow) {
+                if (prevR.HasValue) {
+                    float gap = wb.Left - prevR.Value;
+                    lineSb.Append((gap > wb.Height * 1.8f) ? "    " : " ");
+                }
+                lineSb.Append(wb.Text);
+                prevR = wb.Right;
+            }
+            outLines.Add(lineSb.ToString());
+        }
+        return string.Join(Environment.NewLine, outLines);
+    }
+}
+"@
+            $netstandardLoc = ([System.Reflection.Assembly]::Load("netstandard, Version=2.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51")).Location
+            Add-Type -TypeDefinition $cs -ReferencedAssemblies @("System.Drawing", $netstandardLoc, (Join-Path $dir "Microsoft.ML.OnnxRuntime.dll"), (Join-Path $dir "System.Memory.dll"))
+        }
+        $script:_OrtInitialized = $true
+    }
+
+    if ($script:_OrtLoadedLang -ne $LangId) {
+        [HandwritingOrt]::Load((Join-Path $dir "ch_PP-OCRv5_det_mobile.onnx"), (Join-Path $dir $cfg.RecFile))
+        $script:_OrtLoadedLang = $LangId
+    }
+}
+
+function Invoke-HandwritingOcrOnBitmap {
+    param(
+        [Parameter(Mandatory)][System.Drawing.Bitmap]$Bitmap,
+        [string]$LangId = "en",
+        [bool]$BoostInk = $false
+    )
+    Initialize-HandwritingOrtEngine -LangId $LangId
+    $work = $Bitmap
+    $boosted = $null
+    if ($BoostInk) {
+        $boosted = Enhance-BitmapInk -Bitmap $Bitmap
+        $work = $boosted
+    }
+    try {
+        return ([HandwritingOrt]::Recognize($work))
+    } finally {
+        if ($boosted) { $boosted.Dispose() }
     }
 }

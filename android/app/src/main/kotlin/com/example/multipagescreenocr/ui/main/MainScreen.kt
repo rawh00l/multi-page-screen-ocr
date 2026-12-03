@@ -81,6 +81,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.multipagescreenocr.BuildConfig
 import com.example.multipagescreenocr.capture.FloatingCaptureService
 import com.example.multipagescreenocr.data.CaptureRepository
+import com.example.multipagescreenocr.ocr.HandwritingLang
 
 private enum class InfoDialogType { ABOUT, GUIDE, HELP, PRIVACY }
 
@@ -446,12 +447,93 @@ fun MainScreen(
             }
           }
 
-          Row(verticalAlignment = Alignment.CenterVertically) {
+          // OCR Engine Mode: Standard Print vs Pro Handwriting AI (PP-OCRv5 Offline)
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+              "OCR Engine (100% Free & Offline, Zero API Key)",
+              fontSize = 12.sp,
+              fontWeight = FontWeight.SemiBold,
+              color = textMuted
+            )
+            Row(
+              modifier = Modifier.horizontalScroll(rememberScrollState()),
+              horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+              OcrEngineMode.entries.forEach { mode ->
+                FilterChip(
+                  selected = uiState.ocrMode == mode,
+                  onClick = { viewModel.setOcrMode(context, mode) },
+                  label = { Text(mode.label, fontSize = 11.5.sp) }
+                )
+              }
+            }
+
+            if (uiState.ocrMode == OcrEngineMode.PRO_HANDWRITING) {
+              Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                Text("Script:", fontSize = 12.sp, color = textMuted)
+                HandwritingLang.entries.forEach { lang ->
+                  FilterChip(
+                    selected = uiState.handwritingLang == lang,
+                    onClick = { viewModel.setHandwritingLang(context, lang) },
+                    label = { Text(lang.label.substringBefore(" "), fontSize = 11.5.sp) }
+                  )
+                }
+              }
+
+              if (uiState.isDownloadingPack) {
+                LinearProgressIndicator(
+                  progress = { uiState.downloadProgress.coerceIn(0f, 1f) },
+                  modifier = Modifier.fillMaxWidth()
+                )
+              } else if (!uiState.isHandwritingPackReady) {
+                OutlinedButton(
+                  onClick = { viewModel.downloadHandwritingPack(context) },
+                  modifier = Modifier.fillMaxWidth(),
+                  shape = RoundedCornerShape(8.dp)
+                ) {
+                  Text(
+                    "Download ${uiState.handwritingLang.label} Pack (4.6 + ${uiState.handwritingLang.approxSizeMb})",
+                    fontSize = 12.sp,
+                    color = Color(0xFF2563EB),
+                    fontWeight = FontWeight.SemiBold
+                  )
+                }
+              } else {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                  verticalAlignment = Alignment.CenterVertically
+                ) {
+                  Text(
+                    "✓ Offline PP-OCRv5 ${uiState.handwritingLang.label} Ready",
+                    fontSize = 11.5.sp,
+                    color = Color(0xFF16A34A),
+                    fontWeight = FontWeight.Medium
+                  )
+                  TextButton(onClick = { viewModel.removeHandwritingModels(context) }) {
+                    Text("Free Space", fontSize = 11.sp, color = textMuted)
+                  }
+                }
+              }
+            }
+          }
+
+          Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
             Checkbox(checked = uiState.upscale2x, onCheckedChange = viewModel::setUpscale2x)
             Text("2x Upscale", fontSize = 12.5.sp, color = textPrimary)
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Checkbox(checked = uiState.boostInk, onCheckedChange = viewModel::setBoostInk)
+            Text("Boost Ink", fontSize = 12.5.sp, color = textPrimary)
+            Spacer(modifier = Modifier.width(6.dp))
             Checkbox(checked = uiState.stripWatermarks, onCheckedChange = viewModel::setStripWatermarks)
-            Text("Remove headers (3+)", fontSize = 12.5.sp, color = textPrimary)
+            Text("Strip headers (3+)", fontSize = 12.5.sp, color = textPrimary)
           }
           Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = uiState.autoResetQueue, onCheckedChange = viewModel::setAutoResetQueue)
@@ -648,7 +730,8 @@ private fun InfoModalDialog(type: InfoDialogType, isDark: Boolean, onDismiss: ()
     InfoDialogType.ABOUT -> "About Multi-Page Screen OCR" to """
       Multi-Page Screen & Image OCR Extractor (Android v${BuildConfig.VERSION_NAME})
 
-      • 100% Offline OCR powered by Google ML Kit Text Recognition (runs on-device with zero internet or API keys).
+      • 100% Offline & Free OCR: Fast Print mode (Google ML Kit) + Pro Handwriting AI mode (PP-OCRv5 Mobile via ONNX Runtime, ~12 MB optional on-demand pack, zero API keys).
+      • Smart Ink Enhancer ('Boost Ink') removes notebook shadows & brightens faded pen strokes.
       • Auto / Light / Dark Theme synced with Android system mode.
       • Area Select Overlay lets you crop strictly to your PDF/slide region.
       • Built-in Multi-Page PDF Renderer & Batch Image Picker.
@@ -682,9 +765,9 @@ private fun InfoModalDialog(type: InfoDialogType, isDark: Boolean, onDismiss: ()
 
     InfoDialogType.PRIVACY -> "Privacy Policy & Legal Disclaimer" to """
       1. Privacy Policy (100% On-Device & Offline OCR):
-      • All OCR processing runs locally on your Android device via Google ML Kit on-device models.
-      • Zero screenshots, documents, or extracted text are ever uploaded to any server.
-      • Network access is used ONLY when you explicitly tap 'Check for Updates' to query public GitHub Release metadata.
+      • All OCR processing runs locally on your Android device (ML Kit for fast print; optional PP-OCRv5 ONNX models stored in app storage for handwriting).
+      • Zero screenshots, documents, or extracted text are ever uploaded to any server or third-party AI API.
+      • Network access is used ONLY when you tap 'Download Handwriting Pack' or 'Check for Updates'.
 
       2. User Responsibility & Copyright:
       • Users are solely responsible for ensuring they have permission to capture, OCR, or store any third-party documents, slides, or images.

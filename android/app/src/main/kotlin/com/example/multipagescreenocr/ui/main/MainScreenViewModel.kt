@@ -10,6 +10,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.multipagescreenocr.BuildConfig
 import com.example.multipagescreenocr.data.CaptureRepository
 import com.example.multipagescreenocr.ocr.CapturedPage
+import com.example.multipagescreenocr.ocr.HandwritingLang
+import com.example.multipagescreenocr.ocr.HandwritingOcrEngine
 import com.example.multipagescreenocr.ocr.NormalizedRegion
 import com.example.multipagescreenocr.ocr.OcrEngineCore
 import com.example.multipagescreenocr.update.AppUpdater
@@ -27,6 +29,11 @@ enum class AppThemeMode(val label: String) {
   DARK("Dark")
 }
 
+enum class OcrEngineMode(val label: String) {
+  STANDARD_PRINT("Standard (Fast Print)"),
+  PRO_HANDWRITING("Handwriting AI (PP-OCRv5)")
+}
+
 data class UpdateDialogState(
   val checking: Boolean = false,
   val availableRelease: ReleaseInfo? = null,
@@ -41,6 +48,7 @@ data class OcrUiState(
   val statusText: String = "Ready. Start Floating Capture over any app, or pick Images / PDF.",
   val outputText: String = "",
   val upscale2x: Boolean = true,
+  val boostInk: Boolean = false,
   val stripWatermarks: Boolean = true,
   val skipDuplicates: Boolean = true,
   val autoResetQueue: Boolean = true,
@@ -48,18 +56,45 @@ data class OcrUiState(
   val autoIntervalMs: Long = 2000L,
   val maxAutoPages: Int = 15,
   val themeMode: AppThemeMode = AppThemeMode.AUTO,
+  val ocrMode: OcrEngineMode = OcrEngineMode.STANDARD_PRINT,
+  val handwritingLang: HandwritingLang = HandwritingLang.ENGLISH,
+  val isHandwritingPackReady: Boolean = false,
+  val isDownloadingPack: Boolean = false,
+  val downloadProgress: Float = 0f,
   val updateState: UpdateDialogState = UpdateDialogState()
+)
+
+private data class CoreFlags(
+  val upscale2x: Boolean,
+  val boostInk: Boolean,
+  val stripWatermarks: Boolean,
+  val skipDuplicates: Boolean,
+  val autoResetQueue: Boolean,
+  val appendOutput: Boolean
+)
+
+private data class EnginePrefs(
+  val ocrMode: OcrEngineMode,
+  val handwritingLang: HandwritingLang,
+  val isPackReady: Boolean,
+  val isDownloading: Boolean,
+  val downloadProgress: Float
 )
 
 class MainScreenViewModel(application: Application) : AndroidViewModel(application) {
 
   private val prefs = application.getSharedPreferences("ocr_prefs", Context.MODE_PRIVATE)
 
+  private val initialLang = runCatching {
+    HandwritingLang.valueOf(prefs.getString("hw_lang", "ENGLISH") ?: "ENGLISH")
+  }.getOrDefault(HandwritingLang.ENGLISH)
+
   private val _isProcessing = MutableStateFlow(false)
   private val _progressText = MutableStateFlow("")
   private val _statusText = MutableStateFlow("Ready. Start Floating Capture over any app, or pick Images / PDF.")
   private val _outputText = MutableStateFlow("")
   private val _upscale2x = MutableStateFlow(true)
+  private val _boostInk = MutableStateFlow(prefs.getBoolean("boost_ink", false))
   private val _stripWatermarks = MutableStateFlow(true)
   private val _skipDuplicates = MutableStateFlow(true)
   private val _autoResetQueue = MutableStateFlow(true)
@@ -70,15 +105,28 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     runCatching { AppThemeMode.valueOf(prefs.getString("theme", "AUTO") ?: "AUTO") }
       .getOrDefault(AppThemeMode.AUTO)
   )
+  private val _ocrMode = MutableStateFlow(
+    runCatching { OcrEngineMode.valueOf(prefs.getString("ocr_mode", "STANDARD_PRINT") ?: "STANDARD_PRINT") }
+      .getOrDefault(OcrEngineMode.STANDARD_PRINT)
+  )
+  private val _handwritingLang = MutableStateFlow(initialLang)
+  private val _isPackReady = MutableStateFlow(HandwritingOcrEngine.isPackInstalled(application, initialLang))
+  private val _isDownloadingPack = MutableStateFlow(false)
+  private val _downloadProgress = MutableStateFlow(0f)
   private val _updateState = MutableStateFlow(UpdateDialogState())
 
   private val coreFlagsFlow = combine(
-    _upscale2x,
-    _stripWatermarks,
-    _skipDuplicates,
-    _autoResetQueue,
-    _appendOutput
-  ) { u, s, d, r, a -> listOf(u, s, d, r, a) }
+    listOf(_upscale2x, _boostInk, _stripWatermarks, _skipDuplicates, _autoResetQueue, _appendOutput)
+  ) { arr ->
+    CoreFlags(
+      upscale2x = arr[0],
+      boostInk = arr[1],
+      stripWatermarks = arr[2],
+      skipDuplicates = arr[3],
+      autoResetQueue = arr[4],
+      appendOutput = arr[5]
+    )
+  }
 
   private val capturePrefsFlow = combine(
     _autoIntervalMs,
@@ -86,16 +134,29 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     _themeMode
   ) { interval, maxP, theme -> Triple(interval, maxP, theme) }
 
+  private val enginePrefsFlow = combine(
+    _ocrMode,
+    _handwritingLang,
+    _isPackReady,
+    _isDownloadingPack,
+    _downloadProgress
+  ) { mode, lang, ready, dl, prog ->
+    EnginePrefs(mode, lang, ready, dl, prog)
+  }
+
   val uiState: StateFlow<OcrUiState> = combine(
-    CaptureRepository.pages,
-    CaptureRepository.selectedRegion,
-    _isProcessing,
-    _progressText,
-    _statusText,
-    _outputText,
-    coreFlagsFlow,
-    capturePrefsFlow,
-    _updateState
+    listOf(
+      CaptureRepository.pages,
+      CaptureRepository.selectedRegion,
+      _isProcessing,
+      _progressText,
+      _statusText,
+      _outputText,
+      coreFlagsFlow,
+      capturePrefsFlow,
+      enginePrefsFlow,
+      _updateState
+    )
   ) { arr ->
     @Suppress("UNCHECKED_CAST")
     val pages = arr[0] as List<CapturedPage>
@@ -104,11 +165,11 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     val prog = arr[3] as String
     val status = arr[4] as String
     val out = arr[5] as String
-    @Suppress("UNCHECKED_CAST")
-    val flags = arr[6] as List<Boolean>
+    val flags = arr[6] as CoreFlags
     @Suppress("UNCHECKED_CAST")
     val cap = arr[7] as Triple<Long, Int, AppThemeMode>
-    val upd = arr[8] as UpdateDialogState
+    val eng = arr[8] as EnginePrefs
+    val upd = arr[9] as UpdateDialogState
 
     OcrUiState(
       pages = pages,
@@ -117,19 +178,29 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       progressText = prog,
       statusText = status,
       outputText = out,
-      upscale2x = flags[0],
-      stripWatermarks = flags[1],
-      skipDuplicates = flags[2],
-      autoResetQueue = flags[3],
-      appendOutput = flags[4],
+      upscale2x = flags.upscale2x,
+      boostInk = flags.boostInk,
+      stripWatermarks = flags.stripWatermarks,
+      skipDuplicates = flags.skipDuplicates,
+      autoResetQueue = flags.autoResetQueue,
+      appendOutput = flags.appendOutput,
       autoIntervalMs = cap.first,
       maxAutoPages = cap.second,
       themeMode = cap.third,
+      ocrMode = eng.ocrMode,
+      handwritingLang = eng.handwritingLang,
+      isHandwritingPackReady = eng.isPackReady,
+      isDownloadingPack = eng.isDownloading,
+      downloadProgress = eng.downloadProgress,
       updateState = upd
     )
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OcrUiState())
 
   fun setUpscale2x(enabled: Boolean) { _upscale2x.value = enabled }
+  fun setBoostInk(enabled: Boolean) {
+    _boostInk.value = enabled
+    prefs.edit().putBoolean("boost_ink", enabled).apply()
+  }
   fun setStripWatermarks(enabled: Boolean) { _stripWatermarks.value = enabled }
   fun setSkipDuplicates(enabled: Boolean) { _skipDuplicates.value = enabled }
   fun setAutoResetQueue(enabled: Boolean) { _autoResetQueue.value = enabled }
@@ -138,6 +209,63 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   fun setMaxAutoPages(pages: Int) { _maxAutoPages.value = pages.coerceIn(1, 100) }
   fun clearSelectedRegion() { CaptureRepository.setSelectedRegion(null) }
   fun updateOutputText(text: String) { _outputText.value = text }
+
+  fun setOcrMode(context: Context, mode: OcrEngineMode) {
+    _ocrMode.value = mode
+    prefs.edit().putString("ocr_mode", mode.name).apply()
+    val installed = HandwritingOcrEngine.isPackInstalled(context, _handwritingLang.value)
+    _isPackReady.value = installed
+    if (mode == OcrEngineMode.PRO_HANDWRITING && !installed) {
+      _statusText.value = "Tap 'Download Handwriting Pack' (~12 MB) for offline handwritten note OCR."
+    } else if (mode == OcrEngineMode.PRO_HANDWRITING) {
+      _statusText.value = "Handwriting AI (PP-OCRv5 ${_handwritingLang.value.label}) active — 100% offline."
+    } else {
+      _statusText.value = "Standard (ML Kit) engine active."
+    }
+  }
+
+  fun setHandwritingLang(context: Context, lang: HandwritingLang) {
+    _handwritingLang.value = lang
+    prefs.edit().putString("hw_lang", lang.name).apply()
+    _isPackReady.value = HandwritingOcrEngine.isPackInstalled(context, lang)
+  }
+
+  fun downloadHandwritingPack(context: Context) {
+    if (_isDownloadingPack.value) return
+    val lang = _handwritingLang.value
+    viewModelScope.launch {
+      _isDownloadingPack.value = true
+      _downloadProgress.value = 0f
+      _statusText.value = "Downloading offline PP-OCRv5 Handwriting Pack (${lang.label})..."
+      runCatching {
+        HandwritingOcrEngine.downloadModelPack(context, lang) { step, fraction ->
+          _statusText.value = step
+          _downloadProgress.value = fraction
+        }
+      }.onSuccess {
+        _isPackReady.value = true
+        _ocrMode.value = OcrEngineMode.PRO_HANDWRITING
+        prefs.edit().putString("ocr_mode", OcrEngineMode.PRO_HANDWRITING.name).apply()
+        _statusText.value = "Handwriting AI (${lang.label}) ready! Zero API key, 100% offline."
+      }.onFailure { err ->
+        _isPackReady.value = HandwritingOcrEngine.isPackInstalled(context, lang)
+        _statusText.value = "Model download failed: ${err.message}"
+      }
+      _isDownloadingPack.value = false
+    }
+  }
+
+  fun removeHandwritingModels(context: Context) {
+    viewModelScope.launch {
+      HandwritingOcrEngine.deleteAllModels(context)
+      _isPackReady.value = false
+      if (_ocrMode.value == OcrEngineMode.PRO_HANDWRITING) {
+        _ocrMode.value = OcrEngineMode.STANDARD_PRINT
+        prefs.edit().putString("ocr_mode", OcrEngineMode.STANDARD_PRINT.name).apply()
+      }
+      _statusText.value = "Removed downloaded handwriting models from app storage."
+    }
+  }
 
   fun cycleThemeMode() {
     val next = when (_themeMode.value) {
@@ -273,15 +401,50 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private suspend fun runBatchOcrInternal(context: Context) {
     val pages = CaptureRepository.pages.value
     if (pages.isEmpty()) return
+
+    var useProHandwriting = _ocrMode.value == OcrEngineMode.PRO_HANDWRITING
+    val lang = _handwritingLang.value
+    if (useProHandwriting && !HandwritingOcrEngine.isPackInstalled(context, lang)) {
+      _isDownloadingPack.value = true
+      _downloadProgress.value = 0f
+      val dlOk = runCatching {
+        HandwritingOcrEngine.downloadModelPack(context, lang) { step, fraction ->
+          _statusText.value = step
+          _downloadProgress.value = fraction
+        }
+      }.isSuccess
+      _isDownloadingPack.value = false
+      _isPackReady.value = dlOk
+      if (!dlOk) {
+        useProHandwriting = false
+        _statusText.value = "Could not download Handwriting AI pack; falling back to Standard ML Kit..."
+      }
+    }
+
     val rawTexts = mutableListOf<String>()
     val labels = pages.map { it.label }
 
     for (i in pages.indices) {
       _progressText.value = "OCR ${i + 1}/${pages.size}"
-      _statusText.value = "Running offline ML Kit OCR on ${pages[i].label} (${i + 1}/${pages.size})..."
-      val txt = runCatching {
-        OcrEngineCore.recognizeBitmapOffline(pages[i].bitmap, _upscale2x.value)
-      }.getOrElse { "" }
+      val txt = if (useProHandwriting) {
+        _statusText.value = "Running PP-OCRv5 Handwriting AI on ${pages[i].label} (${i + 1}/${pages.size})..."
+        val src = pages[i].bitmap
+        val target = if (_boostInk.value) OcrEngineCore.enhanceNoteContrast(src) else src
+        try {
+          val hw = runCatching {
+            HandwritingOcrEngine.recognizeBitmapHandwriting(context, target, lang)
+          }.getOrElse { "" }
+          if (hw.isNotBlank()) hw
+          else runCatching { OcrEngineCore.recognizeBitmapOffline(src, _upscale2x.value, _boostInk.value) }.getOrElse { "" }
+        } finally {
+          if (target !== src) target.recycle()
+        }
+      } else {
+        _statusText.value = "Running offline ML Kit OCR on ${pages[i].label} (${i + 1}/${pages.size})..."
+        runCatching {
+          OcrEngineCore.recognizeBitmapOffline(pages[i].bitmap, _upscale2x.value, _boostInk.value)
+        }.getOrElse { "" }
+      }
       rawTexts.add(txt)
     }
 

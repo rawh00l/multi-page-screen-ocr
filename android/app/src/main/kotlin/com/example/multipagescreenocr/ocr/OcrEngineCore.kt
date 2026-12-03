@@ -204,9 +204,47 @@ object OcrEngineCore {
     }
   }
 
-  suspend fun recognizeBitmapOffline(bitmap: Bitmap, upscale2x: Boolean): String =
+  fun enhanceNoteContrast(bitmap: Bitmap): Bitmap {
+    val w = bitmap.width
+    val h = bitmap.height
+    val gridW = max(12, w / 28)
+    val gridH = max(12, h / 28)
+    val tiny = Bitmap.createScaledBitmap(bitmap, gridW, gridH, true)
+    val bg = Bitmap.createScaledBitmap(tiny, w, h, true)
+    tiny.recycle()
+
+    val total = w * h
+    val srcPx = IntArray(total)
+    val bgPx = IntArray(total)
+    bitmap.getPixels(srcPx, 0, w, 0, 0, w, h)
+    bg.getPixels(bgPx, 0, w, 0, 0, w, h)
+    bg.recycle()
+
+    val outPx = IntArray(total)
+    for (i in 0 until total) {
+      val sp = srcPx[i]
+      val bp = bgPx[i]
+      val sLum = 0.299f * Color.red(sp) + 0.587f * Color.green(sp) + 0.114f * Color.blue(sp)
+      val bLum = max(32f, 0.299f * Color.red(bp) + 0.587f * Color.green(bp) + 0.114f * Color.blue(bp))
+      val ratio = (sLum / bLum).coerceIn(0f, 1.25f)
+      // Gentle soft-level stretch preserving pen strokes while brightening shadows
+      val stretched = ((ratio - 0.18f) / (0.94f - 0.18f)).coerceIn(0f, 1f)
+      val g = (stretched * 255f).toInt().coerceIn(0, 255)
+      outPx[i] = (0xFF shl 24) or (g shl 16) or (g shl 8) or g
+    }
+    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    out.setPixels(outPx, 0, w, 0, 0, w, h)
+    return out
+  }
+
+  suspend fun recognizeBitmapOffline(
+    bitmap: Bitmap,
+    upscale2x: Boolean,
+    boostInk: Boolean = false
+  ): String =
     withContext(Dispatchers.Default) {
-      val target = if (upscale2x) upscaleForOcr(bitmap) else bitmap
+      val boosted = if (boostInk) enhanceNoteContrast(bitmap) else bitmap
+      val target = if (upscale2x) upscaleForOcr(boosted) else boosted
       try {
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         try {
@@ -218,7 +256,8 @@ object OcrEngineCore {
           recognizer.close()
         }
       } finally {
-        if (target !== bitmap) target.recycle()
+        if (target !== boosted) target.recycle()
+        if (boosted !== bitmap) boosted.recycle()
       }
     }
 

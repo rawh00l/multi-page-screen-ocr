@@ -16,25 +16,36 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.3.0"
+$script:AppVersion = "1.4.0"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 
-# Persist lightweight preferences (Theme: Auto | Light | Dark)
+# Persist lightweight preferences (Theme, OCR Engine, Handwriting Script, Boost Ink)
 $script:ConfigDir = Join-Path $env:LOCALAPPDATA "MultiPageScreenOCR"
 $script:ConfigPath = Join-Path $script:ConfigDir "settings.json"
 $script:ThemeMode = "Auto"
+$script:SavedEngineMode = "Standard"
+$script:SavedHwLang = "en"
+$script:SavedBoostInk = $false
 if (Test-Path $script:ConfigPath) {
     try {
         $cfg = Get-Content -Raw $script:ConfigPath | ConvertFrom-Json
         if ($cfg.theme -in @("Auto", "Light", "Dark")) { $script:ThemeMode = $cfg.theme }
+        if ($cfg.engine -in @("Standard", "Handwriting")) { $script:SavedEngineMode = $cfg.engine }
+        if ($cfg.hwLang -in @("en", "devanagari", "latin")) { $script:SavedHwLang = $cfg.hwLang }
+        if ($null -ne $cfg.boostInk) { $script:SavedBoostInk = [bool]$cfg.boostInk }
     } catch {}
 }
 
 function Save-AppSettings {
     try {
         if (-not (Test-Path $script:ConfigDir)) { New-Item -ItemType Directory -Path $script:ConfigDir -Force | Out-Null }
-        @{ theme = $script:ThemeMode } | ConvertTo-Json | Set-Content -Path $script:ConfigPath -Encoding UTF8
+        @{
+            theme    = $script:ThemeMode
+            engine   = $script:SavedEngineMode
+            hwLang   = $script:SavedHwLang
+            boostInk = $script:SavedBoostInk
+        } | ConvertTo-Json | Set-Content -Path $script:ConfigPath -Encoding UTF8
     } catch {}
 }
 
@@ -319,10 +330,11 @@ function Select-ScreenRegion {
     <!-- Card 2: Manual Queue & Smart Processing -->
     <Border Grid.Row="2" Style="{StaticResource CardStyle}" Margin="16,0,16,8">
       <StackPanel>
-        <TextBlock Text="2. Manual Multi-Snap, Clipboard &amp; Image Files Queue"
+        <TextBlock Text="2. Manual Multi-Snap, Clipboard, Images &amp; PDF Queue"
                    FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource TextHeading}" Margin="0,0,0,10"/>
         <Grid Margin="0,0,0,8">
           <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="Auto"/>
@@ -331,15 +343,39 @@ function Select-ScreenRegion {
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
-          <Button x:Name="BtnSnapAdd" Grid.Column="0" Content="+ Snap Area (3s delay)" Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
-          <Button x:Name="BtnPasteAdd" Grid.Column="1" Content="+ Paste Clipboard Image" Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
-          <Button x:Name="BtnLoadFiles" Grid.Column="2" Content="+ Load Image Files..." Style="{StaticResource BtnBase}"/>
+          <Button x:Name="BtnSnapAdd" Grid.Column="0" Content="+ Snap Area (3s)" Style="{StaticResource BtnBase}" Margin="0,0,6,0"/>
+          <Button x:Name="BtnPasteAdd" Grid.Column="1" Content="+ Paste Image" Style="{StaticResource BtnBase}" Margin="0,0,6,0"/>
+          <Button x:Name="BtnLoadFiles" Grid.Column="2" Content="+ Images..." Style="{StaticResource BtnBase}" Margin="0,0,6,0"/>
+          <Button x:Name="BtnLoadPdf" Grid.Column="3" Content="+ PDF File..." Style="{StaticResource BtnBase}"/>
 
-          <Border Grid.Column="4" Background="{DynamicResource BadgeBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="12" Padding="12,4" Margin="0,0,10,0" VerticalAlignment="Center">
+          <Border Grid.Column="5" Background="{DynamicResource BadgeBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="12" Padding="12,4" Margin="0,0,10,0" VerticalAlignment="Center">
             <TextBlock x:Name="LblQueue" Text="Queued: 0" FontWeight="Bold" Foreground="{DynamicResource BadgeFg}" FontSize="12.5"/>
           </Border>
-          <Button x:Name="BtnRunQueue" Grid.Column="5" Content="OCR Queue &amp; Copy" Style="{StaticResource BtnTeal}" Margin="0,0,8,0"/>
-          <Button x:Name="BtnClearQueue" Grid.Column="6" Content="Clear Queue" Style="{StaticResource BtnBase}"/>
+          <Button x:Name="BtnRunQueue" Grid.Column="6" Content="OCR Queue &amp; Copy" Style="{StaticResource BtnTeal}" Margin="0,0,8,0"/>
+          <Button x:Name="BtnClearQueue" Grid.Column="7" Content="Clear Queue" Style="{StaticResource BtnBase}"/>
+        </Grid>
+
+        <Grid Margin="0,0,0,8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="230"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="160"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Text="OCR Engine:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
+          <ComboBox x:Name="CmbOcrEngine" Grid.Column="1" SelectedIndex="0" FontSize="12.5" Padding="8,4" Margin="0,0,12,0">
+            <ComboBoxItem Content="Standard (Windows Print OCR)"/>
+            <ComboBoxItem Content="Handwriting AI (PP-OCRv5 Offline)"/>
+          </ComboBox>
+          <TextBlock Grid.Column="2" Text="Script:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
+          <ComboBox x:Name="CmbHwLang" Grid.Column="3" SelectedIndex="0" FontSize="12.5" Padding="8,4" Margin="0,0,10,0">
+            <ComboBoxItem Content="English (Handwriting)"/>
+            <ComboBoxItem Content="Hindi / Devanagari"/>
+            <ComboBoxItem Content="Latin Multilingual"/>
+          </ComboBox>
+          <Button x:Name="BtnSetupHw" Grid.Column="4" Content="Enable Offline Handwriting (~25 MB)" Style="{StaticResource BtnPrimary}" Padding="10,4" FontSize="12"/>
         </Grid>
 
         <Grid>
@@ -348,14 +384,16 @@ function Select-ScreenRegion {
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
-          <CheckBox x:Name="ChkStripWatermarks" Grid.Column="0" Content="Remove repeated headers (3+ pages)" IsChecked="True" FontSize="12" Margin="0,0,14,0" VerticalAlignment="Center"/>
-          <CheckBox x:Name="ChkSavePngs" Grid.Column="1" Content="Save PNGs" IsChecked="True" FontSize="12" Margin="0,0,14,0" VerticalAlignment="Center"/>
-          <CheckBox x:Name="ChkAutoResetQueue" Grid.Column="2" Content="Auto-reset queue after OCR" IsChecked="True" FontSize="12" Margin="0,0,14,0" VerticalAlignment="Center"/>
-          <CheckBox x:Name="ChkAppendMode" Grid.Column="3" Content="Append to output" IsChecked="False" FontSize="12" VerticalAlignment="Center"/>
-          <Button x:Name="BtnOpenCaptures" Grid.Column="5" Content="Open captures/" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12"/>
+          <CheckBox x:Name="ChkBoostInk" Grid.Column="0" Content="Boost faded ink" IsChecked="False" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center"/>
+          <CheckBox x:Name="ChkStripWatermarks" Grid.Column="1" Content="Remove repeated headers (3+)" IsChecked="True" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center"/>
+          <CheckBox x:Name="ChkSavePngs" Grid.Column="2" Content="Save PNGs" IsChecked="True" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center"/>
+          <CheckBox x:Name="ChkAutoResetQueue" Grid.Column="3" Content="Auto-reset queue" IsChecked="True" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center"/>
+          <CheckBox x:Name="ChkAppendMode" Grid.Column="4" Content="Append output" IsChecked="False" FontSize="12" VerticalAlignment="Center"/>
+          <Button x:Name="BtnOpenCaptures" Grid.Column="6" Content="Open captures/" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12"/>
         </Grid>
       </StackPanel>
     </Border>
@@ -427,6 +465,11 @@ $BtnAutoCapture   = $window.FindName("BtnAutoCapture")
 $BtnSnapAdd       = $window.FindName("BtnSnapAdd")
 $BtnPasteAdd      = $window.FindName("BtnPasteAdd")
 $BtnLoadFiles     = $window.FindName("BtnLoadFiles")
+$BtnLoadPdf       = $window.FindName("BtnLoadPdf")
+$CmbOcrEngine     = $window.FindName("CmbOcrEngine")
+$CmbHwLang        = $window.FindName("CmbHwLang")
+$BtnSetupHw       = $window.FindName("BtnSetupHw")
+$ChkBoostInk      = $window.FindName("ChkBoostInk")
 $LblQueue         = $window.FindName("LblQueue")
 $BtnRunQueue      = $window.FindName("BtnRunQueue")
 $BtnClearQueue    = $window.FindName("BtnClearQueue")
@@ -621,10 +664,76 @@ function Pump-UI {
     [System.Windows.Threading.Dispatcher]::PushFrame($frame)
 }
 
+function Get-SelectedHwLangId {
+    switch ($CmbHwLang.SelectedIndex) {
+        1 { return "devanagari" }
+        2 { return "latin" }
+        default { return "en" }
+    }
+}
+
+function Update-HandwritingStatusUI {
+    $isHw = ($CmbOcrEngine.SelectedIndex -eq 1)
+    $CmbHwLang.IsEnabled = $isHw
+    $langId = Get-SelectedHwLangId
+    $ready = Test-HandwritingPackInstalled -LangId $langId
+    if ($ready) {
+        $BtnSetupHw.Content = "Offline AI Ready ✓"
+        $BtnSetupHw.IsEnabled = $false
+    } else {
+        $BtnSetupHw.Content = if ($isHw) { "Download Offline Pack (~25 MB)" } else { "Enable Handwriting AI (~25 MB)" }
+        $BtnSetupHw.IsEnabled = $true
+    }
+}
+
+function Ensure-HandwritingPackWithPrompt {
+    $langId = Get-SelectedHwLangId
+    if (Test-HandwritingPackInstalled -LangId $langId) { return $true }
+    $cfg = Get-HandwritingLangConfig -LangId $langId
+    $ans = [System.Windows.MessageBox]::Show(
+        $window,
+        "Download the free 100% offline PP-OCRv5 Handwriting AI pack ($($cfg.Label))?`n`n• Zero API keys, zero cloud uploads`n• Stored locally in AppData (~12–25 MB one-time download)",
+        "Offline Handwriting AI Setup",
+        "YesNo",
+        "Information"
+    )
+    if ($ans -ne "Yes") { return $false }
+    try {
+        $BtnSetupHw.IsEnabled = $false
+        Install-HandwritingPack -LangId $langId -OnProgress {
+            param($m)
+            $LblStatus.Text = $m
+            Pump-UI
+        }
+        Update-HandwritingStatusUI
+        return (Test-HandwritingPackInstalled -LangId $langId)
+    } catch {
+        Update-HandwritingStatusUI
+        $LblStatus.Text = "Handwriting setup failed: $($_.Exception.Message)"
+        [System.Windows.MessageBox]::Show($window, "Could not download offline pack: $($_.Exception.Message)", "Download Error", "OK", "Warning") | Out-Null
+        return $false
+    }
+}
+
+# Apply saved engine preferences
+$CmbOcrEngine.SelectedIndex = if ($script:SavedEngineMode -eq "Handwriting") { 1 } else { 0 }
+$CmbHwLang.SelectedIndex = switch ($script:SavedHwLang) { "devanagari" { 1 } "latin" { 2 } default { 0 } }
+$ChkBoostInk.IsChecked = $script:SavedBoostInk
+Update-HandwritingStatusUI
+
 function Run-OcrOnQueue {
     if ($script:Queue.Count -eq 0) { return }
     $total = $script:Queue.Count
     $rawPages = @()
+
+    $useHw = ($CmbOcrEngine.SelectedIndex -eq 1)
+    $langId = Get-SelectedHwLangId
+    if ($useHw -and -not (Test-HandwritingPackInstalled -LangId $langId)) {
+        if (-not (Ensure-HandwritingPackWithPrompt)) {
+            $useHw = $false
+            $CmbOcrEngine.SelectedIndex = 0
+        }
+    }
 
     $sessionDir = $null
     if ($ChkSavePngs.IsChecked) {
@@ -632,15 +741,27 @@ function Run-OcrOnQueue {
         New-Item -ItemType Directory -Path $sessionDir -Force | Out-Null
     }
 
+    $boost = [bool]$ChkBoostInk.IsChecked
     for ($i = 0; $i -lt $total; $i++) {
         $item = $script:Queue[$i]
-        $LblStatus.Text = "Running 2x Smart OCR on $($item.Label) ($($i + 1)/$total)..."
+        if ($useHw) {
+            $LblStatus.Text = "Running PP-OCRv5 Handwriting AI on $($item.Label) ($($i + 1)/$total)..."
+        } else {
+            $LblStatus.Text = "Running 2x Smart OCR on $($item.Label) ($($i + 1)/$total)..."
+        }
         Pump-UI
         if ($sessionDir) {
             $safeName = ($item.Label -replace "[^a-zA-Z0-9_-]", "_")
             $item.Bitmap.Save((Join-Path $sessionDir ("{0:D2}-{1}.png" -f ($i + 1), $safeName)), [System.Drawing.Imaging.ImageFormat]::Png)
         }
-        $text = Invoke-OcrOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true
+        if ($useHw) {
+            $text = Invoke-HandwritingOcrOnBitmap -Bitmap $item.Bitmap -LangId $langId -BoostInk:$boost
+            if ([string]::IsNullOrWhiteSpace($text)) {
+                $text = Invoke-OcrOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
+            }
+        } else {
+            $text = Invoke-OcrOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
+        }
         $rawPages += $text
     }
 
@@ -796,6 +917,54 @@ $BtnLoadFiles.Add_Click({
     $dlg.Dispose()
 })
 
+$BtnLoadPdf.Add_Click({
+    $dlg = New-Object System.Windows.Forms.OpenFileDialog
+    $dlg.Multiselect = $false
+    $dlg.Filter = "PDF Documents (*.pdf)|*.pdf"
+    if ($dlg.ShowDialog() -eq "OK") {
+        try {
+            $LblStatus.Text = "Rendering PDF pages from $([System.IO.Path]::GetFileName($dlg.FileName))..."
+            Pump-UI
+            $pages = Convert-PdfToBitmaps -PdfPath $dlg.FileName -MaxPages 50
+            if ($pages.Count -eq 0) {
+                $LblStatus.Text = "Could not render any pages from PDF."
+            } else {
+                foreach ($pg in $pages) { $script:Queue.Add($pg) }
+                Update-QueueUI
+                $LblStatus.Text = "Rendered $($pages.Count) PDF page(s) into queue. Click 'OCR Queue & Copy'."
+            }
+        } catch {
+            $LblStatus.Text = "PDF load failed: $($_.Exception.Message)"
+            [System.Windows.MessageBox]::Show($window, "Could not render PDF: $($_.Exception.Message)", "PDF Error", "OK", "Warning") | Out-Null
+        }
+    }
+    $dlg.Dispose()
+})
+
+$CmbOcrEngine.Add_SelectionChanged({
+    $script:SavedEngineMode = if ($CmbOcrEngine.SelectedIndex -eq 1) { "Handwriting" } else { "Standard" }
+    Save-AppSettings
+    Update-HandwritingStatusUI
+})
+
+$CmbHwLang.Add_SelectionChanged({
+    $script:SavedHwLang = Get-SelectedHwLangId
+    Save-AppSettings
+    Update-HandwritingStatusUI
+})
+
+$ChkBoostInk.Add_Checked({ $script:SavedBoostInk = $true; Save-AppSettings })
+$ChkBoostInk.Add_Unchecked({ $script:SavedBoostInk = $false; Save-AppSettings })
+
+$BtnSetupHw.Add_Click({
+    if (Ensure-HandwritingPackWithPrompt) {
+        $CmbOcrEngine.SelectedIndex = 1
+        $script:SavedEngineMode = "Handwriting"
+        Save-AppSettings
+        $LblStatus.Text = "Handwriting AI (PP-OCRv5) active — 100% free, offline, zero API key!"
+    }
+})
+
 $BtnRunQueue.Add_Click({ Run-OcrOnQueue })
 
 $BtnClearQueue.Add_Click({
@@ -849,7 +1018,7 @@ $BtnAbout.Add_Click({
         },
         @{
             Heading = "Key Engineering Features"
-            Body = "• Native Microsoft Windows.Media.Ocr engine (zero external downloads).`n• Auto / Light / Dark themes synced with Windows personalization.`n• 2x High-Quality Bicubic upscaling + Coordinate-sorted (Y, X) layout reconstruction.`n• Auto-detect end mode + Automatic repeated-header/watermark filter.`n• Built-in GitHub Releases Auto-Updater (Menu -> Check for Updates)."
+            Body = "• Native Microsoft Windows.Media.Ocr engine (zero external downloads) + Built-in Windows.Data.Pdf renderer.`n• Optional PP-OCRv5 Mobile Handwriting AI via ONNX Runtime (100% free, zero API keys, runs locally in AppData).`n• Smart 'Boost faded ink' illumination cleaner for shadowed notebook scans.`n• Auto / Light / Dark themes synced with Windows personalization.`n• 2x High-Quality Bicubic upscaling + Coordinate-sorted (Y, X) layout reconstruction.`n• Auto-detect end mode + Automatic repeated-header/watermark filter + GitHub Release Updater."
         }
     )
 })
@@ -871,7 +1040,7 @@ $BtnPrivacy.Add_Click({
     Show-FormattedDialog -Title "Privacy Policy, Copyright & Legal Disclaimer" -Subtitle "100% Offline OCR • Zero Telemetry" -Sections @(
         @{
             Heading = "1. Privacy Policy"
-            Body = "This application runs OCR strictly locally on your Windows computer using Microsoft's built-in Windows.Media.Ocr API. It never uploads screenshots or text and collects zero telemetry. Network access is used ONLY when you explicitly click 'Check for Updates' to query GitHub Releases."
+            Body = "This application runs OCR strictly locally on your Windows computer using Microsoft's built-in Windows.Media.Ocr API (and optional PP-OCRv5 ONNX handwriting models stored locally in AppData). It never uploads screenshots, PDFs, or text and collects zero telemetry. Network access is used ONLY when you explicitly click 'Check for Updates' or 'Enable Handwriting AI'."
         },
         @{
             Heading = "2. User Responsibility & Copyright"

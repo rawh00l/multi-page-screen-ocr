@@ -13,6 +13,8 @@ A fast, offline, zero-dependency Windows desktop utility that overcomes the sing
 
 ## Key Features
 
+- **Pro Handwriting AI (100% Free, Offline, Zero API Key):** Optional on-demand **PP-OCRv5 Mobile** engine via ONNX Runtime (`English`, `Hindi / Devanagari`, `Latin` scripts) on both Windows and Android, paired with **Boost Faded Ink** illumination cleaning for shadowed handwritten notebook scans & PDFs.
+- **Direct Multi-Page PDF Support (Windows & Android):** Render `.pdf` documents locally via built-in `Windows.Data.Pdf` (Windows) and `PdfRenderer` (Android) in addition to screen capture and image batches.
 - **Auto / Light / Dark Theme:** Follows Windows/Android system theme in `Auto` mode or lets you switch manually anytime (persisted across launches).
 - **Clean & Clear Output Controls:** One-tap **Clear Text**, **Clean Formatting**, **Append Mode**, and **Auto-reset queue after OCR** so consecutive batches start cleanly.
 - **Auto Multi-Page Capture:** Select a screen region once, set page count or enable **Auto-detect total pages (capture until end)**, choose a page-turn action (`Page Down`, `Right Arrow`, `Down Arrow`, `Spacebar`, or `Mouse Wheel Scroll Down`), and let the tool capture every page automatically.
@@ -33,7 +35,7 @@ A fast, offline, zero-dependency Windows desktop utility that overcomes the sing
 3. Double-click **`Install-MultiPageOCR.bat`** to install to `%LOCALAPPDATA%\MultiPageScreenOCR` and add **Desktop + Start Menu** shortcuts *(or double-click **`Launch-MultiPageOCR.bat`** to run portably without installing)*.
 
 ### Option B: Android 8.0+ — Lightweight Per-ABI APK Downloads
-Choose the APK matching your device *(split APKs remove unused emulator/legacy binaries, shrinking download size from ~56 MB to ~16–18 MB)*:
+Choose the APK matching your device *(split APKs remove unused architectures while bundling offline ML Kit + ONNX Runtime for on-demand PP-OCRv5 Handwriting AI)*:
 - **Modern Phones (64-bit ARM — Recommended):** **[MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest/download/MultiPageScreenOCR-arm64-v8a.apk)**
 - **Older 32-bit Phones:** **[MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest/download/MultiPageScreenOCR-armeabi-v7a.apk)**
 - **Android Emulators / x86_64:** **[MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/latest/download/MultiPageScreenOCR-x86_64.apk)**

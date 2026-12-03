@@ -19,7 +19,7 @@ $scriptText = Get-Content -Raw -Path $multiPagePath
 if ($scriptText -match '(?s)\[xml\]\$xaml\s*=\s*@[''"]\r?\n(.*?)\r?\n[''"]@') {
     [xml]$parsedXaml = $Matches[1]
     $wpfWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $parsedXaml))
-    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnMenu") -or -not $wpfWin.FindName("BtnTheme") -or -not $wpfWin.FindName("BtnClearText")) {
+    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnMenu") -or -not $wpfWin.FindName("BtnTheme") -or -not $wpfWin.FindName("BtnClearText") -or -not $wpfWin.FindName("BtnLoadPdf") -or -not $wpfWin.FindName("CmbOcrEngine") -or -not $wpfWin.FindName("CmbHwLang") -or -not $wpfWin.FindName("BtnSetupHw") -or -not $wpfWin.FindName("ChkBoostInk")) {
         throw "Missing expected WPF controls."
     }
     $wpfWin.Close()
@@ -93,5 +93,19 @@ if (-not (Test-IsNewerVersion -Current "1.1.0" -Latest "v1.2.0")) {
 if (Test-IsNewerVersion -Current "1.2.0" -Latest "v1.2.0") {
     throw "Test-IsNewerVersion expected false for equal versions"
 }
+
+# 7. Verify Enhance-BitmapInk & Get-HandwritingLangConfig
+$rawInkBmp = New-Object System.Drawing.Bitmap(120, 60)
+$gInk = [System.Drawing.Graphics]::FromImage($rawInkBmp)
+$gInk.Clear([System.Drawing.Color]::FromArgb(200, 195, 180))
+$gInk.DrawLine([System.Drawing.Pens]::DarkBlue, 10, 30, 100, 30)
+$gInk.Dispose()
+$enhBmp = Enhance-BitmapInk -Bitmap $rawInkBmp
+if ($enhBmp.Width -ne 120 -or $enhBmp.Height -ne 60) { throw "Enhance-BitmapInk dimension mismatch." }
+$enhBmp.Dispose()
+$rawInkBmp.Dispose()
+
+$devCfg = Get-HandwritingLangConfig -LangId "devanagari"
+if ($devCfg.RecFile -ne "devanagari_PP-OCRv5_rec_mobile.onnx") { throw "Get-HandwritingLangConfig mismatch." }
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"
