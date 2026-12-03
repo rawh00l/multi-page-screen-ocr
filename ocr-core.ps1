@@ -878,7 +878,7 @@ public class HandwritingOrt {
         float[] prob;
         using (var res = new Bitmap(rw, rh, PixelFormat.Format24bppRgb)) {
             using (var g = Graphics.FromImage(res)) {
-                g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                 g.DrawImage(bmp, new Rectangle(0, 0, rw, rh), 0, 0, w, h, GraphicsUnit.Pixel);
             }
             var chw = BitmapToBgrChw(res);
@@ -961,9 +961,9 @@ public class HandwritingOrt {
             }
             float bw = uMax - uMin, bh = vMax - vMin;
             if (Math.Min(bw, bh) < 3f) continue;
-            float unclip = (bw * bh) * 1.6f / Math.Max(2f * (bw + bh), 1e-4f);
-            float padU = Math.Max(14f, unclip * 1.25f);
-            float padV = Math.Max(10f, unclip * 1.25f);
+            float unclip = (bw * bh) * 1.5f / Math.Max(2f * (bw + bh), 1e-4f);
+            float padU = Math.Max(10f, unclip * 1.00f);
+            float padV = Math.Max(6f, unclip * 0.70f);
             float u0 = uMin - padU, u1 = uMax + padU, v0 = vMin - padV, v1 = vMax + padV;
             var pts = new[] {
                 new PointF(Math.Max(0, Math.Min(w, (mx + u0 * ca - v0 * sa) / rw * w)), Math.Max(0, Math.Min(h, (my + u0 * sa + v0 * ca) / rh * h))),
@@ -983,7 +983,7 @@ public class HandwritingOrt {
             using (var crop = new Bitmap(cw, ch, PixelFormat.Format24bppRgb)) {
                 using (var g = Graphics.FromImage(crop)) {
                     g.Clear(Color.White);
-                    g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                     using (var mat = new Matrix(new RectangleF(0, 0, cw, ch), new[] { ord[0], ord[1], ord[3] })) {
                         mat.Invert();
                         g.Transform = mat;
@@ -999,13 +999,16 @@ public class HandwritingOrt {
                 }
                 try {
                     int rrw = Math.Max(16, (int)Math.Ceiling(48.0 * recSrc.Width / Math.Max(1, recSrc.Height)));
-                    using (var rc = new Bitmap(rrw, 48, PixelFormat.Format24bppRgb)) {
+                    int tw = rrw + 24;
+                    using (var rc = new Bitmap(tw, 48, PixelFormat.Format24bppRgb)) {
                         using (var gr = Graphics.FromImage(rc)) {
-                            gr.InterpolationMode = InterpolationMode.HighQualityBilinear;
+                            Color edgeCol = recSrc.GetPixel(Math.Max(0, recSrc.Width - 1), recSrc.Height / 2);
+                            gr.Clear(edgeCol);
+                            gr.InterpolationMode = InterpolationMode.HighQualityBicubic;
                             gr.DrawImage(recSrc, new Rectangle(0, 0, rrw, 48), 0, 0, recSrc.Width, recSrc.Height, GraphicsUnit.Pixel);
                         }
                         var rChw = BitmapToBgrChw(rc);
-                        var rTen = new DenseTensor<float>(rChw, new[] { 1, 3, 48, rrw });
+                        var rTen = new DenseTensor<float>(rChw, new[] { 1, 3, 48, tw });
                         using (var rOut = _rec.Run(new[] { NamedOnnxValue.CreateFromTensor(recInName, rTen) })) {
                             var rFlat = rOut.First().AsEnumerable<float>().ToArray();
                             int vocabSz = Math.Max(1, _vocab.Count);

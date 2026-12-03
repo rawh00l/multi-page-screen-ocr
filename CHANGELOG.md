@@ -2,6 +2,12 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.4.6] - 2026-12-03
+### Improved
+- **Dense Notebook Handwriting Recognition (`PP-OCRv5` Win & Android):**
+  - Tightened DBNet vertical crop unclip padding (`padV = max(6, unclip * 0.70)` vs `max(10, 1.25x)`) so closely-spaced notebook lines no longer bleed into adjacent line crops (fixes dropped/garbled lines like `10 Bijective fun. (Invertible fun)` collapsing to `"B"` or `"ci"`, and keeps side branch labels like `Range` from merging into neighboring lines).
+  - Switched crop scaling to high-quality Bicubic interpolation and added 24px right-edge paper-tone padding on `h=48` recognition strips so final characters/parentheses don't clip at the CNN border.
+
 ## [1.4.5] - 2026-12-03
 ### Fixed & Improved
 - **Clipboard `+ Paste Image` Constructor Crash (`Bitmap($null)`):** Replaced unsafe `[System.Windows.Forms.Clipboard]::GetImage()` + `New-Object System.Drawing.Bitmap($img)` with `Get-ClipboardImages` + `ConvertTo-OpaqueBitmapFromStream` (tries copied image files, raw `"PNG"` stream, WPF `BitmapSource` for `CF_DIBV5`/transparent screenshots, and null-guarded WinForms fallback, plus WIC `BitmapDecoder` fallback for WebP/exotic formats).

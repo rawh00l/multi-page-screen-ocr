@@ -398,9 +398,9 @@ object HandwritingOcrEngine {
       val bh = vMax - vMin
       if (min(bw, bh) < 3f) continue
 
-      val unclip = (bw * bh) * 1.6f / max(2f * (bw + bh), 1e-4f)
-      val padU = max(14f, unclip * 1.25f)
-      val padV = max(10f, unclip * 1.25f)
+      val unclip = (bw * bh) * 1.5f / max(2f * (bw + bh), 1e-4f)
+      val padU = max(10f, unclip * 1.00f)
+      val padV = max(6f, unclip * 0.70f)
       val u0 = uMin - padU
       val u1 = uMax + padU
       val v0 = vMin - padV
@@ -481,17 +481,25 @@ object HandwritingOcrEngine {
     crop: Bitmap
   ): Pair<String, Float> {
     val rw = max(16, ceil(48.0 * crop.width / max(1, crop.height)).toInt())
+    val tw = rw + 24
     val resized = Bitmap.createScaledBitmap(crop, rw, 48, true)
-    val pixels = IntArray(rw * 48)
+    val padded = Bitmap.createBitmap(tw, 48, Bitmap.Config.ARGB_8888)
+    val edgeColor = crop.getPixel((crop.width - 1).coerceAtLeast(0), crop.height / 2)
+    Canvas(padded).apply {
+      drawColor(edgeColor)
+      drawBitmap(resized, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+    }
+    if (resized !== crop) resized.recycle()
+    val pixels = IntArray(tw * 48)
     try {
-      resized.getPixels(pixels, 0, rw, 0, 0, rw, 48)
+      padded.getPixels(pixels, 0, tw, 0, 0, tw, 48)
     } finally {
-      if (resized !== crop) resized.recycle()
+      padded.recycle()
     }
 
-    val chw = bitmapPixelsToBgrChw(pixels, rw, 48)
+    val chw = bitmapPixelsToBgrChw(pixels, tw, 48)
     val inputName = rec.inputNames.first()
-    val shape = longArrayOf(1L, 3L, 48L, rw.toLong())
+    val shape = longArrayOf(1L, 3L, 48L, tw.toLong())
     val logits = OnnxTensor.createTensor(env, FloatBuffer.wrap(chw), shape).use { tensor ->
       rec.run(mapOf(inputName to tensor)).use { results ->
         @Suppress("UNCHECKED_CAST")
