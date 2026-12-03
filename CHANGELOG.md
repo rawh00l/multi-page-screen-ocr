@@ -2,6 +2,11 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.4.2] - 2026-12-03
+### Changed
+- **Shortened Displayed Name (`MLPocr`)**: Updated Android home screen launcher label (`app_name`), TopAppBar, foreground notification, Windows title/header bar, and Desktop/Start Menu shortcuts (`MLPocr.lnk`) so names display cleanly without truncation.
+- **Unified Permanent Concept B App Icon**: Replaced icons across Windows (`app-icon.ico`, 16–256px) and Android (adaptive vector foreground/background + `mdpi`–`xxxhdpi` `.webp`) with the custom **Area Viewfinder + Multi-Page Handwriting Scan** icon.
+
 ## [1.4.1] - 2026-12-03
 ### Fixed
 - **Windows App Crash / Sudden Exit After Handwriting Setup**:

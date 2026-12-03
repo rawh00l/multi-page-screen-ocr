@@ -4,20 +4,56 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Subtle back page (multi-page stack) -->
+
+    <!-- Area Select Viewfinder Brackets: Emerald (Left) & Cyan (Right), inside adaptive safe-zone -->
     <path
-        android:fillColor="#3B82F6"
-        android:pathData="M42,27h30c2.2,0 4,1.8 4,4v38c0,2.2 -1.8,4 -4,4H42c-2.2,0 -4,-1.8 -4,-4V31C38,28.8 39.8,27 42,27z" />
-    <!-- Front page -->
+        android:fillColor="#10B981"
+        android:pathData="M24,35L24,26C24,24.9 24.9,24 26,24L35,24L35,27.5L27.5,27.5L27.5,35Z" />
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M24,73L24,82C24,83.1 24.9,84 26,84L35,84L35,80.5L27.5,80.5L27.5,73Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M84,35L84,26C84,24.9 83.1,24 82,24L73,24L73,27.5L80.5,27.5L80.5,35Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M84,73L84,82C84,83.1 83.1,84 82,84L73,84L73,80.5L80.5,80.5L80.5,73Z" />
+
+    <!-- Multi-Page Stack (Back & Mid Sheets) -->
+    <path
+        android:fillColor="#475569"
+        android:pathData="M34,35L34,71C34,72.6 35.4,74 37,74L68,74C69.6,74 71,72.6 71,71L71,40L64,33L37,33C35.4,33 34,33.9 34,35Z" />
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M38,32L63,32L71,40L71,69C71,70.6 69.6,72 68,72L40,72C38.4,72 37,70.6 37,69L37,34C37,32.9 37.4,32 38,32Z" />
+
+    <!-- Front Document Sheet with Folded Corner -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M32,35h30c2.2,0 4,1.8 4,4v38c0,2.2 -1.8,4 -4,4H32c-2.2,0 -4,-1.8 -4,-4V39C28,36.8 29.8,35 32,35z" />
-    <!-- Subtle OCR text lines -->
+        android:pathData="M41,34L61,34L68,41L68,72C68,73.7 66.7,75 65,75L42,75C40.3,75 39,73.7 39,72L39,37C39,35.3 39.9,34 41,34Z" />
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M61,34L61,40C61,40.6 61.4,41 62,41L68,41Z" />
+
+    <!-- Extracted Digital Text Lines (Above Scan Beam) -->
     <path
         android:fillColor="#1E3A5F"
-        android:pathData="M36,46h22v3.5H36zM36,54h18v3.5H36zM36,62h14v3.5H36z" />
-    <!-- Subtle scan beam -->
+        android:pathData="M43,43.5h15v2.8h-15zM60,43.5h4v2.8h-4zM43,48.5h9v2.8h-9zM54,48.5h8v2.8h-8z" />
+
+    <!-- Handwriting Cursive Ink Wave (Below Scan Beam) -->
     <path
-        android:fillColor="#0EA5E9"
-        android:pathData="M24,54h56v3H24z" />
+        android:fillColor="#00000000"
+        android:pathData="M43,65.5C45,59 47,68 49.5,60.5C51.5,55 53,67 55.5,62C57.5,58 59,66.5 63.5,61"
+        android:strokeWidth="2.4"
+        android:strokeColor="#0F172A"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Glowing OCR Scan Beam -->
+    <path
+        android:fillColor="#442DD4BF"
+        android:pathData="M31,52.5h46v5h-46z" />
+    <path
+        android:fillColor="#2DD4BF"
+        android:pathData="M31,54h46v2.2h-46z" />
 </vector>

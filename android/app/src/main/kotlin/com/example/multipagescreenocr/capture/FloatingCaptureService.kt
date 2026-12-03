@@ -122,7 +122,7 @@ class FloatingCaptureService : Service() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       val ch = NotificationChannel(
         CHANNEL_ID,
-        "Multi-Page Screen Capture",
+        "MLPocr Screen Capture",
         NotificationManager.IMPORTANCE_LOW
       )
       nm.createNotificationChannel(ch)
@@ -137,7 +137,7 @@ class FloatingCaptureService : Service() {
       @Suppress("DEPRECATION")
       Notification.Builder(this)
     }
-      .setContentTitle("Multi-Page OCR Capture Active")
+      .setContentTitle("MLPocr Capture Active")
       .setContentText("Use Area / Snap / Auto on the floating bar.")
       .setSmallIcon(android.R.drawable.ic_menu_camera)
       .setContentIntent(openIntent)

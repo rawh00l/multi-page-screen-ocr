@@ -202,9 +202,9 @@ fun MainScreen(
         ),
         title = {
           Column {
-            Text("Multi-Page Screen OCR", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text("MLPocr", fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Text(
-              "v${BuildConfig.VERSION_NAME} • Offline ML Kit • Area + Auto-Snap",
+              "v${BuildConfig.VERSION_NAME} • Multi-Page & Handwriting OCR",
               color = Color(0xFF94A3B8),
               fontSize = 11.sp
             )
@@ -727,8 +727,8 @@ fun MainScreen(
 @Composable
 private fun InfoModalDialog(type: InfoDialogType, isDark: Boolean, onDismiss: () -> Unit) {
   val (title, body) = when (type) {
-    InfoDialogType.ABOUT -> "About Multi-Page Screen OCR" to """
-      Multi-Page Screen & Image OCR Extractor (Android v${BuildConfig.VERSION_NAME})
+    InfoDialogType.ABOUT -> "About MLPocr" to """
+      MLPocr — Multi-Page Screen, PDF & Handwriting OCR (Android v${BuildConfig.VERSION_NAME})
 
       • 100% Offline & Free OCR: Fast Print mode (Google ML Kit) + Pro Handwriting AI mode (PP-OCRv5 Mobile via ONNX Runtime, ~12 MB optional on-demand pack, zero API keys).
       • Smart Ink Enhancer ('Boost Ink') removes notebook shadows & brightens faded pen strokes.

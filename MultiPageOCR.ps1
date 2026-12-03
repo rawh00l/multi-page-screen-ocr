@@ -16,7 +16,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.4.1"
+$script:AppVersion = "1.4.2"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 
@@ -132,7 +132,7 @@ function Select-ScreenRegion {
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Multi-Page Screen &amp; Image OCR Extractor"
+        Title="MLPocr — Multi-Page &amp; Handwriting OCR"
         Width="1080" Height="780" MinWidth="920" MinHeight="660"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource AppBg}" Foreground="{DynamicResource TextPrimary}"
@@ -247,12 +247,12 @@ function Select-ScreenRegion {
           <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <Border Background="#2563EB" CornerRadius="6" Padding="10,4" Margin="0,0,12,0" VerticalAlignment="Center">
-            <TextBlock Text="OCR" Foreground="White" FontWeight="Bold" FontSize="14"/>
+          <Border Background="#0F766E" CornerRadius="6" Padding="10,4" Margin="0,0,12,0" VerticalAlignment="Center">
+            <TextBlock Text="MLPocr" Foreground="White" FontWeight="Bold" FontSize="14"/>
           </Border>
           <StackPanel>
-            <TextBlock Text="Multi-Page Screen &amp; Image OCR Extractor" Foreground="White" FontSize="16" FontWeight="Bold"/>
-            <TextBlock Text="Offline Windows WinRT OCR  •  2x Upscale  •  Layout Reconstruction" Foreground="#94A3B8" FontSize="12"/>
+            <TextBlock Text="MLPocr" Foreground="White" FontSize="16" FontWeight="Bold"/>
+            <TextBlock Text="Multi-Page Screen, PDF &amp; Handwriting OCR (Windows WinRT + PP-OCRv5)" Foreground="#94A3B8" FontSize="12"/>
           </StackPanel>
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -1050,7 +1050,7 @@ $BtnSaveTxt.Add_Click({
 })
 
 $BtnAbout.Add_Click({
-    Show-FormattedDialog -Title "About Multi-Page Screen & Image OCR Extractor" -Subtitle "Windows 10/11 Offline Batch OCR Utility v$($script:AppVersion) (MIT License)" -Sections @(
+    Show-FormattedDialog -Title "About MLPocr" -Subtitle "Windows 10/11 Offline Batch & Handwriting OCR v$($script:AppVersion) (MIT License)" -Sections @(
         @{
             Heading = "Purpose"
             Body = "Built-in screen text extractors only read a single visible frame. This tool captures multi-page slides, scrolling web documents, or image queues in one batch and copies all extracted text to your Clipboard."
