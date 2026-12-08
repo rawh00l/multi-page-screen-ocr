@@ -55,11 +55,13 @@ object VisionOcrEngine {
     when (provider) {
       VisionProvider.GEMINI -> {
         val key = apiKey.trim()
-        if (key.isEmpty()) throw IllegalStateException("Enter your free Google AI Studio Gemini key first.")
-        val endpoint =
-          "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${
-            URLEncoder.encode(key, "UTF-8")
-          }"
+        if (key.isEmpty()) throw IllegalStateException("Enter your free Google AI Studio or Vertex Express Gemini key first.")
+        val encoded = URLEncoder.encode(key, "UTF-8")
+        val endpoint = if (key.startsWith("AQ.")) {
+          "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=$encoded"
+        } else {
+          "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$encoded"
+        }
         val payload = JSONObject().put(
           "contents",
           JSONArray().put(

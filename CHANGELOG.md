@@ -2,6 +2,11 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.5.1] - 2026-12-08
+### Fixed
+- **AI Vision Setup Dialog Button Visibility (Windows):** Fixed `Show-AiVisionConfigDialog` cropping `Save & Activate` and `Cancel` buttons under DPI scaling (`Height="360" ResizeMode="NoResize"`) by switching to a scrollable body with a pinned bottom action footer (`SizeToContent="Height"`, `MaxHeight="680"`, `IsDefault="True"` on `Save & Activate`).
+- **Google Vertex AI Express Keys (`AQ.` Prefix) Support (Win & Android):** Added automatic routing in `vision-ocr.ps1` and `VisionOcrEngine.kt` so `AQ.` Express keys target `aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent` while `AIza...` keys target `generativelanguage.googleapis.com`.
+
 ## [1.5.0] - 2026-12-08
 ### Fixed & Optimized (Accuracy + Ultra-Low Battery & CPU)
 - **Offline AI (`PP-OCRv5` Win & Android) Overhaul:**

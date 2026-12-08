@@ -166,4 +166,18 @@ if (-not (Get-Command Resolve-IsDarkTheme -ErrorAction SilentlyContinue)) {
 }
 $null = Resolve-IsDarkTheme -Mode "Auto"
 
+# 10. Verify AI Vision Setup dialog footer buttons & AQ. Vertex AI / AIza endpoint routing
+. (Join-Path $rootDir "vision-ocr.ps1")
+$aqUrl = Get-GeminiVisionUrl -ApiKey "AQ.testKey123"
+if ($aqUrl -notmatch "^https://aiplatform\.googleapis\.com/v1/publishers/google/models/gemini-2\.5-flash:generateContent\?key=") {
+    throw "AQ. Vertex Express URL mismatch: $aqUrl"
+}
+$aizaUrl = Get-GeminiVisionUrl -ApiKey "AIzaTestKey123"
+if ($aizaUrl -notmatch "^https://generativelanguage\.googleapis\.com/v1beta/models/gemini-2\.5-flash:generateContent\?key=") {
+    throw "AIza AI Studio URL mismatch: $aizaUrl"
+}
+if ($mainText -notmatch 'BtnVSave.*IsDefault="True"') {
+    throw "AI Vision dialog Save button should be inside pinned footer with IsDefault=True."
+}
+
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

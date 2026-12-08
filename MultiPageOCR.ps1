@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.5.0"
+$script:AppVersion = "1.5.1"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 
@@ -822,31 +822,44 @@ function Show-AiVisionConfigDialog {
     $bgHex = if ($isDark) { "#0F172A" } else { "#F8FAFC" }
     $fgHex = if ($isDark) { "#F1F5F9" } else { "#0F172A" }
     $boxHex = if ($isDark) { "#1E293B" } else { "#FFFFFF" }
+    $footBgHex = if ($isDark) { "#1E293B" } else { "#FFFFFF" }
+    $borderHex = if ($isDark) { "#334155" } else { "#CBD5E1" }
     [xml]$vx = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="AI Vision Setup (100% Free Gemini Key or Local Ollama)"
-        Width="490" Height="360" WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Title="AI Vision Setup (Free Gemini / Vertex Key or Local Ollama)"
+        Width="520" SizeToContent="Height" MinHeight="430" MaxHeight="680"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResize"
         Background="$bgHex" Foreground="$fgHex" FontFamily="Segoe UI">
-  <StackPanel Margin="18">
-    <TextBlock Text="Pro AI Vision OCR (Best for Messy Cursive Handwriting)" FontWeight="Bold" FontSize="14.5" Margin="0,0,0,6"/>
-    <TextBlock Text="Get a 100% FREE API key at aistudio.google.com (no card required), or use local Ollama keyless." TextWrapping="Wrap" FontSize="12" Opacity="0.8" Margin="0,0,0,12"/>
-    <TextBlock Text="Provider:" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
-    <ComboBox x:Name="CmbVp" SelectedIndex="0" Padding="8,4" Margin="0,0,0,10">
-      <ComboBoxItem Content="Google Gemini 2.5 Flash (Free API Key)"/>
-      <ComboBoxItem Content="Local Ollama / OpenAI-Compatible Endpoint"/>
-    </ComboBox>
-    <TextBlock Text="API Key (leave blank for Local Ollama):" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
-    <TextBox x:Name="TxtVk" Padding="8,5" Background="$boxHex" Foreground="$fgHex" Margin="0,0,0,10"/>
-    <TextBlock Text="Endpoint URL (for Ollama / Groq / Custom only):" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
-    <TextBox x:Name="TxtVe" Padding="8,5" Background="$boxHex" Foreground="$fgHex" Margin="0,0,0,10"/>
-    <TextBlock Text="Model Name (for Ollama / Custom only):" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
-    <TextBox x:Name="TxtVm" Padding="8,5" Background="$boxHex" Foreground="$fgHex" Margin="0,0,0,14"/>
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-      <Button x:Name="BtnVSave" Content="Save &amp; Activate" Padding="14,6" Margin="0,0,8,0" Background="#2563EB" Foreground="White" BorderThickness="0"/>
-      <Button x:Name="BtnVCancel" Content="Cancel" Padding="12,6"/>
-    </StackPanel>
-  </StackPanel>
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+      <StackPanel Margin="18,16,18,12">
+        <TextBlock Text="Pro AI Vision OCR (Best for Messy Cursive Handwriting)" FontWeight="Bold" FontSize="14.5" Margin="0,0,0,6"/>
+        <TextBlock Text="Supports free Google AI Studio keys (AIza...), Google Vertex Express keys (AQ...), or local Ollama." TextWrapping="Wrap" FontSize="12" Opacity="0.85" Margin="0,0,0,12"/>
+        <TextBlock Text="Provider:" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
+        <ComboBox x:Name="CmbVp" SelectedIndex="0" Padding="8,4" Margin="0,0,0,10">
+          <ComboBoxItem Content="Google Gemini 2.5 Flash (AI Studio / Vertex Express Key)"/>
+          <ComboBoxItem Content="Local Ollama / OpenAI-Compatible Endpoint"/>
+        </ComboBox>
+        <TextBlock Text="API Key (leave blank for Local Ollama):" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
+        <TextBox x:Name="TxtVk" Padding="8,5" Background="$boxHex" Foreground="$fgHex" Margin="0,0,0,10"/>
+        <TextBlock Text="Endpoint URL (for Ollama / Groq / Custom only):" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
+        <TextBox x:Name="TxtVe" Padding="8,5" Background="$boxHex" Foreground="$fgHex" Margin="0,0,0,10"/>
+        <TextBlock Text="Model Name (for Ollama / Custom only):" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
+        <TextBox x:Name="TxtVm" Padding="8,5" Background="$boxHex" Foreground="$fgHex" Margin="0,0,0,4"/>
+      </StackPanel>
+    </ScrollViewer>
+    <Border Grid.Row="1" Background="$footBgHex" BorderBrush="$borderHex" BorderThickness="0,1,0,0" Padding="18,12">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button x:Name="BtnVCancel" Content="Cancel" Padding="14,7" Margin="0,0,10,0" IsCancel="True" Cursor="Hand"/>
+        <Button x:Name="BtnVSave" Content="Save &amp; Activate" Padding="18,7" Background="#2563EB" Foreground="White" FontWeight="SemiBold" BorderThickness="0" IsDefault="True" Cursor="Hand"/>
+      </StackPanel>
+    </Border>
+  </Grid>
 </Window>
 "@
     $vd = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $vx))

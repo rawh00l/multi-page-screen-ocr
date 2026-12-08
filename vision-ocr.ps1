@@ -1,3 +1,14 @@
+function Get-GeminiVisionUrl {
+    param([Parameter(Mandatory)][string]$ApiKey)
+    $trimmed = $ApiKey.Trim()
+    $esc = [Uri]::EscapeDataString($trimmed)
+    # Google Cloud Vertex AI Express keys start with "AQ."; AI Studio keys use generativelanguage.googleapis.com
+    if ($trimmed.StartsWith("AQ.")) {
+        return "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=$esc"
+    }
+    return "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$esc"
+}
+
 # Optional AI Vision OCR helper (Google Gemini 2.5 Flash or Local Ollama / OpenAI-compatible)
 function Invoke-VisionOcrOnBitmap {
     param(
@@ -40,9 +51,9 @@ function Invoke-VisionOcrOnBitmap {
 
     if ($Provider -eq "Gemini") {
         if ([string]::IsNullOrWhiteSpace($ApiKey)) {
-            throw "Enter your free Google AI Studio Gemini API key first."
+            throw "Enter your free Google AI Studio or Vertex Express Gemini API key first."
         }
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$([Uri]::EscapeDataString($ApiKey.Trim()))"
+        $url = Get-GeminiVisionUrl -ApiKey $ApiKey
         $body = @{
             contents = @(@{
                 parts = @(
