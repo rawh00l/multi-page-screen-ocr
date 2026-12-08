@@ -3,6 +3,7 @@ package com.example.multipagescreenocr
 import com.example.multipagescreenocr.ocr.HandwritingOcrEngine
 import com.example.multipagescreenocr.ocr.OcrEngineCore
 import com.example.multipagescreenocr.ocr.OcrWordBox
+import com.example.multipagescreenocr.ocr.VisionOcrEngine
 import com.example.multipagescreenocr.update.AppUpdater
 import com.example.multipagescreenocr.update.ReleaseAsset
 import org.junit.Assert.assertEquals
@@ -110,5 +111,24 @@ class OcrEngineCoreTest {
     assertEquals(Pair(100f, 12f), ordered[1])
     assertEquals(Pair(100f, 50f), ordered[2])
     assertEquals(Pair(12f, 52f), ordered[3])
+  }
+
+  @Test
+  fun rankGeminiModels_prefersLatestAliasesAndExcludesTtsMedia() {
+    val ranked = VisionOcrEngine.rankGeminiModels(
+      listOf(
+        "models/gemini-2.5-flash-preview-tts",
+        "models/gemini-3.5-flash-lite",
+        "models/gemini-4.2-flash",
+        "models/gemini-flash-latest",
+        "models/gemini-flash-lite-latest",
+        "models/lyria-3.5",
+        "models/nano-banana-pro-preview"
+      )
+    )
+    assertEquals("gemini-flash-lite-latest", ranked[0])
+    assertEquals("gemini-flash-latest", ranked[1])
+    assertEquals("gemini-4.2-flash", ranked[2])
+    assertFalse(ranked.any { it.contains("tts") || it.contains("lyria") || it.contains("nano-banana") })
   }
 }

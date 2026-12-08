@@ -13,7 +13,7 @@ import java.net.URLEncoder
 import kotlin.math.max
 
 enum class VisionProvider(val label: String) {
-  GEMINI("Google Gemini 3.5 Flash Lite (Free Key)"),
+  GEMINI("Google Gemini (Auto-Latest Live Model)"),
   CUSTOM("Local Ollama / OpenAI-Compatible")
 }
 
@@ -21,6 +21,99 @@ object VisionOcrEngine {
 
   private const val OCR_PROMPT =
     "Transcribe all text in this image verbatim, including cursive and handwritten notes. Preserve line breaks. Output ONLY the extracted text with no commentary or markdown code fences."
+
+  @Volatile
+  private var cachedKey: String = ""
+  @Volatile
+  private var cachedWorkingModel: String = ""
+  @Volatile
+  private var cachedModelList: List<String> = emptyList()
+
+  private val excludedModelRegex =
+    Regex("(-tts|-image|nano-banana|lyria|robotics|computer-use|deep-research|transcribe|antigravity|embedding|aqa|imagen|veo)")
+  private val versionRegex = Regex("""(\d+)(?:\.(\d+))?""")
+
+  fun rankGeminiModels(availableIds: List<String>): List<String> {
+    val scored = mutableListOf<Pair<String, Int>>()
+    for (rawId in availableIds) {
+      val id = rawId.removePrefix("models/").trim().lowercase()
+      if (id.isEmpty() || excludedModelRegex.containsMatchIn(id)) continue
+      if (!id.startsWith("gemini") && !id.startsWith("gemma")) continue
+
+      val verMatch = versionRegex.find(id)
+      val verScore = if (verMatch != null) {
+        val maj = verMatch.groupValues[1].toIntOrNull() ?: 0
+        val min = verMatch.groupValues.getOrNull(2)?.toIntOrNull() ?: 0
+        maj * 100 + min
+      } else {
+        0
+      }
+
+      val score = when {
+        id == "gemini-flash-lite-latest" -> 1_000_000
+        id == "gemini-flash-latest" -> 990_000
+        id.contains("flash-lite") && !id.contains("preview") && !id.contains("omni") -> 800_000 + (verScore * 20) + 5
+        id.contains("flash") && !id.contains("preview") && !id.contains("omni") -> 800_000 + (verScore * 20)
+        id.contains("flash") && !id.contains("omni") -> 600_000 + (verScore * 20)
+        id == "gemini-pro-latest" -> 550_000
+        id.contains("pro") && !id.contains("preview") -> 500_000 + (verScore * 20)
+        id.startsWith("gemini-") -> 400_000 + (verScore * 20)
+        id.startsWith("gemma-") -> 200_000 + (verScore * 20)
+        else -> 0
+      }
+      if (score > 0) scored.add(id to score)
+    }
+
+    val out = scored
+      .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
+      .map { it.first }
+      .distinct()
+      .toMutableList()
+    for (fallback in listOf("gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-pro-latest")) {
+      if (fallback !in out) out.add(fallback)
+    }
+    return out.take(8)
+  }
+
+  private fun resolveGeminiCandidates(key: String): List<String> {
+    if (cachedKey == key && cachedModelList.isNotEmpty()) {
+      return buildList {
+        if (cachedWorkingModel.isNotEmpty()) add(cachedWorkingModel)
+        cachedModelList.forEach { if (it !in this) add(it) }
+      }
+    }
+    val discovered = mutableListOf<String>()
+    runCatching {
+      val url = "https://generativelanguage.googleapis.com/v1beta/models?key=${URLEncoder.encode(key, "UTF-8")}"
+      val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 10_000
+        readTimeout = 10_000
+      }
+      try {
+        if (conn.responseCode in 200..299) {
+          val raw = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+          val models = JSONObject(raw).optJSONArray("models") ?: JSONArray()
+          for (i in 0 until models.length()) {
+            val m = models.getJSONObject(i)
+            val methods = m.optJSONArray("supportedGenerationMethods") ?: continue
+            var supportsGen = false
+            for (j in 0 until methods.length()) {
+              if (methods.optString(j) == "generateContent") { supportsGen = true; break }
+            }
+            if (supportsGen) discovered.add(m.optString("name", ""))
+          }
+        }
+      } finally {
+        conn.disconnect()
+      }
+    }
+    val ranked = rankGeminiModels(discovered)
+    cachedKey = key
+    cachedModelList = ranked
+    cachedWorkingModel = ""
+    return ranked
+  }
 
   private fun bitmapToJpegBase64(bitmap: Bitmap, maxSide: Int = 1600): String {
     val maxDim = max(bitmap.width, bitmap.height)
@@ -75,23 +168,32 @@ object VisionOcrEngine {
             )
           )
         )
-        val candidates = buildList {
-          add("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$encoded")
-          add("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$encoded")
-          if (key.startsWith("AQ.")) {
-            add("https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=$encoded")
-          }
-        }
+        val models = resolveGeminiCandidates(key)
         var lastError: Throwable? = null
         var raw = ""
-        for (ep in candidates) {
+        for (modelId in models) {
+          val ep = "https://generativelanguage.googleapis.com/v1beta/models/$modelId:generateContent?key=$encoded"
           val attempt = runCatching { postJson(ep, payload.toString(), null) }
           if (attempt.isSuccess) {
             raw = attempt.getOrThrow()
+            cachedWorkingModel = modelId
             lastError = null
             break
           }
+          if (modelId == cachedWorkingModel) cachedWorkingModel = ""
           lastError = attempt.exceptionOrNull()
+        }
+        if (lastError != null && key.startsWith("AQ.")) {
+          for (vm in listOf("gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash")) {
+            val vEp = "https://aiplatform.googleapis.com/v1/publishers/google/models/$vm:generateContent?key=$encoded"
+            val attempt = runCatching { postJson(vEp, payload.toString(), null) }
+            if (attempt.isSuccess) {
+              raw = attempt.getOrThrow()
+              lastError = null
+              break
+            }
+            lastError = attempt.exceptionOrNull()
+          }
         }
         if (lastError != null) throw lastError
         val root = JSONObject(raw)

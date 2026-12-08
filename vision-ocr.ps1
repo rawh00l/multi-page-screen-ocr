@@ -1,14 +1,92 @@
+$script:_CachedVisionKey = ""
+$script:_CachedVisionModel = ""
+$script:_CachedVisionModelsList = @()
+
 function Get-GeminiVisionUrl {
     param(
         [Parameter(Mandatory)][string]$ApiKey,
-        [string]$Model = "gemini-3.5-flash-lite",
+        [string]$Model = "gemini-flash-lite-latest",
         [switch]$UseVertexExpress
     )
     $esc = [Uri]::EscapeDataString($ApiKey.Trim())
+    $cleanModel = ($Model -replace '^models/', '').Trim()
     if ($UseVertexExpress) {
-        return "https://aiplatform.googleapis.com/v1/publishers/google/models/${Model}:generateContent?key=$esc"
+        return "https://aiplatform.googleapis.com/v1/publishers/google/models/${cleanModel}:generateContent?key=$esc"
     }
-    return "https://generativelanguage.googleapis.com/v1beta/models/${Model}:generateContent?key=$esc"
+    return "https://generativelanguage.googleapis.com/v1beta/models/${cleanModel}:generateContent?key=$esc"
+}
+
+function Get-RankedGeminiModels {
+    param([string[]]$AvailableModelIds)
+
+    $excluded = '(-tts|-image|nano-banana|lyria|robotics|computer-use|deep-research|transcribe|antigravity|embedding|aqa|imagen|veo)'
+    $scored = New-Object System.Collections.Generic.List[object]
+
+    foreach ($rawId in $AvailableModelIds) {
+        if ([string]::IsNullOrWhiteSpace($rawId)) { continue }
+        $id = ($rawId -replace '^models/', '').Trim().ToLowerInvariant()
+        if ($id -match $excluded) { continue }
+        if ($id -notmatch '^(gemini|gemma)') { continue }
+
+        $verScore = 0
+        if ($id -match '(\d+)(?:\.(\d+))?') {
+            $maj = [int]$Matches[1]
+            $min = if ($Matches[2]) { [int]$Matches[2] } else { 0 }
+            $verScore = ($maj * 100) + $min
+        }
+
+        $score = 0
+        if ($id -eq 'gemini-flash-lite-latest') { $score = 1000000 }
+        elseif ($id -eq 'gemini-flash-latest') { $score = 990000 }
+        elseif ($id -match '^gemini-.*flash-lite' -and $id -notmatch 'preview|omni') { $score = 800000 + ($verScore * 20) + 5 }
+        elseif ($id -match '^gemini-.*flash' -and $id -notmatch 'preview|omni') { $score = 800000 + ($verScore * 20) }
+        elseif ($id -match '^gemini-.*flash' -and $id -notmatch 'omni') { $score = 600000 + ($verScore * 20) }
+        elseif ($id -eq 'gemini-pro-latest') { $score = 550000 }
+        elseif ($id -match '^gemini-.*pro' -and $id -notmatch 'preview') { $score = 500000 + ($verScore * 20) }
+        elseif ($id -match '^gemini-') { $score = 400000 + ($verScore * 20) }
+        elseif ($id -match '^gemma-') { $score = 200000 + ($verScore * 20) }
+
+        if ($score -gt 0) {
+            $scored.Add([PSCustomObject]@{ Id = $id; Score = $score })
+        }
+    }
+
+    $ordered = @($scored | Sort-Object @{ Expression = 'Score'; Descending = $true }, @{ Expression = 'Id'; Descending = $false } | ForEach-Object { $_.Id } | Select-Object -Unique)
+    foreach ($fb in @('gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-pro-latest')) {
+        if ($ordered -notcontains $fb) { $ordered += $fb }
+    }
+    return ,([string[]]($ordered | Select-Object -First 8))
+}
+
+function Resolve-GeminiCandidateModels {
+    param([Parameter(Mandatory)][string]$ApiKey)
+    $trimmed = $ApiKey.Trim()
+    if ($script:_CachedVisionKey -eq $trimmed -and $script:_CachedVisionModelsList.Count -gt 0) {
+        $list = New-Object System.Collections.Generic.List[string]
+        if (-not [string]::IsNullOrWhiteSpace($script:_CachedVisionModel)) {
+            $list.Add($script:_CachedVisionModel)
+        }
+        foreach ($m in $script:_CachedVisionModelsList) {
+            if (-not $list.Contains($m)) { $list.Add($m) }
+        }
+        return ,([string[]]$list.ToArray())
+    }
+
+    $discovered = @()
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $listUrl = "https://generativelanguage.googleapis.com/v1beta/models?key=$([Uri]::EscapeDataString($trimmed))"
+        $resp = Invoke-RestMethod -Uri $listUrl -Method Get -TimeoutSec 10
+        if ($resp -and $resp.models) {
+            $discovered = @($resp.models | Where-Object { $_.supportedGenerationMethods -contains "generateContent" } | ForEach-Object { [string]$_.name })
+        }
+    } catch {}
+
+    $ranked = Get-RankedGeminiModels -AvailableModelIds $discovered
+    $script:_CachedVisionKey = $trimmed
+    $script:_CachedVisionModelsList = $ranked
+    $script:_CachedVisionModel = ""
+    return ,([string[]]$ranked)
 }
 
 function Read-HttpErrorMessage {
@@ -82,24 +160,32 @@ function Invoke-VisionOcrOnBitmap {
             })
         } | ConvertTo-Json -Depth 8 -Compress
 
-        $candidates = @(
-            (Get-GeminiVisionUrl -ApiKey $ApiKey -Model "gemini-3.5-flash-lite"),
-            (Get-GeminiVisionUrl -ApiKey $ApiKey -Model "gemini-2.5-flash")
-        )
-        if ($ApiKey.Trim().StartsWith("AQ.")) {
-            $candidates += (Get-GeminiVisionUrl -ApiKey $ApiKey -Model "gemini-2.5-flash" -UseVertexExpress)
-        }
-
+        $models = Resolve-GeminiCandidateModels -ApiKey $ApiKey
         $lastErr = $null
-        foreach ($url in $candidates) {
+        $triedVertex = $false
+        foreach ($m in $models) {
+            $url = Get-GeminiVisionUrl -ApiKey $ApiKey -Model $m
             try {
-                $resp = Invoke-RestMethod -Uri $url -Method Post -ContentType "application/json" -Body $body -TimeoutSec 45
+                $resp = Invoke-RestMethod -Uri $url -Method Post -ContentType "application/json" -Body $body -TimeoutSec 28
+                $script:_CachedVisionModel = $m
                 return ([string]$resp.candidates[0].content.parts[0].text).Trim()
             } catch {
                 $lastErr = Read-HttpErrorMessage -Exception $_.Exception
+                if ($m -eq $script:_CachedVisionModel) { $script:_CachedVisionModel = "" }
             }
         }
-        throw "Gemini API failed: $lastErr"
+        if ($ApiKey.Trim().StartsWith("AQ.") -and -not $triedVertex) {
+            foreach ($vm in @("gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash")) {
+                try {
+                    $vUrl = Get-GeminiVisionUrl -ApiKey $ApiKey -Model $vm -UseVertexExpress
+                    $resp = Invoke-RestMethod -Uri $vUrl -Method Post -ContentType "application/json" -Body $body -TimeoutSec 28
+                    return ([string]$resp.candidates[0].content.parts[0].text).Trim()
+                } catch {
+                    $lastErr = Read-HttpErrorMessage -Exception $_.Exception
+                }
+            }
+        }
+        throw "Gemini API failed across live models ($($models -join ', ')): $lastErr"
     }
 
     $ep = if ([string]::IsNullOrWhiteSpace($CustomEndpoint)) { "http://localhost:11434/v1/chat/completions" } else { $CustomEndpoint.Trim() }

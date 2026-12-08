@@ -2,6 +2,11 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.5.3] - 2026-12-08
+### Added & Improved
+- **Future-Proof Dynamic Gemini Model Auto-Selection (`ListModels` + Auto-Failover):**
+  - Instead of relying on hardcoded model IDs that expire over time, Windows (`vision-ocr.ps1`) and Android (`VisionOcrEngine.kt`) now query Google's live `ListModels` API using the saved key, filter out non-OCR media models (`-tts`, `-image`, `lyria`, etc.), rank rolling `-latest` aliases (`gemini-flash-lite-latest`, `gemini-flash-latest`) + highest available Flash version dynamically, cache the working winner per session (0 extra calls during batches), and automatically fail over on `503`/`404`/`429` traffic spikes or deprecations.
+
 ## [1.5.2] - 2026-12-08
 ### Fixed
 - **AI Vision `403 Forbidden` / New Google AI Studio `AQ.` Key Fix (Win & Android):**
