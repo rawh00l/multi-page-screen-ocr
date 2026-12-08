@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.5.1"
+$script:AppVersion = "1.5.2"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 
@@ -842,7 +842,7 @@ function Show-AiVisionConfigDialog {
         <TextBlock Text="Supports free Google AI Studio keys (AIza...), Google Vertex Express keys (AQ...), or local Ollama." TextWrapping="Wrap" FontSize="12" Opacity="0.85" Margin="0,0,0,12"/>
         <TextBlock Text="Provider:" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
         <ComboBox x:Name="CmbVp" SelectedIndex="0" Padding="8,4" Margin="0,0,0,10">
-          <ComboBoxItem Content="Google Gemini 2.5 Flash (AI Studio / Vertex Express Key)"/>
+          <ComboBoxItem Content="Google Gemini 3.5 Flash Lite (Free AI Studio / AQ Key)"/>
           <ComboBoxItem Content="Local Ollama / OpenAI-Compatible Endpoint"/>
         </ComboBox>
         <TextBlock Text="API Key (leave blank for Local Ollama):" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>

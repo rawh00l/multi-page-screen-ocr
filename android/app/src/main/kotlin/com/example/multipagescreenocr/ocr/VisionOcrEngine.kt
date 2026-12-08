@@ -13,7 +13,7 @@ import java.net.URLEncoder
 import kotlin.math.max
 
 enum class VisionProvider(val label: String) {
-  GEMINI("Google Gemini 2.5 Flash (Free Key)"),
+  GEMINI("Google Gemini 3.5 Flash Lite (Free Key)"),
   CUSTOM("Local Ollama / OpenAI-Compatible")
 }
 
@@ -57,11 +57,6 @@ object VisionOcrEngine {
         val key = apiKey.trim()
         if (key.isEmpty()) throw IllegalStateException("Enter your free Google AI Studio or Vertex Express Gemini key first.")
         val encoded = URLEncoder.encode(key, "UTF-8")
-        val endpoint = if (key.startsWith("AQ.")) {
-          "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=$encoded"
-        } else {
-          "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$encoded"
-        }
         val payload = JSONObject().put(
           "contents",
           JSONArray().put(
@@ -80,7 +75,25 @@ object VisionOcrEngine {
             )
           )
         )
-        val raw = postJson(endpoint, payload.toString(), null)
+        val candidates = buildList {
+          add("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$encoded")
+          add("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$encoded")
+          if (key.startsWith("AQ.")) {
+            add("https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=$encoded")
+          }
+        }
+        var lastError: Throwable? = null
+        var raw = ""
+        for (ep in candidates) {
+          val attempt = runCatching { postJson(ep, payload.toString(), null) }
+          if (attempt.isSuccess) {
+            raw = attempt.getOrThrow()
+            lastError = null
+            break
+          }
+          lastError = attempt.exceptionOrNull()
+        }
+        if (lastError != null) throw lastError
         val root = JSONObject(raw)
         root.getJSONArray("candidates")
           .getJSONObject(0)

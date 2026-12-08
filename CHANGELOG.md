@@ -2,6 +2,12 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.5.2] - 2026-12-08
+### Fixed
+- **AI Vision `403 Forbidden` / New Google AI Studio `AQ.` Key Fix (Win & Android):**
+  - Updated Gemini Vision in `vision-ocr.ps1` and `VisionOcrEngine.kt` to use **`gemini-3.5-flash-lite`** on `generativelanguage.googleapis.com` as the primary endpoint (Google deprecated `gemini-2.5-flash` for new keys/users and now issues `AQ.`-prefixed keys in AI Studio as well as Vertex Express), with automatic fallback to `gemini-2.5-flash` and Vertex Express `aiplatform.googleapis.com` when applicable.
+  - Added full JSON HTTP error extraction (`Read-HttpErrorMessage`) on Windows so API diagnostics show Google's exact message cleanly.
+
 ## [1.5.1] - 2026-12-08
 ### Fixed
 - **AI Vision Setup Dialog Button Visibility (Windows):** Fixed `Show-AiVisionConfigDialog` cropping `Save & Activate` and `Cancel` buttons under DPI scaling (`Height="360" ResizeMode="NoResize"`) by switching to a scrollable body with a pinned bottom action footer (`SizeToContent="Height"`, `MaxHeight="680"`, `IsDefault="True"` on `Save & Activate`).

@@ -21,22 +21,22 @@ Extract text from **multi-page slides, scrolling web documents, local PDFs, imag
 
 ## Downloads & Version History
 
-All previous releases (`v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.3.0`, `v1.4.0`, `v1.4.1`, `v1.4.2`, `v1.4.3`, `v1.4.4`, `v1.4.5`, `v1.4.6`, `v1.5.0`, `v1.5.1`) remain archived and downloadable on GitHub. Choose your target platform:
+All previous releases (`v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.3.0`, `v1.4.0`, `v1.4.1`, `v1.4.2`, `v1.4.3`, `v1.4.4`, `v1.4.5`, `v1.4.6`, `v1.5.0`, `v1.5.1`, `v1.5.2`) remain archived and downloadable on GitHub. Choose your target platform:
 
 ### 1. Windows Desktop (`.zip`)
-- **Latest (`v1.5.1`)**: [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.1/Multi-Page-Screen-OCR-win.zip) *(~148 KB)* — Windows 10/11 (`x64`), includes `Install-MultiPageOCR.bat` (`MLPocr` Desktop + Start Menu shortcuts) and portable `Launch-MultiPageOCR.bat`.
-- **Full Windows History**: [View all Windows releases (`v1.0.0` – `v1.5.1`)](DOWNLOADS.md#1-windows-desktop-zip)
+- **Latest (`v1.5.2`)**: [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.2/Multi-Page-Screen-OCR-win.zip) *(~148 KB)* — Windows 10/11 (`x64`), includes `Install-MultiPageOCR.bat` (`MLPocr` Desktop + Start Menu shortcuts) and portable `Launch-MultiPageOCR.bat`.
+- **Full Windows History**: [View all Windows releases (`v1.0.0` – `v1.5.2`)](DOWNLOADS.md#1-windows-desktop-zip)
 
 ### 2. Android — Modern Phones (`arm64-v8a` Recommended)
-- **Latest (`v1.5.1`)**: [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.1/MultiPageScreenOCR-arm64-v8a.apk) *(20.9 MB)* — Android 8.0+ (API 26+), Release-signed R8 split build (`MLPocr`) for modern 64-bit ARM smartphones with bundled ML Kit + ONNX Runtime.
+- **Latest (`v1.5.2`)**: [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.2/MultiPageScreenOCR-arm64-v8a.apk) *(20.9 MB)* — Android 8.0+ (API 26+), Release-signed R8 split build (`MLPocr`) for modern 64-bit ARM smartphones with bundled ML Kit + ONNX Runtime.
 - **Full arm64-v8a History**: [View arm64-v8a releases & archive](DOWNLOADS.md#2-android--modern-phones-arm64-v8a-recommended)
 
 ### 3. Android — Older 32-bit Phones (`armeabi-v7a`)
-- **Latest (`v1.5.1`)**: [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.1/MultiPageScreenOCR-armeabi-v7a.apk) *(18.8 MB)* — Android 8.0+ (API 26+), lean Release-signed split build (`MLPocr`) for older 32-bit ARM phones.
+- **Latest (`v1.5.2`)**: [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.2/MultiPageScreenOCR-armeabi-v7a.apk) *(18.8 MB)* — Android 8.0+ (API 26+), lean Release-signed split build (`MLPocr`) for older 32-bit ARM phones.
 - **Full armeabi-v7a History**: [View armeabi-v7a releases & archive](DOWNLOADS.md#3-android--older-32-bit-phones-armeabi-v7a)
 
 ### 4. Android — Emulators & `x86_64` Tablets
-- **Latest (`v1.5.1`)**: [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.1/MultiPageScreenOCR-x86_64.apk) *(23.6 MB)* — Android Studio / PC Android Emulators & `x86_64` devices.
+- **Latest (`v1.5.2`)**: [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.2/MultiPageScreenOCR-x86_64.apk) *(23.6 MB)* — Android Studio / PC Android Emulators & `x86_64` devices.
 - **Archived Pre-Split Builds (`v1.0.0` – `v1.2.0`)**: [View archived unified APKs](DOWNLOADS.md#5-archived-unified-android-releases-v100--v120)
 
 ---

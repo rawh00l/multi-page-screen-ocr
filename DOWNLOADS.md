@@ -1,6 +1,6 @@
 # Downloads & Release History — Multi-Page Screen & Image OCR
 
-Choose the package tailored for your device below. **All previous versions (`v1.0.0` – `v1.5.1`) remain permanently archived and downloadable on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases)** for rollback, legacy hardware, or testing.
+Choose the package tailored for your device below. **All previous versions (`v1.0.0` – `v1.5.2`) remain permanently archived and downloadable on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases)** for rollback, legacy hardware, or testing.
 
 ---
 
@@ -9,7 +9,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.5.1 (Latest)** | 2026-12-08 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.1/Multi-Page-Screen-OCR-win.zip) | ~148 KB | Fixed `Save & Activate` button cut off in `AI Vision Setup` (pinned footer + DPI-safe sizing) & added `AQ.` Vertex AI Express key support. |
+| **v1.5.2 (Latest)** | 2026-12-08 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.2/Multi-Page-Screen-OCR-win.zip) | ~148 KB | Fixed Gemini `403 Forbidden` by routing to `gemini-3.5-flash-lite` on `generativelanguage` (supporting new AI Studio `AQ.` & `AIza` keys + Vertex fallback) with detailed HTTP error messages. |
+| **v1.5.1** | 2026-12-08 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.1/Multi-Page-Screen-OCR-win.zip) | 148 KB | Fixed `Save & Activate` button cut off in `AI Vision Setup` (pinned footer + DPI-safe sizing). |
 | **v1.5.0** | 2026-12-08 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.0/Multi-Page-Screen-OCR-win.zip) | 147 KB | Fixed `Resolve-IsDarkTheme` AI Vision crash, EXIF camera photo rotation, long-path PNG save error, Auto-Updater `-Recurse`, ImageNet `PP-OCRv5` det norm + core-pixel check, and disabled ONNX spin-wait for 0% idle battery/CPU. |
 | **v1.4.6** | 2026-12-03 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.6/Multi-Page-Screen-OCR-win.zip) | 145 KB | Tightened DBNet vertical line padding + added 24px right-edge strip padding + Bicubic interpolation so dense notebook lines don't overlap or drop words (`PP-OCRv5`). |
 | **v1.4.5** | 2026-12-03 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.5/Multi-Page-Screen-OCR-win.zip) | 144 KB | Fixed `+ Paste Image` `Bitmap($null)` crash (`Get-ClipboardImages` multi-format decoder: file drops, PNG stream, WPF DIBv5, WinRT WebP fallback) + `Ctrl+V` shortcut. |
@@ -30,7 +31,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.5.1 (Latest)** | 2026-12-08 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.1/MultiPageScreenOCR-arm64-v8a.apk) | ~20.9 MB | Added automatic Vertex AI Express (`AQ.` key) endpoint routing in AI Vision (`VisionOcrEngine`). |
+| **v1.5.2 (Latest)** | 2026-12-08 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.2/MultiPageScreenOCR-arm64-v8a.apk) | ~20.9 MB | Fixed AI Vision Gemini `403`/`404` on new `AQ.` / `AIza` keys by switching to `gemini-3.5-flash-lite` + smart fallback (`VisionOcrEngine`). |
+| **v1.5.1** | 2026-12-08 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.1/MultiPageScreenOCR-arm64-v8a.apk) | 20.9 MB | Added automatic Vertex AI Express (`AQ.` key) endpoint routing in AI Vision (`VisionOcrEngine`). |
 | **v1.5.0** | 2026-12-08 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.0/MultiPageScreenOCR-arm64-v8a.apk) | 20.9 MB | Major battery & stability overhaul: 0-allocation idle screen capture, ImageNet `PP-OCRv5` det fix, exact full-screen Area coordinates + rotation support, 2200px photo OOM fix, 45s idle session unload, and local LAN Ollama HTTP fix. |
 | **v1.4.6** | 2026-12-03 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.6/MultiPageScreenOCR-arm64-v8a.apk) | 20.9 MB | Tightened `PP-OCRv5` vertical line padding + right-edge strip padding so dense handwritten notebook lines stay clean without bleeding together. |
 | **v1.4.5** | 2026-12-03 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.5/MultiPageScreenOCR-arm64-v8a.apk) | 20.9 MB | Version-alignment release (`v1.4.5`) matching Windows clipboard paste & WebP image decoder fix. |
@@ -49,7 +51,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.5.1 (Latest)** | 2026-12-08 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.1/MultiPageScreenOCR-armeabi-v7a.apk) | ~18.8 MB | Added automatic Vertex AI Express (`AQ.` key) endpoint routing in AI Vision (`VisionOcrEngine`). |
+| **v1.5.2 (Latest)** | 2026-12-08 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.2/MultiPageScreenOCR-armeabi-v7a.apk) | ~18.8 MB | Fixed AI Vision Gemini `403`/`404` on new `AQ.` / `AIza` keys by switching to `gemini-3.5-flash-lite` + smart fallback. |
+| **v1.5.1** | 2026-12-08 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.1/MultiPageScreenOCR-armeabi-v7a.apk) | 18.8 MB | Added automatic Vertex AI Express (`AQ.` key) endpoint routing in AI Vision (`VisionOcrEngine`). |
 | **v1.5.0** | 2026-12-08 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.0/MultiPageScreenOCR-armeabi-v7a.apk) | 18.8 MB | Major battery & stability overhaul: 0-allocation idle screen capture, ImageNet `PP-OCRv5` det fix, exact Area coordinates, 2200px OOM fix, and idle session unload. |
 | **v1.4.6** | 2026-12-03 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.6/MultiPageScreenOCR-armeabi-v7a.apk) | 18.8 MB | Tightened `PP-OCRv5` vertical line padding + right-edge strip padding for dense handwritten notebook lines. |
 | **v1.4.5** | 2026-12-03 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.5/MultiPageScreenOCR-armeabi-v7a.apk) | 18.8 MB | Version-alignment release (`v1.4.5`) matching Windows clipboard paste & WebP image decoder fix. |
@@ -68,7 +71,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.5.1 (Latest)** | 2026-12-08 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.1/MultiPageScreenOCR-x86_64.apk) | ~23.6 MB | Added automatic Vertex AI Express (`AQ.` key) endpoint routing in AI Vision (`VisionOcrEngine`). |
+| **v1.5.2 (Latest)** | 2026-12-08 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.2/MultiPageScreenOCR-x86_64.apk) | ~23.6 MB | Fixed AI Vision Gemini `403`/`404` on new `AQ.` / `AIza` keys by switching to `gemini-3.5-flash-lite` + smart fallback. |
+| **v1.5.1** | 2026-12-08 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.1/MultiPageScreenOCR-x86_64.apk) | 23.6 MB | Added automatic Vertex AI Express (`AQ.` key) endpoint routing in AI Vision (`VisionOcrEngine`). |
 | **v1.5.0** | 2026-12-08 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.0/MultiPageScreenOCR-x86_64.apk) | 23.6 MB | Major battery & stability overhaul: 0-allocation idle screen capture, ImageNet `PP-OCRv5` det fix, exact Area coordinates, 2200px OOM fix, and idle session unload. |
 | **v1.4.6** | 2026-12-03 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.6/MultiPageScreenOCR-x86_64.apk) | 23.6 MB | Tightened `PP-OCRv5` vertical line padding + right-edge strip padding for dense handwritten notebook lines. |
 | **v1.4.5** | 2026-12-03 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.4.5/MultiPageScreenOCR-x86_64.apk) | 23.6 MB | Version-alignment release (`v1.4.5`) matching Windows clipboard paste & WebP image decoder fix. |
