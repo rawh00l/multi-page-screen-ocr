@@ -539,10 +539,14 @@ fun MainScreen(
               }
 
               if (uiState.isDownloadingPack) {
-                LinearProgressIndicator(
-                  progress = { uiState.downloadProgress.coerceIn(0f, 1f) },
-                  modifier = Modifier.fillMaxWidth()
-                )
+                if (uiState.downloadProgress < 0f) {
+                  LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                } else {
+                  LinearProgressIndicator(
+                    progress = { uiState.downloadProgress.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth()
+                  )
+                }
               } else if (!uiState.isHandwritingPackReady) {
                 OutlinedButton(
                   onClick = { viewModel.downloadHandwritingPack(context) },
@@ -780,6 +784,11 @@ fun MainScreen(
             modifier = Modifier.fillMaxWidth()
           )
           if (selProvider == VisionProvider.CUSTOM) {
+            Text(
+              "Tip: To connect to Ollama on your PC over Wi-Fi, use your PC's LAN IP (e.g. http://192.168.1.5:11434/v1/chat/completions).",
+              fontSize = 11.sp,
+              color = textMuted
+            )
             OutlinedTextField(
               value = epInput,
               onValueChange = { epInput = it },

@@ -184,6 +184,7 @@ function Invoke-OcrOnBitmap {
 
     $ms = New-Object System.IO.MemoryStream
     $ras = New-Object Windows.Storage.Streams.InMemoryRandomAccessStream
+    $softBmp = $null
     try {
         $targetBmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
         $bytes = $ms.ToArray()
@@ -201,6 +202,7 @@ function Invoke-OcrOnBitmap {
 
         return (Format-OcrResultByLayout -OcrResult $ocrResult)
     } finally {
+        if ($softBmp) { try { $softBmp.Dispose() } catch {} }
         $ms.Dispose()
         $ras.Dispose()
         if ($createdScaled) { $createdScaled.Dispose() }
@@ -272,6 +274,15 @@ function Get-WindowsSystemDarkMode {
         return ($val -eq 0)
     } catch {
         return $false
+    }
+}
+
+function Resolve-IsDarkTheme {
+    param([string]$Mode = $script:ThemeMode)
+    switch ($Mode) {
+        "Dark"  { return $true }
+        "Light" { return $false }
+        default { return (Get-WindowsSystemDarkMode) }
     }
 }
 
@@ -409,13 +420,46 @@ function Enhance-BitmapInk {
 }
 
 function New-OpaqueBitmapFromImage {
-    param([Parameter(Mandatory)][System.Drawing.Image]$Image)
-    $w = [Math]::Max(1, [int]$Image.Width)
-    $h = [Math]::Max(1, [int]$Image.Height)
+    param(
+        [Parameter(Mandatory)][System.Drawing.Image]$Image,
+        [int]$MaxSide = 2600
+    )
+    # Honor EXIF Orientation tag (0x0112) so portrait mobile camera photos aren't fed sideways
+    try {
+        if ($Image.PropertyIdList -contains 0x0112) {
+            $prop = $Image.GetPropertyItem(0x0112)
+            $orient = if ($prop.Value.Length -ge 2) { [BitConverter]::ToUInt16($prop.Value, 0) } else { [int]$prop.Value[0] }
+            $rot = switch ($orient) {
+                2 { [System.Drawing.RotateFlipType]::RotateNoneFlipX }
+                3 { [System.Drawing.RotateFlipType]::Rotate180FlipNone }
+                4 { [System.Drawing.RotateFlipType]::Rotate180FlipX }
+                5 { [System.Drawing.RotateFlipType]::Rotate90FlipX }
+                6 { [System.Drawing.RotateFlipType]::Rotate90FlipNone }
+                7 { [System.Drawing.RotateFlipType]::Rotate270FlipX }
+                8 { [System.Drawing.RotateFlipType]::Rotate270FlipNone }
+                default { [System.Drawing.RotateFlipType]::RotateNoneFlipNone }
+            }
+            if ($rot -ne [System.Drawing.RotateFlipType]::RotateNoneFlipNone) {
+                $Image.RotateFlip($rot)
+            }
+            try { $Image.RemovePropertyItem(0x0112) } catch {}
+        }
+    } catch {}
+
+    $origW = [Math]::Max(1, [int]$Image.Width)
+    $origH = [Math]::Max(1, [int]$Image.Height)
+    $maxDim = [Math]::Max($origW, $origH)
+    $scale = if ($MaxSide -gt 0 -and $maxDim -gt $MaxSide) { $MaxSide / [double]$maxDim } else { 1.0 }
+    $w = [Math]::Max(1, [int][Math]::Round($origW * $scale))
+    $h = [Math]::Max(1, [int][Math]::Round($origH * $scale))
+
     $bmp = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     try {
         $g.Clear([System.Drawing.Color]::White)
+        if ($scale -lt 0.999) {
+            $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        }
         $g.DrawImage($Image, 0, 0, $w, $h)
     } finally {
         $g.Dispose()
@@ -804,17 +848,30 @@ public class HandwritingOrt {
         public float Left, Right, YCenter, Height;
     }
 
+    private static SessionOptions CreateLowPowerOpts() {
+        var opts = new SessionOptions();
+        opts.GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL;
+        opts.IntraOpNumThreads = Math.Max(1, Math.Min(3, Environment.ProcessorCount));
+        opts.InterOpNumThreads = 1;
+        // Disable busy-wait spinning so laptop battery stays near 0% idle
+        opts.AddSessionConfigEntry("session.intra_op.allow_spinning", "0");
+        opts.AddSessionConfigEntry("session.inter_op.allow_spinning", "0");
+        return opts;
+    }
+
+    public static void Unload() {
+        if (_det != null) { try { _det.Dispose(); } catch {} _det = null; }
+        if (_rec != null) { try { _rec.Dispose(); } catch {} _rec = null; }
+        _loadedRec = "";
+    }
+
     public static void Load(string detPath, string recPath) {
         if (_det == null) {
-            var opts = new SessionOptions();
-            opts.IntraOpNumThreads = Math.Max(2, Math.Min(4, Environment.ProcessorCount));
-            _det = new InferenceSession(detPath, opts);
+            using (var opts = CreateLowPowerOpts()) { _det = new InferenceSession(detPath, opts); }
         }
         if (_rec == null || _loadedRec != recPath) {
             if (_rec != null) { _rec.Dispose(); _rec = null; }
-            var opts = new SessionOptions();
-            opts.IntraOpNumThreads = Math.Max(2, Math.Min(4, Environment.ProcessorCount));
-            _rec = new InferenceSession(recPath, opts);
+            using (var opts = CreateLowPowerOpts()) { _rec = new InferenceSession(recPath, opts); }
             _loadedRec = recPath;
             string rawMeta = "";
             _rec.ModelMetadata.CustomMetadataMap.TryGetValue("character", out rawMeta);
@@ -830,6 +887,36 @@ public class HandwritingOrt {
         for (int i = 0; i < end; i++) v.Add(lines[i]);
         v.Add(" ");
         return v;
+    }
+
+    private static float[] BitmapToDetChw(Bitmap bmp) {
+        int w = bmp.Width, h = bmp.Height, plane = w * h;
+        var b24 = (bmp.PixelFormat == PixelFormat.Format24bppRgb) ? bmp : new Bitmap(w, h, PixelFormat.Format24bppRgb);
+        if (b24 != bmp) { using (var g = Graphics.FromImage(b24)) g.DrawImage(bmp, 0, 0, w, h); }
+        var outArr = new float[3 * plane];
+        var rect = new Rectangle(0, 0, w, h);
+        var bd = b24.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+        try {
+            int stride = Math.Abs(bd.Stride);
+            var raw = new byte[stride * h];
+            Marshal.Copy(bd.Scan0, raw, 0, raw.Length);
+            float inv255 = 1.0f / 255.0f;
+            float invS0 = 1.0f / 0.229f, invS1 = 1.0f / 0.224f, invS2 = 1.0f / 0.225f;
+            for (int y = 0; y < h; y++) {
+                int rOff = y * stride, pOff = y * w;
+                for (int x = 0; x < w; x++) {
+                    int s = rOff + x * 3, dst = pOff + x;
+                    // Official RapidOCR/PaddleOCR det normalization: RGB ImageNet mean/std
+                    outArr[dst] = (raw[s + 2] * inv255 - 0.485f) * invS0;
+                    outArr[plane + dst] = (raw[s + 1] * inv255 - 0.456f) * invS1;
+                    outArr[2 * plane + dst] = (raw[s] * inv255 - 0.406f) * invS2;
+                }
+            }
+        } finally {
+            b24.UnlockBits(bd);
+            if (b24 != bmp) b24.Dispose();
+        }
+        return outArr;
     }
 
     private static float[] BitmapToBgrChw(Bitmap bmp) {
@@ -881,7 +968,7 @@ public class HandwritingOrt {
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                 g.DrawImage(bmp, new Rectangle(0, 0, rw, rh), 0, 0, w, h, GraphicsUnit.Pixel);
             }
-            var chw = BitmapToBgrChw(res);
+            var chw = BitmapToDetChw(res);
             var tensor = new DenseTensor<float>(chw, new[] { 1, 3, rh, rw });
             var inName = _det.InputMetadata.Keys.First();
             using (var resOut = _det.Run(new[] { NamedOnnxValue.CreateFromTensor(inName, tensor) })) {
@@ -890,15 +977,14 @@ public class HandwritingOrt {
         }
 
         int total = rw * rh;
+        // Horizontal 3x1 dilation bridges tiny character gaps within a line without merging stacked lines vertically
         var dil = new bool[total];
         for (int y = 0; y < rh; y++) {
+            int rowOff = y * rw;
             for (int x = 0; x < rw; x++) {
-                if (prob[y * rw + x] > 0.30f) {
-                    for (int dy = -1; dy <= 1; dy++) {
-                        int ny = y + dy; if (ny < 0 || ny >= rh) continue;
-                        for (int dx = -1; dx <= 1; dx++) {
-                            int nx = x + dx; if (nx >= 0 && nx < rw) dil[ny * rw + nx] = true;
-                        }
+                if (prob[rowOff + x] > 0.30f) {
+                    for (int dx = -1; dx <= 1; dx++) {
+                        int nx = x + dx; if (nx >= 0 && nx < rw) dil[rowOff + nx] = true;
                     }
                 }
             }
@@ -912,15 +998,16 @@ public class HandwritingOrt {
 
         for (int start = 0; start < total; start++) {
             if (!dil[start] || visited[start]) continue;
-            int qh = 0, qt = 0, csz = 0;
-            float pSum = 0f;
+            int qh = 0, qt = 0, csz = 0, coreCnt = 0;
+            float coreSum = 0f;
             visited[start] = true;
             q[qt++] = start;
             while (qh < qt) {
                 int cur = q[qh++];
                 comp[csz++] = cur;
                 int cy = cur / rw, cx = cur % rw;
-                pSum += prob[cur];
+                float pVal = prob[cur];
+                if (pVal > 0.30f) { coreSum += pVal; coreCnt++; }
                 for (int dy = -1; dy <= 1; dy++) {
                     int ny = cy + dy; if (ny < 0 || ny >= rh) continue;
                     for (int dx = -1; dx <= 1; dx++) {
@@ -931,7 +1018,8 @@ public class HandwritingOrt {
                     }
                 }
             }
-            if (csz < 12 || (pSum / csz) < 0.42f) continue;
+            // Average confidence over CORE pixels only so 1px halo never drops thin pen strokes
+            if (coreCnt < 6 || (coreSum / coreCnt) < 0.45f) continue;
 
             float sx = 0f, sy = 0f;
             int minPxX = rw, maxPxX = 0, minPxY = rh, maxPxY = 0;
@@ -963,7 +1051,7 @@ public class HandwritingOrt {
             if (Math.Min(bw, bh) < 3f) continue;
             float unclip = (bw * bh) * 1.5f / Math.Max(2f * (bw + bh), 1e-4f);
             float padU = Math.Max(10f, unclip * 1.00f);
-            float padV = Math.Max(6f, unclip * 0.70f);
+            float padV = Math.Max(6f, unclip * 0.80f);
             float u0 = uMin - padU, u1 = uMax + padU, v0 = vMin - padV, v1 = vMax + padV;
             var pts = new[] {
                 new PointF(Math.Max(0, Math.Min(w, (mx + u0 * ca - v0 * sa) / rw * w)), Math.Max(0, Math.Min(h, (my + u0 * sa + v0 * ca) / rh * h))),
@@ -992,7 +1080,7 @@ public class HandwritingOrt {
                 }
                 Bitmap recSrc = crop;
                 bool rotDis = false;
-                if (ch >= cw * 1.5f) {
+                if (ch >= cw * 2.2f && ch > 80) {
                     recSrc = (Bitmap)crop.Clone();
                     recSrc.RotateFlip(RotateFlipType.Rotate90FlipNone);
                     rotDis = true;
@@ -1031,7 +1119,7 @@ public class HandwritingOrt {
                             }
                             string txt = sb.ToString().Trim();
                             float avgC = (cnt > 0) ? (pTotal / cnt) : 0f;
-                            if (!string.IsNullOrEmpty(txt) && avgC >= 0.42f) {
+                            if (!string.IsNullOrEmpty(txt) && avgC >= 0.35f) {
                                 words.Add(new WordBox {
                                     Text = txt,
                                     Left = Math.Min(ord[0].X, ord[3].X),
@@ -1112,4 +1200,11 @@ function Invoke-HandwritingOcrOnBitmap {
     } finally {
         if ($boosted) { $boosted.Dispose() }
     }
+}
+
+function Unload-HandwritingOrtEngine {
+    if ("HandwritingOrt" -as [type]) {
+        try { [HandwritingOrt]::Unload() } catch {}
+    }
+    $script:_OrtLoadedLang = ""
 }

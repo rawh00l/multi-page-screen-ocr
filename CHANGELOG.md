@@ -2,6 +2,22 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.5.0] - 2026-12-08
+### Fixed & Optimized (Accuracy + Ultra-Low Battery & CPU)
+- **Offline AI (`PP-OCRv5` Win & Android) Overhaul:**
+  - Switched `det` preprocessing to official RGB ImageNet normalization (`mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]`) while keeping `rec` at `(x/127.5 - 1.0)`.
+  - Replaced 3×3 dilation with horizontal 3×1 dilation (`mask`), computed component confidence strictly over core pixels (`prob > 0.30f`, avoiding zero-halo attenuation on thin pen strokes), raised vertical rotation guard (`ch >= cw * 2.2f && ch > 80`), and lowered min line rec confidence to `0.35f`.
+- **Windows Desktop Bug Fixes:**
+  - Fixed `AI Vision` crash (`CommandNotFoundException: Resolve-IsDarkTheme` in `Show-AiVisionConfigDialog`) by defining `Resolve-IsDarkTheme` in `ocr-core.ps1`.
+  - Fixed `New-OpaqueBitmapFromImage` ignoring EXIF Orientation tags (`0x0112`, sideways mobile photos) and capped oversized photo dims at `2600px`.
+  - Fixed `Save PNGs` `Parameter is not valid` crash on long filenames (capped safe label + non-fatal try/catch) and added `-Recurse` to in-app Auto-Updater.
+  - Added explicit `$softBmp.Dispose()`, throttled `Select-ScreenRegion` mouse repaints to ~30fps, and disabled ONNX worker spin-waiting (`session.intra_op/inter_op.allow_spinning = 0`) + idle unload.
+- **Android Bug Fixes & Battery Overhaul:**
+  - **Floating Capture Battery Fix:** Eliminated 60–120 FPS continuous full-screen `Bitmap` allocations while idle; capture runs on a background `HandlerThread` throttling passive fallback frames to ≥600ms (0% CPU when screen is static).
+  - Fixed `Area` crop coordinate mismatch (`maximumWindowMetrics`/`getRealMetrics` full physical bounds), added `onConfigurationChanged` orientation resize, tore down stale projections/bubbles on restart, and clamped bubble drag bounds.
+  - Deferred `Bitmap.recycle()` in `CaptureRepository` by 400ms past Compose `LazyRow` draw frames; added `2200px` safe downsampling + pre-API-28 EXIF auto-rotation in `decodeUriBitmap` (eliminates OOM); reused shared ML Kit client; surfaced real OCR errors instead of silent `""`.
+  - Fixed ModelScope chunked download progress bar jumping to 100% (`-1f` indeterminate), enabled cleartext HTTP in `AndroidManifest.xml` for local LAN Ollama AI Vision, and scheduled automatic 45s idle session unloading (`0` background ORT RAM/threads).
+
 ## [1.4.6] - 2026-12-03
 ### Improved
 - **Dense Notebook Handwriting Recognition (`PP-OCRv5` Win & Android):**

@@ -2,16 +2,19 @@ package com.example.multipagescreenocr.ocr
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageDecoder
+import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
-import android.provider.MediaStore
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
@@ -202,7 +205,7 @@ object OcrEngineCore {
   }
 
   fun bitmapSignature(bitmap: Bitmap): String {
-    val thumb = Bitmap.createScaledBitmap(bitmap, 16, 16, true)
+    val thumb = Bitmap.createScaledBitmap(bitmap, 16, 16, false)
     return try {
       val sb = StringBuilder(256)
       for (y in 0 until 16) {
@@ -267,6 +270,24 @@ object OcrEngineCore {
     return out
   }
 
+  @Volatile
+  private var sharedMlKitClient: TextRecognizer? = null
+
+  private fun getSharedClient(): TextRecognizer {
+    return sharedMlKitClient ?: synchronized(this) {
+      sharedMlKitClient ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).also {
+        sharedMlKitClient = it
+      }
+    }
+  }
+
+  fun releaseIdle() {
+    synchronized(this) {
+      runCatching { sharedMlKitClient?.close() }
+      sharedMlKitClient = null
+    }
+  }
+
   suspend fun recognizeBitmapOffline(
     bitmap: Bitmap,
     upscale2x: Boolean,
@@ -274,33 +295,64 @@ object OcrEngineCore {
   ): String =
     withContext(Dispatchers.Default) {
       val boosted = if (boostInk) enhanceNoteContrast(bitmap) else bitmap
-      val target = if (upscale2x) upscaleForOcr(boosted) else boosted
+      val target = if (upscale2x) upscaleForOcr(boosted, maxDim = 2800) else boosted
       try {
-        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        try {
-          val image = InputImage.fromBitmap(target, 0)
-          val result = recognizer.process(image).await()
-          val words = mlKitTextToWordBoxes(result)
-          if (words.isNotEmpty()) reconstructLayoutByCoordinates(words) else result.text
-        } finally {
-          recognizer.close()
-        }
+        val recognizer = getSharedClient()
+        val image = InputImage.fromBitmap(target, 0)
+        val result = recognizer.process(image).await()
+        val words = mlKitTextToWordBoxes(result)
+        if (words.isNotEmpty()) reconstructLayoutByCoordinates(words) else result.text
       } finally {
         if (target !== boosted) target.recycle()
         if (boosted !== bitmap) boosted.recycle()
       }
     }
 
-  suspend fun decodeUriBitmap(context: Context, uri: Uri): Bitmap =
+  suspend fun decodeUriBitmap(context: Context, uri: Uri, maxSide: Int = 2200): Bitmap =
     withContext(Dispatchers.IO) {
       val raw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         val src = ImageDecoder.createSource(context.contentResolver, uri)
-        ImageDecoder.decodeBitmap(src) { decoder, _, _ ->
+        ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
           decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+          val origW = info.size.width
+          val origH = info.size.height
+          val maxDim = max(origW, origH)
+          if (maxDim > maxSide && maxDim > 0) {
+            val scale = maxSide.toFloat() / maxDim.toFloat()
+            decoder.setTargetSize(max(1, (origW * scale).toInt()), max(1, (origH * scale).toInt()))
+          }
         }
       } else {
-        @Suppress("DEPRECATION")
-        MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var inSample = 1
+        var halfW = bounds.outWidth / 2
+        var halfH = bounds.outHeight / 2
+        while (halfW / inSample >= maxSide || halfH / inSample >= maxSide) {
+          inSample *= 2
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = inSample }
+        val decoded = context.contentResolver.openInputStream(uri)?.use {
+          BitmapFactory.decodeStream(it, null, opts)
+        } ?: throw IllegalStateException("Could not decode selected image")
+        val exifRot = context.contentResolver.openInputStream(uri)?.use { ins ->
+          runCatching {
+            when (ExifInterface(ins).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+              ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+              ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+              ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+              else -> 0f
+            }
+          }.getOrDefault(0f)
+        } ?: 0f
+        if (exifRot != 0f) {
+          val mat = Matrix().apply { postRotate(exifRot) }
+          val rotated = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, mat, true)
+          if (rotated !== decoded) decoded.recycle()
+          rotated
+        } else {
+          decoded
+        }
       }
       if (raw.config != Bitmap.Config.ARGB_8888) {
         val copy = raw.copy(Bitmap.Config.ARGB_8888, false)

@@ -19,6 +19,8 @@ import com.example.multipagescreenocr.ocr.VisionOcrEngine
 import com.example.multipagescreenocr.ocr.VisionProvider
 import com.example.multipagescreenocr.update.AppUpdater
 import com.example.multipagescreenocr.update.ReleaseInfo
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -147,6 +149,23 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private val _showVisionDialog = MutableStateFlow(false)
 
   private val _updateState = MutableStateFlow(UpdateDialogState())
+  private var idleReleaseJob: Job? = null
+
+  private fun scheduleIdleEngineRelease() {
+    idleReleaseJob?.cancel()
+    idleReleaseJob = viewModelScope.launch {
+      delay(45_000L)
+      HandwritingOcrEngine.releaseIdleSessions()
+      OcrEngineCore.releaseIdle()
+    }
+  }
+
+  override fun onCleared() {
+    idleReleaseJob?.cancel()
+    OcrEngineCore.releaseIdle()
+    kotlinx.coroutines.runBlocking { HandwritingOcrEngine.releaseIdleSessions() }
+    super.onCleared()
+  }
 
   private val coreFlagsFlow = combine(
     listOf(_upscale2x, _boostInk, _includePageHeaders, _stripWatermarks, _skipDuplicates, _autoResetQueue, _appendOutput)
@@ -299,6 +318,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         }
       }
       OcrEngineMode.AI_VISION -> {
+        viewModelScope.launch { HandwritingOcrEngine.releaseIdleSessions() }
         if (_visionProvider.value == VisionProvider.GEMINI && _visionApiKey.value.isBlank()) {
           _showVisionDialog.value = true
           _statusText.value = "Enter your free Gemini key or Local Ollama endpoint."
@@ -307,6 +327,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         }
       }
       OcrEngineMode.STANDARD_PRINT -> {
+        viewModelScope.launch { HandwritingOcrEngine.releaseIdleSessions() }
         _statusText.value = "Standard (ML Kit) engine active."
       }
     }
@@ -526,6 +547,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
     val rawTexts = mutableListOf<String>()
     val labels = pages.map { it.label }
+    var lastOcrError: String? = null
+    idleReleaseJob?.cancel()
 
     for (i in pages.indices) {
       _progressText.value = "OCR ${i + 1}/${pages.size}"
@@ -541,7 +564,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
               customModel = _visionModel.value
             )
           }.getOrElse { err ->
-            _statusText.value = "AI Vision error: ${err.message}"
+            lastOcrError = "AI Vision error: ${err.message}"
             ""
           }
         }
@@ -550,11 +573,28 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
           val src = pages[i].bitmap
           val target = if (_boostInk.value) OcrEngineCore.enhanceNoteContrast(src) else src
           try {
+            var hwErr: String? = null
             val hw = runCatching {
               HandwritingOcrEngine.recognizeBitmapHandwriting(context, target, lang)
-            }.getOrElse { "" }
-            if (hw.isNotBlank()) hw
-            else runCatching { OcrEngineCore.recognizeBitmapOffline(src, _upscale2x.value, _boostInk.value) }.getOrElse { "" }
+            }.getOrElse { err ->
+              hwErr = err.message
+              lastOcrError = "Handwriting AI error: ${err.message}"
+              ""
+            }
+            if (hw.isNotBlank()) {
+              hw
+            } else if (lang != HandwritingLang.DEVANAGARI) {
+              // ML Kit is Latin-script only; skip fallback when Devanagari was explicitly chosen
+              runCatching {
+                OcrEngineCore.recognizeBitmapOffline(src, _upscale2x.value, _boostInk.value)
+              }.getOrElse { err ->
+                if (hwErr != null) lastOcrError = "Handwriting AI error: $hwErr"
+                else lastOcrError = "Fallback OCR error: ${err.message}"
+                ""
+              }
+            } else {
+              ""
+            }
           } finally {
             if (target !== src) target.recycle()
           }
@@ -563,11 +603,15 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
           _statusText.value = "Running offline ML Kit OCR on ${pages[i].label} (${i + 1}/${pages.size})..."
           runCatching {
             OcrEngineCore.recognizeBitmapOffline(pages[i].bitmap, _upscale2x.value, _boostInk.value)
-          }.getOrElse { "" }
+          }.getOrElse { err ->
+            lastOcrError = "ML Kit OCR error: ${err.message}"
+            ""
+          }
         }
       }
       rawTexts.add(txt)
     }
+    scheduleIdleEngineRelease()
 
     val cleaned = if (_stripWatermarks.value) {
       OcrEngineCore.removeRepeatedWatermarks(rawTexts, minPageOccurrences = 3)
@@ -595,7 +639,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       copyToClipboard(context, finalOutput)
       _statusText.value = "Done! Extracted ${pages.size} page(s) & copied to Clipboard."
     } else {
-      _statusText.value = "No text detected on ${pages.size} page(s). Try Handwriting AI or AI Vision!"
+      _statusText.value = lastOcrError ?: "No text detected on ${pages.size} page(s). Try Handwriting AI or AI Vision!"
     }
   }
 

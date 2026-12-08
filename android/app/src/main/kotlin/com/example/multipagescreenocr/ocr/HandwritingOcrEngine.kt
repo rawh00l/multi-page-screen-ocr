@@ -130,8 +130,8 @@ object HandwritingOcrEngine {
 
     val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
       instanceFollowRedirects = true
-      connectTimeout = 20_000
-      readTimeout = 45_000
+      connectTimeout = 25_000
+      readTimeout = 60_000
       setRequestProperty("User-Agent", "MultiPageScreenOCR-Android")
     }
     try {
@@ -139,7 +139,7 @@ object HandwritingOcrEngine {
       if (code !in 200..299) {
         throw IllegalStateException("HTTP $code downloading ${target.name}")
       }
-      val total = conn.contentLengthLong.coerceAtLeast(1L)
+      val total = conn.contentLengthLong
       conn.inputStream.use { input ->
         FileOutputStream(part).use { out ->
           val buf = ByteArray(16 * 1024)
@@ -149,7 +149,11 @@ object HandwritingOcrEngine {
             if (read <= 0) break
             out.write(buf, 0, read)
             copied += read
-            onFraction((copied.toFloat() / total.toFloat()).coerceIn(0f, 1f))
+            if (total > 0L) {
+              onFraction((copied.toFloat() / total.toFloat()).coerceIn(0f, 1f))
+            } else {
+              onFraction(-1f)
+            }
           }
           out.fd.sync()
         }
@@ -177,23 +181,38 @@ object HandwritingOcrEngine {
     loadedVocab = emptyList()
   }
 
+  suspend fun releaseIdleSessions() = withContext(Dispatchers.IO) {
+    sessionMutex.withLock {
+      closeSessionsLocked()
+    }
+  }
+
+  private fun createLowPowerSessionOptions(): OrtSession.SessionOptions {
+    return OrtSession.SessionOptions().apply {
+      setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+      setIntraOpNumThreads(max(1, min(3, Runtime.getRuntime().availableProcessors())))
+      setInterOpNumThreads(1)
+      // Disable busy-wait spinning so threads consume ~0% CPU when idle
+      addConfigEntry("session.intra_op.allow_spinning", "0")
+      addConfigEntry("session.inter_op.allow_spinning", "0")
+    }
+  }
+
   private fun ensureSessionsLocked(context: Context, lang: HandwritingLang) {
     if (!isPackInstalled(context, lang)) {
       throw IllegalStateException("Handwriting AI pack for ${lang.label} is not downloaded yet.")
     }
     val env = ortEnv ?: OrtEnvironment.getEnvironment().also { ortEnv = it }
     if (detSession == null) {
-      val detOpts = OrtSession.SessionOptions().apply {
-        setIntraOpNumThreads(max(2, min(4, Runtime.getRuntime().availableProcessors())))
+      createLowPowerSessionOptions().use { detOpts ->
+        detSession = env.createSession(File(modelDir(context), DET_FILE_NAME).absolutePath, detOpts)
       }
-      detSession = env.createSession(File(modelDir(context), DET_FILE_NAME).absolutePath, detOpts)
     }
     if (recSession == null || loadedLang != lang) {
       runCatching { recSession?.close() }
-      val recOpts = OrtSession.SessionOptions().apply {
-        setIntraOpNumThreads(max(2, min(4, Runtime.getRuntime().availableProcessors())))
+      val rec = createLowPowerSessionOptions().use { recOpts ->
+        env.createSession(File(modelDir(context), lang.recFileName).absolutePath, recOpts)
       }
-      val rec = env.createSession(File(modelDir(context), lang.recFileName).absolutePath, recOpts)
       val charMeta = rec.metadata.customMetadata["character"] ?: ""
       loadedVocab = parseVocabFromMetadata(charMeta)
       recSession = rec
@@ -221,7 +240,7 @@ object HandwritingOcrEngine {
         val crop = cropQuadBitmap(bitmap, box) ?: continue
         try {
           val (txt, conf) = recognizeLineCrop(env, rec, vocab, crop)
-          if (txt.isNotBlank() && conf >= 0.42f) {
+          if (txt.isNotBlank() && conf >= 0.35f) {
             val left = min(box.tlX, box.blX)
             val right = max(box.trX, box.brX)
             val yCenter = (box.tlY + box.trY + box.blY + box.brY) / 4f
@@ -266,7 +285,7 @@ object HandwritingOcrEngine {
       if (resized !== bitmap) resized.recycle()
     }
 
-    val chw = bitmapPixelsToBgrChw(pixels, rw, rh)
+    val chw = bitmapPixelsToDetRgbChw(pixels, rw, rh)
     val inputName = det.inputNames.first()
     val shape = longArrayOf(1L, 3L, rh.toLong(), rw.toLong())
     val probMap = OnnxTensor.createTensor(env, FloatBuffer.wrap(chw), shape).use { tensor ->
@@ -277,21 +296,17 @@ object HandwritingOcrEngine {
       }
     }
 
-    // 3x3 morphological dilation over prob > 0.30f
+    // Horizontal 3x1 dilation bridges tiny character gaps within a line without merging stacked lines vertically
     val total = rw * rh
     val dil = BooleanArray(total)
     for (y in 0 until rh) {
       val row = probMap[y]
+      val rowOff = y * rw
       for (x in 0 until rw) {
         if (row[x] > 0.30f) {
-          for (dy in -1..1) {
-            val ny = y + dy
-            if (ny < 0 || ny >= rh) continue
-            val rowOff = ny * rw
-            for (dx in -1..1) {
-              val nx = x + dx
-              if (nx in 0 until rw) dil[rowOff + nx] = true
-            }
+          for (dx in -1..1) {
+            val nx = x + dx
+            if (nx in 0 until rw) dil[rowOff + nx] = true
           }
         }
       }
@@ -307,7 +322,8 @@ object HandwritingOcrEngine {
       var qHead = 0
       var qTail = 0
       var compSize = 0
-      var probSum = 0f
+      var coreCount = 0
+      var coreProbSum = 0f
       visited[start] = true
       queue[qTail++] = start
 
@@ -316,7 +332,11 @@ object HandwritingOcrEngine {
         compCoords[compSize++] = cur
         val cy = cur / rw
         val cx = cur % rw
-        probSum += probMap[cy][cx]
+        val pVal = probMap[cy][cx]
+        if (pVal > 0.30f) {
+          coreProbSum += pVal
+          coreCount++
+        }
 
         for (dy in -1..1) {
           val ny = cy + dy
@@ -335,7 +355,8 @@ object HandwritingOcrEngine {
         }
       }
 
-      if (compSize < 12 || (probSum / compSize) < 0.42f) continue
+      // Average probability over core pixels only so halo pixels never drop thin pen strokes
+      if (coreCount < 6 || (coreProbSum / coreCount) < 0.45f) continue
 
       var sumX = 0f
       var sumY = 0f
@@ -400,7 +421,7 @@ object HandwritingOcrEngine {
 
       val unclip = (bw * bh) * 1.5f / max(2f * (bw + bh), 1e-4f)
       val padU = max(10f, unclip * 1.00f)
-      val padV = max(6f, unclip * 0.70f)
+      val padV = max(6f, unclip * 0.80f)
       val u0 = uMin - padU
       val u1 = uMax + padU
       val v0 = vMin - padV
@@ -465,7 +486,7 @@ object HandwritingOcrEngine {
     val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     canvas.drawBitmap(source, matrix, paint)
 
-    if (ch >= cw * 1.5f) {
+    if (ch >= cw * 2.2f && ch > 80) {
       val rot = Matrix().apply { postRotate(90f) }
       val rotated = Bitmap.createBitmap(out, 0, 0, cw, ch, rot, true)
       out.recycle()
@@ -508,6 +529,26 @@ object HandwritingOcrEngine {
       }
     }
     return ctcGreedyDecode(logits, vocab)
+  }
+
+  private fun bitmapPixelsToDetRgbChw(pixels: IntArray, w: Int, h: Int): FloatArray {
+    val plane = w * h
+    val out = FloatArray(3 * plane)
+    val inv255 = 1f / 255f
+    val invS0 = 1f / 0.229f
+    val invS1 = 1f / 0.224f
+    val invS2 = 1f / 0.225f
+    for (i in 0 until plane) {
+      val px = pixels[i]
+      val r = ((px ushr 16) and 0xFF) * inv255
+      val g = ((px ushr 8) and 0xFF) * inv255
+      val b = (px and 0xFF) * inv255
+      // Official RapidOCR/PaddleOCR det normalization: RGB ImageNet mean/std
+      out[i] = (r - 0.485f) * invS0
+      out[plane + i] = (g - 0.456f) * invS1
+      out[2 * plane + i] = (b - 0.406f) * invS2
+    }
+    return out
   }
 
   private fun bitmapPixelsToBgrChw(pixels: IntArray, w: Int, h: Int): FloatArray {

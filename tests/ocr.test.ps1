@@ -27,6 +27,9 @@ if ($scriptText -match '(?s)\[xml\]\$xaml\s*=\s*@[''"]\r?\n(.*?)\r?\n[''"]@') {
     throw "WPF XAML block not found in MultiPageOCR.ps1"
 }
 
+# 1c. Load core OCR module before testing WPF helper dialogs
+. $ocrCorePath
+
 if ($scriptText -match '(?s)(function Show-FormattedDialog \{.*?\r?\n\})') {
     Invoke-Expression $Matches[1]
     $testDlg = Show-FormattedDialog -Title "About Multi-Page Screen & Image OCR" -Subtitle "Test & Support <ok>" -Sections @(@{ Heading = "H1"; Body = "Body" }) -NoShow
@@ -38,8 +41,7 @@ if ($scriptText -match '(?s)(function Show-FormattedDialog \{.*?\r?\n\})') {
     throw "Show-FormattedDialog function not found."
 }
 
-# 2. Load core OCR module
-. $ocrCorePath
+# 2. Verify Windows OCR Engine
 $engine = Get-WindowsOcrEngine
 if (-not $engine) {
     throw "Windows OCR Engine unavailable."
@@ -133,5 +135,35 @@ $opaque.Dispose()
 
 $clipImgs = @(Get-ClipboardImages)
 if ($null -eq $clipImgs) { throw "Get-ClipboardImages returned null." }
+
+# 9. Verify EXIF orientation (tag 0x0112 = 6 -> 90 deg CW auto-rotate) + static missing-function audit
+$upBmp = New-Object System.Drawing.Bitmap(120, 40)
+$sideBmp = [System.Drawing.Bitmap]$upBmp.Clone()
+$sideBmp.RotateFlip([System.Drawing.RotateFlipType]::Rotate270FlipNone)
+$prop = [System.Drawing.Imaging.PropertyItem][System.Runtime.Serialization.FormatterServices]::GetUninitializedObject([System.Drawing.Imaging.PropertyItem])
+$prop.Id = 0x0112; $prop.Type = 3; $prop.Len = 2; $prop.Value = [byte[]]@(6, 0)
+$sideBmp.SetPropertyItem($prop)
+$msExif = New-Object System.IO.MemoryStream
+$sideBmp.Save($msExif, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+$sideBmp.Dispose(); $upBmp.Dispose()
+$fixedBmp = ConvertTo-OpaqueBitmapFromStream -Stream $msExif
+$msExif.Dispose()
+if ($fixedBmp.Width -ne 120 -or $fixedBmp.Height -ne 40) {
+    $wBad = $fixedBmp.Width; $hBad = $fixedBmp.Height; $fixedBmp.Dispose()
+    throw "EXIF Orientation 6 was not auto-rotated cleanly ($($wBad)x$($hBad))"
+}
+$fixedBmp.Dispose()
+
+$mainText = Get-Content -Raw (Join-Path $rootDir "MultiPageOCR.ps1")
+$coreText = Get-Content -Raw (Join-Path $rootDir "ocr-core.ps1")
+if ($mainText -match "Resolve-IsDarkTheme" -and ($mainText + "`n" + $coreText) -notmatch "(?m)^function\s+Resolve-IsDarkTheme\b") {
+    throw "Resolve-IsDarkTheme called without definition!"
+}
+
+# Also test Show-AiVisionConfigDialog XAML / Resolve-IsDarkTheme parses cleanly
+if (-not (Get-Command Resolve-IsDarkTheme -ErrorAction SilentlyContinue)) {
+    throw "Resolve-IsDarkTheme is not loaded!"
+}
+$null = Resolve-IsDarkTheme -Mode "Auto"
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

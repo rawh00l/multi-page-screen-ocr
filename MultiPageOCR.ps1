@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.4.6"
+$script:AppVersion = "1.5.0"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 
@@ -102,6 +102,7 @@ function Select-ScreenRegion {
             $script:dragRect = New-Object System.Drawing.Rectangle($e.X, $e.Y, 0, 0)
         }
     })
+    $script:lastPaintTick = 0
     $overlay.Add_MouseMove({
         param($s, $e)
         if ($script:dragStart) {
@@ -110,7 +111,11 @@ function Select-ScreenRegion {
             $w = [Math]::Abs($e.X - $script:dragStart.X)
             $h = [Math]::Abs($e.Y - $script:dragStart.Y)
             $script:dragRect = New-Object System.Drawing.Rectangle($x, $y, $w, $h)
-            $overlay.Invalidate()
+            $now = [Environment]::TickCount
+            if (($now - $script:lastPaintTick) -ge 28) {
+                $script:lastPaintTick = $now
+                $overlay.Invalidate()
+            }
         }
     })
     $overlay.Add_Paint({
@@ -533,11 +538,7 @@ function Apply-Theme {
     param([string]$Mode)
     $script:ThemeMode = $Mode
     $BtnTheme.Content = "Theme: $Mode"
-    $isDark = switch ($Mode) {
-        "Dark"  { $true }
-        "Light" { $false }
-        default { Get-WindowsSystemDarkMode }
-    }
+    $isDark = Resolve-IsDarkTheme -Mode $Mode
     if ($isDark) {
         Set-ThemeBrush "AppBg"          "#0B1120"
         Set-ThemeBrush "CardBg"         "#1E293B"
@@ -621,7 +622,7 @@ function Show-FormattedDialog {
     $dlg.FindName("DlgSubtitle").Text = $Subtitle
     if ($window -and $window.IsVisible) { $dlg.Owner = $window }
 
-    $isDark = ($script:ThemeMode -eq "Dark") -or ($script:ThemeMode -eq "Auto" -and (Get-WindowsSystemDarkMode))
+    $isDark = Resolve-IsDarkTheme
     $conv = [System.Windows.Media.BrushConverter]::new()
     if ($isDark) {
         $dlg.Background = $conv.ConvertFromString("#0B1120")
@@ -969,15 +970,29 @@ function Run-OcrOnQueue {
             }
             Pump-UI
             if ($sessionDir) {
-                $safeName = ($item.Label -replace "[^a-zA-Z0-9_-]", "_")
-                $item.Bitmap.Save((Join-Path $sessionDir ("{0:D2}-{1}.png" -f ($i + 1), $safeName)), [System.Drawing.Imaging.ImageFormat]::Png)
+                $safeName = ($item.Label -replace "[^a-zA-Z0-9_-]", "_").Trim("_")
+                if ([string]::IsNullOrEmpty($safeName)) { $safeName = "page" }
+                if ($safeName.Length -gt 48) { $safeName = $safeName.Substring(0, 48) }
+                $pngPath = Join-Path $sessionDir ("{0:D2}-{1}.png" -f ($i + 1), $safeName)
+                try {
+                    $item.Bitmap.Save($pngPath, [System.Drawing.Imaging.ImageFormat]::Png)
+                } catch {}
             }
             if ($useVision) {
                 $text = Invoke-VisionOcrOnBitmap -Bitmap $item.Bitmap -Provider $script:VisionProvider -ApiKey $script:VisionApiKey -CustomEndpoint $script:VisionEndpoint -CustomModel $script:VisionModel
             } elseif ($useHw) {
-                $text = Invoke-HandwritingOcrOnBitmap -Bitmap $item.Bitmap -LangId $langId -BoostInk:$boost
+                $hwErr = $null
+                try {
+                    $text = Invoke-HandwritingOcrOnBitmap -Bitmap $item.Bitmap -LangId $langId -BoostInk:$boost
+                } catch {
+                    $hwErr = $_.Exception.Message
+                    $text = ""
+                }
                 if ([string]::IsNullOrWhiteSpace($text)) {
                     $text = Invoke-OcrOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
+                    if ([string]::IsNullOrWhiteSpace($text) -and $hwErr) {
+                        throw "Offline Handwriting AI failed: $hwErr"
+                    }
                 }
             } else {
                 $text = Invoke-OcrOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
@@ -1219,6 +1234,9 @@ $BtnLoadPdf.Add_Click({
 
 $CmbOcrEngine.Add_SelectionChanged({
     $script:SavedEngineMode = switch ($CmbOcrEngine.SelectedIndex) { 1 { "Handwriting" } 2 { "Vision" } default { "Standard" } }
+    if ($CmbOcrEngine.SelectedIndex -ne 1) {
+        Unload-HandwritingOrtEngine
+    }
     Save-AppSettings
     Update-HandwritingStatusUI
 })
@@ -1378,7 +1396,9 @@ $BtnUpdate.Add_Click({
                 if (-not $srcFolder) { throw "Downloaded archive did not contain MultiPageOCR.ps1." }
 
                 $targetDir = $PSScriptRoot
-                $updaterCmd = "Start-Sleep -Milliseconds 900; Copy-Item -Path '$srcFolder\*' -Destination '$targetDir' -Force; Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$targetDir\MultiPageOCR.ps1`"' -WindowStyle Hidden"
+                $escSrc = ($srcFolder -replace "'", "''")
+                $escDst = ($targetDir -replace "'", "''")
+                $updaterCmd = "Start-Sleep -Milliseconds 900; Copy-Item -Path '$escSrc\*' -Destination '$escDst' -Recurse -Force; Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$escDst\MultiPageOCR.ps1`"' -WindowStyle Hidden"
                 Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command $updaterCmd" -WindowStyle Hidden
                 $window.Close()
             } else {
@@ -1408,6 +1428,7 @@ $window.Dispatcher.add_UnhandledException({
 
 $window.Add_Closed({
     Clear-QueueInternal
+    Unload-HandwritingOrtEngine
 })
 
 [void]$window.ShowDialog()
