@@ -1,0 +1,775 @@
+(function () {
+  const OCR_PROMPT =
+    "Transcribe all text in this image verbatim, including cursive and handwritten notes. Preserve line breaks. Output ONLY the extracted text with no commentary or markdown code fences.";
+
+  // Strictly confined to this single browser tab's JavaScript memory.
+  // Never written to localStorage, sessionStorage, IndexedDB, cookies, or our server.
+  let tabScopedGeminiKey = "";
+  let tabCachedModels = [];
+  let tesseractWorker = null;
+
+  const state = {
+    engine: "standard", // "standard" | "vision"
+    queue: [], // { id, name, dataUrl, width, height }
+    isProcessing: false,
+    dailyLimit: 5,
+    remainingFree: null,
+    freeAiConfigured: false,
+  };
+
+  // DOM References
+  const elEngineStd = document.getElementById("btnEngineStandard");
+  const elEngineVision = document.getElementById("btnEngineVision");
+  const elQuotaBadge = document.getElementById("quotaBadge");
+  const elByokBar = document.getElementById("byokBar");
+  const elByokInput = document.getElementById("inputTabKey");
+  const elBtnSaveKey = document.getElementById("btnSaveTabKey");
+  const elBtnClearKey = document.getElementById("btnClearTabKey");
+  const elByokStatus = document.getElementById("byokStatus");
+
+  const elDropzone = document.getElementById("dropzone");
+  const elFileImages = document.getElementById("fileImages");
+  const elFilePdf = document.getElementById("filePdf");
+  const elBtnAddImages = document.getElementById("btnAddImages");
+  const elBtnAddPdf = document.getElementById("btnAddPdf");
+  const elBtnPaste = document.getElementById("btnPasteImage");
+  const elBtnClearQueue = document.getElementById("btnClearQueue");
+
+  const elSelectionBanner = document.getElementById("selectionBanner");
+  const elSelectionText = document.getElementById("selectionBannerText");
+  const elQueueBadge = document.getElementById("queueCountBadge");
+  const elThumbStrip = document.getElementById("thumbStrip");
+
+  const elChkBoostInk = document.getElementById("chkBoostInk");
+  const elChkUpscale = document.getElementById("chkUpscale");
+  const elChkPageLabels = document.getElementById("chkPageLabels");
+
+  const elBtnRunOcr = document.getElementById("btnRunOcr");
+  const elProgressWrap = document.getElementById("progressWrap");
+  const elProgressFill = document.getElementById("progressFill");
+  const elProgressLabel = document.getElementById("progressLabel");
+
+  const elAlertBox = document.getElementById("ocrAlert");
+  const elAlertMsg = document.getElementById("ocrAlertMsg");
+  const elAlertActions = document.getElementById("ocrAlertActions");
+
+  const elOutput = document.getElementById("outputText");
+  const elOutputMeta = document.getElementById("outputMeta");
+  const elBtnCleanText = document.getElementById("btnCleanText");
+  const elBtnCopyOutput = document.getElementById("btnCopyOutput");
+  const elBtnDownloadTxt = document.getElementById("btnDownloadTxt");
+
+  if (!elDropzone) return;
+
+  window.addEventListener("pagehide", () => {
+    tabScopedGeminiKey = "";
+    tabCachedModels = [];
+  });
+
+  function clearAlert() {
+    elAlertBox.className = "alert-box";
+    elAlertMsg.textContent = "";
+    elAlertActions.innerHTML = "";
+  }
+
+  function showFriendlyAlert(message, type = "warn", actions = []) {
+    elAlertBox.className = `alert-box active ${type === "error" ? "alert-error" : "alert-warn"}`;
+    elAlertMsg.textContent = message;
+    elAlertActions.innerHTML = "";
+    for (const act of actions) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = act.primary ? "btn btn-sm btn-primary" : "btn btn-sm";
+      btn.textContent = act.label;
+      btn.addEventListener("click", act.onClick);
+      elAlertActions.appendChild(btn);
+    }
+  }
+
+  function updateQuotaUi() {
+    if (tabScopedGeminiKey) {
+      elQuotaBadge.textContent = "Tab Key Active (Unlimited)";
+      elQuotaBadge.className = "badge";
+      elByokStatus.textContent = "Using your key (in this tab only — never saved)";
+      elByokStatus.style.color = "var(--accent)";
+      elBtnClearKey.style.display = "inline-flex";
+      return;
+    }
+
+    elBtnClearKey.style.display = "none";
+    elByokStatus.style.color = "var(--text-muted)";
+
+    if (state.freeAiConfigured && state.remainingFree !== null) {
+      elQuotaBadge.textContent = `${state.remainingFree}/${state.dailyLimit} Free Today`;
+      elQuotaBadge.className = state.remainingFree > 0 ? "badge" : "badge badge-warn";
+      elByokStatus.textContent =
+        "Optional: paste your own free Gemini key (stays strictly in this tab, wiped on close)";
+    } else {
+      elQuotaBadge.textContent = "Free Daily Quota / Tab Key";
+      elQuotaBadge.className = "badge";
+      elByokStatus.textContent =
+        "No key stored by default; paste your own Gemini key below if you want unlimited batches (tab memory only)";
+    }
+  }
+
+  async function refreshHealth() {
+    try {
+      const res = await fetch("/api/health", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      state.freeAiConfigured = Boolean(data.freeAiConfigured);
+      state.dailyLimit = Number(data.dailyLimit) || 5;
+      if (typeof data.remaining === "number") {
+        state.remainingFree = data.remaining;
+      }
+      updateQuotaUi();
+    } catch {
+      // Static local preview without Cloudflare Pages Functions active
+      updateQuotaUi();
+    }
+  }
+
+  function setEngine(mode) {
+    state.engine = mode === "vision" ? "vision" : "standard";
+    elEngineStd.classList.toggle("selected", state.engine === "standard");
+    elEngineVision.classList.toggle("selected", state.engine === "vision");
+    elByokBar.style.display = state.engine === "vision" ? "flex" : "none";
+    clearAlert();
+  }
+
+  elEngineStd.addEventListener("click", () => setEngine("standard"));
+  elEngineVision.addEventListener("click", () => setEngine("vision"));
+
+  elBtnSaveKey.addEventListener("click", () => {
+    const k = (elByokInput.value || "").trim();
+    if (!k) {
+      showFriendlyAlert(
+        "Paste your Gemini API key first, or leave it blank to use the built-in free daily quota.",
+        "warn"
+      );
+      return;
+    }
+    tabScopedGeminiKey = k;
+    tabCachedModels = [];
+    elByokInput.value = "";
+    elByokInput.placeholder = "Key active in this tab only (hidden)";
+    clearAlert();
+    updateQuotaUi();
+  });
+
+  elBtnClearKey.addEventListener("click", () => {
+    tabScopedGeminiKey = "";
+    tabCachedModels = [];
+    elByokInput.value = "";
+    elByokInput.placeholder = "AIza... (optional, this tab only)";
+    clearAlert();
+    updateQuotaUi();
+  });
+
+  function updateQueueUi() {
+    const count = state.queue.length;
+    elQueueBadge.textContent = `Queued: ${count}`;
+    elSelectionBanner.classList.toggle("has-items", count > 0);
+    if (count === 0) {
+      elSelectionText.textContent = "No images queued yet — drop files, paste (Ctrl+V), or load a PDF.";
+    } else if (count === 1) {
+      elSelectionText.textContent = `Selected 1 item: ${state.queue[0].name}`;
+    } else {
+      elSelectionText.textContent = `Selected ${count} items — first: ${state.queue[0].name}`;
+    }
+
+    elThumbStrip.innerHTML = "";
+    state.queue.forEach((item, idx) => {
+      const card = document.createElement("div");
+      card.className = "thumb-item";
+
+      const img = document.createElement("img");
+      img.src = item.dataUrl;
+      img.alt = item.name;
+
+      const cap = document.createElement("span");
+      cap.textContent = item.name;
+      cap.title = item.name;
+
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "thumb-remove";
+      rm.textContent = "×";
+      rm.title = `Remove ${item.name}`;
+      rm.addEventListener("click", () => {
+        state.queue.splice(idx, 1);
+        updateQueueUi();
+      });
+
+      card.appendChild(img);
+      card.appendChild(cap);
+      card.appendChild(rm);
+      elThumbStrip.appendChild(card);
+    });
+  }
+
+  function loadImageFromFile(file, labelOverride) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error(`Could not read ${file.name || "image"}.`));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error(`Unsupported or corrupted image: ${file.name || "clip"}`));
+        img.onload = () => {
+          resolve({
+            id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+            name: labelOverride || file.name || `Clipboard-${state.queue.length + 1}.png`,
+            dataUrl: String(reader.result),
+            width: img.naturalWidth,
+            height: img.naturalHeight,
+          });
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function enqueueImageFiles(fileList) {
+    clearAlert();
+    const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
+    if (files.length === 0) return;
+
+    const maxAdd = Math.max(0, 50 - state.queue.length);
+    if (maxAdd === 0) {
+      showFriendlyAlert("Queue is limited to 50 items per batch in the web editor.", "warn");
+      return;
+    }
+
+    for (const f of files.slice(0, maxAdd)) {
+      try {
+        const entry = await loadImageFromFile(f);
+        state.queue.push(entry);
+      } catch (err) {
+        showFriendlyAlert(err.message, "error");
+      }
+    }
+    updateQueueUi();
+  }
+
+  async function enqueuePdfFile(file) {
+    clearAlert();
+    if (!file) return;
+    if (!window.pdfjsLib) {
+      showFriendlyAlert(
+        "PDF renderer is still loading from CDN. Please try again in 2 seconds.",
+        "warn"
+      );
+      return;
+    }
+
+    setProgress(true, 10, `Rendering PDF pages from ${file.name}...`);
+    try {
+      const buffer = await file.arrayBuffer();
+      const pdf = await window.pdfjsLib.getDocument({ data: buffer }).promise;
+      const total = Math.min(pdf.numPages, Math.max(1, 50 - state.queue.length));
+      if (pdf.numPages > total) {
+        showFriendlyAlert(
+          `Loaded first ${total} pages of ${file.name} (web queue cap is 50 items). For huge PDFs, install the MLPocr Windows/Android app!`,
+          "warn"
+        );
+      }
+
+      for (let p = 1; p <= total; p++) {
+        setProgress(true, Math.round((p / total) * 100), `Rendering PDF page ${p} of ${total}...`);
+        const page = await pdf.getPage(p);
+        const viewport = page.getViewport({ scale: 2.0 });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(viewport.width));
+        canvas.height = Math.max(1, Math.round(viewport.height));
+        const ctx = canvas.getContext("2d", { alpha: false });
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        state.queue.push({
+          id: `${Date.now()}-pdf-${p}`,
+          name: `${file.name} (p.${p})`,
+          dataUrl: canvas.toDataURL("image/png"),
+          width: canvas.width,
+          height: canvas.height,
+        });
+      }
+      updateQueueUi();
+    } catch (err) {
+      showFriendlyAlert(
+        `Could not open PDF (${file.name}). Ensure it is not password-protected or corrupted.`,
+        "error"
+      );
+    } finally {
+      setProgress(false, 0, "");
+    }
+  }
+
+  elBtnAddImages.addEventListener("click", () => elFileImages.click());
+  elBtnAddPdf.addEventListener("click", () => elFilePdf.click());
+
+  elFileImages.addEventListener("change", async (e) => {
+    await enqueueImageFiles(e.target.files);
+    e.target.value = "";
+  });
+
+  elFilePdf.addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) await enqueuePdfFile(file);
+    e.target.value = "";
+  });
+
+  elBtnClearQueue.addEventListener("click", () => {
+    state.queue = [];
+    clearAlert();
+    updateQueueUi();
+  });
+
+  // Drag & Drop
+  ["dragenter", "dragover"].forEach((ev) => {
+    elDropzone.addEventListener(ev, (e) => {
+      e.preventDefault();
+      elDropzone.classList.add("dragover");
+    });
+  });
+  ["dragleave", "drop"].forEach((ev) => {
+    elDropzone.addEventListener(ev, (e) => {
+      e.preventDefault();
+      elDropzone.classList.remove("dragover");
+    });
+  });
+  elDropzone.addEventListener("drop", async (e) => {
+    const files = Array.from(e.dataTransfer?.files || []);
+    const pdfs = files.filter((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
+    const imgs = files.filter((f) => f.type.startsWith("image/"));
+    if (imgs.length) await enqueueImageFiles(imgs);
+    for (const pdf of pdfs) await enqueuePdfFile(pdf);
+  });
+
+  // Clipboard Paste (Ctrl+V & Button)
+  window.addEventListener("paste", async (e) => {
+    const items = Array.from(e.clipboardData?.items || []);
+    const imageFiles = [];
+    for (const it of items) {
+      if (it.type && it.type.startsWith("image/")) {
+        const blob = it.getAsFile();
+        if (blob) imageFiles.push(blob);
+      }
+    }
+    if (imageFiles.length > 0) {
+      e.preventDefault();
+      await enqueueImageFiles(imageFiles);
+    }
+  });
+
+  elBtnPaste.addEventListener("click", async () => {
+    clearAlert();
+    if (!navigator.clipboard || !navigator.clipboard.read) {
+      showFriendlyAlert(
+        "Direct Clipboard button is blocked by this browser. Press Ctrl+V anywhere on the page to paste an image!",
+        "warn"
+      );
+      return;
+    }
+    try {
+      const clipItems = await navigator.clipboard.read();
+      let added = 0;
+      for (const item of clipItems) {
+        const imgType = item.types.find((t) => t.startsWith("image/"));
+        if (imgType) {
+          const blob = await item.getType(imgType);
+          const entry = await loadImageFromFile(blob, `Clipboard-${state.queue.length + 1}.png`);
+          state.queue.push(entry);
+          added++;
+        }
+      }
+      if (added === 0) {
+        showFriendlyAlert(
+          "No image found in clipboard right now. Copy a screenshot or image first, or press Ctrl+V.",
+          "warn"
+        );
+      } else {
+        updateQueueUi();
+      }
+    } catch {
+      showFriendlyAlert(
+        "Clipboard permission denied — simply press Ctrl+V on your keyboard to paste!",
+        "warn"
+      );
+    }
+  });
+
+  function setProgress(active, pct, label) {
+    elProgressWrap.classList.toggle("active", Boolean(active));
+    elProgressFill.style.width = `${Math.max(0, Math.min(100, pct || 0))}%`;
+    elProgressLabel.textContent = label || "";
+  }
+
+  /**
+   * Renders an image onto a canvas with optional Boost Faded Ink (local contrast flattening)
+   * and scaling, returning a dataUrl cleanly.
+   */
+  function preprocessCanvas(dataUrl, { boostInk, maxSide, upscale2x, outputMime = "image/jpeg" }) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Failed to decode image for preprocessing."));
+      img.onload = () => {
+        let w = img.naturalWidth;
+        let h = img.naturalHeight;
+        if (upscale2x && Math.max(w, h) < 2000) {
+          w *= 2;
+          h *= 2;
+        }
+        if (maxSide && Math.max(w, h) > maxSide) {
+          const ratio = maxSide / Math.max(w, h);
+          w = Math.max(1, Math.round(w * ratio));
+          h = Math.max(1, Math.round(h * ratio));
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d", { willReadFrequently: Boolean(boostInk) });
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+
+        if (boostInk) {
+          const frame = ctx.getImageData(0, 0, w, h);
+          const d = frame.data;
+          // Fast illumination estimation using downsampled shadow map
+          const sw = Math.max(8, Math.round(w / 16));
+          const sh = Math.max(8, Math.round(h / 16));
+          const bgCanvas = document.createElement("canvas");
+          bgCanvas.width = sw;
+          bgCanvas.height = sh;
+          const bctx = bgCanvas.getContext("2d");
+          bctx.drawImage(canvas, 0, 0, sw, sh);
+          bctx.drawImage(bgCanvas, 0, 0, sw, sh);
+
+          const upBg = document.createElement("canvas");
+          upBg.width = w;
+          upBg.height = h;
+          const uctx = upBg.getContext("2d");
+          uctx.drawImage(bgCanvas, 0, 0, w, h);
+          const bgData = uctx.getImageData(0, 0, w, h).data;
+
+          for (let i = 0; i < d.length; i += 4) {
+            const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            const bgLum = 0.299 * bgData[i] + 0.587 * bgData[i + 1] + 0.114 * bgData[i + 2];
+            const norm = Math.min(255, Math.max(0, (lum * 240) / Math.max(35, bgLum)));
+            const stretched = norm < 195 ? Math.max(0, (norm - 25) * 1.15) : 255;
+            d[i] = stretched;
+            d[i + 1] = stretched;
+            d[i + 2] = stretched;
+          }
+          ctx.putImageData(frame, 0, 0);
+        }
+
+        resolve(canvas.toDataURL(outputMime, 0.88));
+      };
+      img.src = dataUrl;
+    });
+  }
+
+  async function runStandardTesseract(dataUrl, label) {
+    if (!window.Tesseract) {
+      throw new Error("Offline print OCR library is still loading. Check internet once and retry.");
+    }
+    if (!tesseractWorker) {
+      setProgress(true, 15, "Loading offline OCR engine (first time only)...");
+      tesseractWorker = await window.Tesseract.createWorker("eng");
+    }
+    const processedUrl = await preprocessCanvas(dataUrl, {
+      boostInk: elChkBoostInk.checked,
+      upscale2x: elChkUpscale.checked,
+      maxSide: 3200,
+      outputMime: "image/png",
+    });
+    const result = await tesseractWorker.recognize(processedUrl);
+    return (result?.data?.text || "").trim();
+  }
+
+  function rankModelsLocal(rawNames) {
+    const excluded =
+      /(-tts|-image|nano-banana|lyria|robotics|computer-use|deep-research|transcribe|antigravity|embedding|aqa|imagen|veo)/i;
+    const scored = [];
+    for (const raw of rawNames || []) {
+      const id = String(raw || "").replace(/^models\//, "").trim().toLowerCase();
+      if (!id || excluded.test(id) || !/^(gemini|gemma)/.test(id)) continue;
+      let ver = 0;
+      const m = id.match(/(\d+)(?:\.(\d+))?/);
+      if (m) ver = parseInt(m[1], 10) * 100 + (m[2] ? parseInt(m[2], 10) : 0);
+      let s = 0;
+      if (id === "gemini-flash-lite-latest") s = 1_000_000;
+      else if (id === "gemini-flash-latest") s = 990_000;
+      else if (/^gemini-.*flash-lite/.test(id) && !/(preview|omni)/.test(id)) s = 800_000 + ver * 20 + 5;
+      else if (/^gemini-.*flash/.test(id) && !/(preview|omni)/.test(id)) s = 800_000 + ver * 20;
+      else if (/^gemini-.*flash/.test(id) && !/omni/.test(id)) s = 600_000 + ver * 20;
+      else if (id === "gemini-pro-latest") s = 550_000;
+      else if (id.startsWith("gemini-")) s = 400_000 + ver * 20;
+      if (s > 0) scored.push({ id, s });
+    }
+    scored.sort((a, b) => b.s - a.s || a.id.localeCompare(b.id));
+    const list = [];
+    for (const item of scored) if (!list.includes(item.id)) list.push(item.id);
+    for (const fb of ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.5-flash-lite"]) {
+      if (!list.includes(fb)) list.push(fb);
+    }
+    return list.slice(0, 6);
+  }
+
+  async function runDirectTabGemini(jpegDataUrl) {
+    if (tabCachedModels.length === 0) {
+      let names = [];
+      try {
+        const lr = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(
+            tabScopedGeminiKey
+          )}`
+        );
+        if (lr.ok) {
+          const ld = await lr.json();
+          names = (ld.models || [])
+            .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
+            .map((m) => m.name);
+        }
+      } catch {
+        // Fallback cleanly to latest aliases
+      }
+      tabCachedModels = rankModelsLocal(names);
+    }
+
+    const base64 = jpegDataUrl.replace(/^data:[^;]+;base64,/, "");
+    const body = JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: OCR_PROMPT },
+            { inline_data: { mime_type: "image/jpeg", data: base64 } },
+          ],
+        },
+      ],
+    });
+
+    let lastMsg = "Could not transcribe image using your Gemini API key.";
+    for (const model of tabCachedModels) {
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          model
+        )}:generateContent?key=${encodeURIComponent(tabScopedGeminiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+        }
+      );
+
+      if (resp.ok) {
+        const data = await resp.json();
+        return (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+      }
+      if (resp.status === 401 || resp.status === 403) {
+        throw new Error(
+          "Your Gemini API key was rejected by Google (401/403). Double-check the key in this tab."
+        );
+      }
+      if (resp.status === 429) {
+        lastMsg = "Your Gemini API key hit its per-minute rate limit (429). Wait 30 seconds and retry.";
+      }
+    }
+    throw new Error(lastMsg);
+  }
+
+  async function runServerFreeAi(jpegDataUrl) {
+    const base64 = jpegDataUrl.replace(/^data:[^;]+;base64,/, "");
+    const resp = await fetch("/api/ocr", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ imageBase64: base64, mimeType: "image/jpeg" }),
+    });
+
+    const data = await resp.json().catch(() => ({}));
+    if (typeof data.remaining === "number") {
+      state.remainingFree = data.remaining;
+      state.dailyLimit = Number(data.dailyLimit) || state.dailyLimit;
+      updateQuotaUi();
+    }
+
+    if (!resp.ok) {
+      const err = new Error(data.error || `AI Vision server returned error (${resp.status}).`);
+      err.code = data.code || (resp.status === 429 ? "QUOTA_EXCEEDED" : "");
+      throw err;
+    }
+    return String(data.text || "").trim();
+  }
+
+  async function runVisionForItem(dataUrl) {
+    const compressedUrl = await preprocessCanvas(dataUrl, {
+      boostInk: elChkBoostInk.checked,
+      upscale2x: false,
+      maxSide: 1600,
+      outputMime: "image/jpeg",
+    });
+
+    if (tabScopedGeminiKey) {
+      return await runDirectTabGemini(compressedUrl);
+    }
+    return await runServerFreeAi(compressedUrl);
+  }
+
+  function updateOutputStats() {
+    const val = elOutput.value || "";
+    const lines = val ? val.split(/\r?\n/).length : 0;
+    elOutputMeta.textContent = `${val.length} chars • ${lines} lines`;
+  }
+
+  elOutput.addEventListener("input", updateOutputStats);
+
+  elBtnRunOcr.addEventListener("click", async () => {
+    if (state.isProcessing) return;
+    clearAlert();
+
+    if (state.queue.length === 0) {
+      showFriendlyAlert(
+        "Your queue is empty! Add photos, paste a screenshot (Ctrl+V), or load a PDF first.",
+        "warn",
+        [
+          { label: "Add Images", primary: true, onClick: () => elFileImages.click() },
+          { label: "Load PDF", onClick: () => elFilePdf.click() },
+        ]
+      );
+      return;
+    }
+
+    state.isProcessing = true;
+    elBtnRunOcr.disabled = true;
+    const chunks = [];
+    const total = state.queue.length;
+    let firstErr = null;
+
+    try {
+      for (let i = 0; i < total; i++) {
+        const item = state.queue[i];
+        setProgress(
+          true,
+          Math.round(((i + 0.5) / total) * 100),
+          `Extracting text (${i + 1}/${total}): ${item.name}`
+        );
+        try {
+          const text =
+            state.engine === "vision"
+              ? await runVisionForItem(item.dataUrl)
+              : await runStandardTesseract(item.dataUrl, item.name);
+
+          if (text) {
+            if (elChkPageLabels.checked) {
+              chunks.push(`===== ${item.name} =====\n${text}`);
+            } else {
+              chunks.push(text);
+            }
+          }
+        } catch (err) {
+          firstErr = err;
+          break;
+        }
+      }
+
+      if (chunks.length > 0) {
+        elOutput.value = chunks.join("\n\n");
+        updateOutputStats();
+        try {
+          await navigator.clipboard.writeText(elOutput.value);
+        } catch {
+          // Clipboard write optional if focus was lost
+        }
+      }
+
+      if (firstErr) {
+        const actions = [
+          {
+            label: "Use Unlimited Offline Print",
+            primary: true,
+            onClick: () => {
+              setEngine("standard");
+              clearAlert();
+            },
+          },
+        ];
+        if (!tabScopedGeminiKey) {
+          actions.push({
+            label: "Paste My Key (This Tab Only)",
+            onClick: () => {
+              setEngine("vision");
+              elByokInput.focus();
+            },
+          });
+        }
+        showFriendlyAlert(firstErr.message, "error", actions);
+      } else if (chunks.length === 0) {
+        showFriendlyAlert(
+          state.engine === "standard"
+            ? "No readable printed text found. For handwritten notebook notes, switch engine to AI Vision!"
+            : "No readable text found in the uploaded image(s).",
+          "warn",
+          state.engine === "standard"
+            ? [
+                {
+                  label: "Try AI Vision (Handwriting)",
+                  primary: true,
+                  onClick: () => {
+                    setEngine("vision");
+                    clearAlert();
+                  },
+                },
+              ]
+            : []
+        );
+      }
+    } finally {
+      state.isProcessing = false;
+      elBtnRunOcr.disabled = false;
+      setProgress(false, 0, "");
+    }
+  });
+
+  elBtnCleanText.addEventListener("click", () => {
+    const cleaned = (elOutput.value || "")
+      .replace(/[ \t]+\n/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    elOutput.value = cleaned;
+    updateOutputStats();
+  });
+
+  elBtnCopyOutput.addEventListener("click", async () => {
+    if (!elOutput.value.trim()) return;
+    try {
+      await navigator.clipboard.writeText(elOutput.value);
+      elBtnCopyOutput.textContent = "Copied!";
+      setTimeout(() => (elBtnCopyOutput.textContent = "Copy All"), 1400);
+    } catch {
+      elOutput.select();
+      document.execCommand("copy");
+    }
+  });
+
+  elBtnDownloadTxt.addEventListener("click", () => {
+    const content = elOutput.value || "";
+    if (!content.trim()) return;
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `mlpocr-extracted-${new Date().toISOString().slice(0, 10)}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  updateQueueUi();
+  refreshHealth();
+})();

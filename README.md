@@ -13,7 +13,7 @@
 
 Extract text from **multi-page slides, scrolling web documents, local PDFs, image batches, and handwritten notebook scans** — 100% free, zero API keys, zero telemetry, with coordinate-aligned output auto-copied straight to your Clipboard.
 
-[Downloads & Release History](DOWNLOADS.md) • [All GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases) • [Privacy Policy](PRIVACY.md) • [Terms of Service](TERMS.md) • [Changelog](CHANGELOG.md) • [User Guide](GUIDE.md)
+[Web App (`rahool.me`)](https://rahool.me) • [Downloads & Release History](DOWNLOADS.md) • [All GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases) • [Privacy Policy](PRIVACY.md) • [Terms of Service](TERMS.md) • [Changelog](CHANGELOG.md) • [User Guide](GUIDE.md)
 
 </div>
 
@@ -82,6 +82,10 @@ multi-page-ocr/
 ├── app-icon.ico                 # Subtle custom Windows app icon
 ├── tests/
 │   └── ocr.test.ps1             # Automated syntax, WPF XAML, OCR & watermark filter tests
+├── web/                         # MLPocr Web Edition + Cloudflare Pages Functions (rahool.me)
+│   ├── index.html               # Client-side Print/PDF OCR + AI Vision + App Downloads
+│   ├── functions/api/{ocr,health}.js  # Secret GEMINI_API_KEY proxy & daily IP quota
+│   └── assets/{css/style.css,js/ocr-web.js,js/site.js,favicon.svg}
 ├── android/                     # Native Kotlin + Jetpack Compose Android app
 │   ├── app/build.gradle.kts     # minSdk 26, R8 minify, RSA release signing & per-ABI splits
 │   ├── gradle/libs.versions.toml

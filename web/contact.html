@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact &amp; Support — MLPocr | rahool.me</title>
+  <meta
+    name="description"
+    content="Contact the creator of MLPocr (rahool.me) for bug reports, Android APK/Windows feedback, privacy inquiries, or feature suggestions."
+  />
+  <link rel="canonical" href="https://rahool.me/contact.html" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <img src="/assets/favicon.svg" alt="MLPocr Logo" width="34" height="34" />
+        <span>MLPocr <span class="brand-sub">rahool.me • Contact &amp; Support</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="/">OCR Tool</a>
+        <a href="/#downloads">Apps</a>
+        <a href="/guide.html">Guides</a>
+        <a href="/about.html">About</a>
+        <a href="/privacy.html">Privacy</a>
+        <button id="btnTheme" type="button" class="btn btn-sm">Theme: Auto</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container" style="padding-top: 24px;">
+    <section class="card prose">
+      <h1>Contact &amp; Support</h1>
+      <p>
+        Need help with <strong>MLPocr Web (rahool.me)</strong>, the Windows desktop installer, or the Android APKs? Reach out through any of the official channels below:
+      </p>
+
+      <div class="cards-grid" style="margin: 16px 0;">
+        <div class="mini-card">
+          <div>
+            <h3>GitHub Issues (Fastest Bug Reports)</h3>
+            <p>Report OCR edge cases, request features, or verify release checksums directly on the official repository.</p>
+          </div>
+          <a class="btn btn-primary btn-sm" href="https://github.com/rawh00l/multi-page-screen-ocr/issues" target="_blank" rel="noopener">Open GitHub Issues ↗</a>
+        </div>
+
+        <div class="mini-card">
+          <div>
+            <h3>Email Support</h3>
+            <p>For privacy inquiries, AdSense/advertising notices, or direct feedback, email: <strong>support@rahool.me</strong> (or reach via GitHub profile <code>@rawh00l</code>).</p>
+          </div>
+          <a class="btn btn-sm" href="mailto:support@rahool.me?subject=MLPocr%20Feedback%20(rahool.me)">Send Email</a>
+        </div>
+      </div>
+
+      <h2>Quick Message Composer</h2>
+      <p>Compose a structured bug report or feedback note to open in your email client or copy cleanly:</p>
+      <div style="display: grid; gap: 10px; max-width: 640px;">
+        <input id="contactSubject" type="text" class="input" placeholder="Topic (e.g., Handwriting OCR feedback / APK question)" />
+        <textarea id="contactBody" class="output-area" style="min-height: 120px;" placeholder="Describe your device/browser and what happened..."></textarea>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button id="btnSendContactMail" type="button" class="btn btn-primary">Open in Email App</button>
+          <a href="https://github.com/rawh00l/multi-page-screen-ocr/issues/new" target="_blank" rel="noopener" class="btn">Submit on GitHub Instead</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div><strong>MLPocr • rahool.me</strong></div>
+      <div class="footer-links">
+        <a href="/">Home</a>
+        <a href="/guide.html">Guides</a>
+        <a href="/about.html">About</a>
+        <a href="/contact.html">Contact</a>
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="/terms.html">Terms</a>
+      </div>
+    </div>
+  </footer>
+  <script src="/assets/js/site.js" defer></script>
+  <script defer>
+    window.addEventListener("DOMContentLoaded", function () {
+      const btn = document.getElementById("btnSendContactMail");
+      if (!btn) return;
+      btn.addEventListener("click", function () {
+        const sub = encodeURIComponent(document.getElementById("contactSubject").value.trim() || "MLPocr Feedback");
+        const body = encodeURIComponent(document.getElementById("contactBody").value.trim());
+        window.location.href = `mailto:support@rahool.me?subject=${sub}&body=${body}`;
+      });
+    });
+  </script>
+</body>
+</html>

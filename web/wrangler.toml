@@ -1,0 +1,13 @@
+name = "mlpocr-web"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "."
+
+# Deploy via Cloudflare Pages:
+# 1. Connect GitHub repo rawh00l/multi-page-screen-ocr with Root Directory = "web"
+# 2. Add Encrypted Environment Variable in Cloudflare Dashboard:
+#      GEMINI_API_KEY = <your Gemini API key>
+#    Optional overrides:
+#      FREE_DAILY_LIMIT = "5"
+#      TURNSTILE_SECRET_KEY = <optional anti-bot secret>
+# 3. Optional KV Namespace Binding for strict global daily per-IP counting:
+#      Variable name: RATE_LIMIT_KV

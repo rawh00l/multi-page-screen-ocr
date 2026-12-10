@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OCR Guides &amp; Handwriting Scanning Tutorials — MLPocr | rahool.me</title>
+  <meta
+    name="description"
+    content="Practical step-by-step guides on extracting text from handwritten notebook photos, batch-converting multi-page PDFs, and automating screen capture on Windows and Android."
+  />
+  <link rel="canonical" href="https://rahool.me/guide.html" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <img src="/assets/favicon.svg" alt="MLPocr Logo" width="34" height="34" />
+        <span>MLPocr <span class="brand-sub">rahool.me • Guides &amp; Tutorials</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="/">OCR Tool</a>
+        <a href="/#downloads">Apps</a>
+        <a href="/guide.html" class="active">Guides</a>
+        <a href="/about.html">About</a>
+        <a href="/privacy.html">Privacy</a>
+        <button id="btnTheme" type="button" class="btn btn-sm">Theme: Auto</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container" style="padding-top: 24px;">
+    <article class="card prose">
+      <h1>OCR Guides, Handwriting Tips &amp; Workflow Playbooks</h1>
+      <p>
+        Whether you are digitizing university lecture notes, copying formulas from a textbook PDF, or capturing 40 slides during an online workshop, using the right preprocessing and OCR engine makes a dramatic difference in accuracy.
+      </p>
+
+      <h2>1. How to Extract Clean Text from Handwritten Notebook Photos</h2>
+      <p>
+        Standard optical character recognition works by matching sharp grid glyphs against printed fonts (Arial, Times New Roman, etc.). Cursive handwriting connects letters unpredictably and tilts across ruled lines, which is why classical OCR often turns handwritten words into random punctuation or single characters.
+      </p>
+      <ul>
+        <li><strong>Use AI Vision Mode:</strong> On <a href="/">MLPocr Web</a> as well as the Windows and Android apps, switch the engine to <strong>AI Vision (Handwriting)</strong>. Vision-language models examine full words and mathematical context simultaneously rather than isolated letters.</li>
+        <li><strong>Capture Even Overhead Lighting:</strong> Shadows cast by your phone across the middle of a page lower contrast dramatically. Keep <strong>Boost faded ink &amp; shadows</strong> checked so MLPocr normalizes background paper illumination first.</li>
+        <li><strong>Mind Orientation:</strong> Avoid tilted 45-degree desk angles; shoot directly above the notebook so line breaks stay crisp.</li>
+      </ul>
+
+      <h2>2. Batch-Converting Multi-Page PDFs Without Uploading Sensitive Files</h2>
+      <p>
+        Scanned PDFs (like question banks, receipts, or non-selectable lecture handouts) store flat images instead of text layers. Traditional cloud converters force you to upload an entire 50 MB PDF to a third-party server before extracting anything.
+      </p>
+      <p>
+        In MLPocr's <strong>Standard (Offline Print &amp; PDF)</strong> engine, PDF pages are rendered directly inside your own device's memory using client-side <code>PDF.js</code> on web, <code>Windows.Data.Pdf</code> on Windows, and <code>PdfRenderer</code> on Android. Only pixels stay in RAM while text is extracted — making it fast, unlimited, and genuinely private.
+      </p>
+
+      <h2>3. Web Editor vs. Native Desktop &amp; Android Apps</h2>
+      <p>
+        Use the <a href="/">rahool.me Web Tool</a> whenever you need quick text extraction from clipboard screenshots (<code>Ctrl+V</code>), PDFs, or occasional handwriting photos without installing anything.
+      </p>
+      <p>
+        Install the free <a href="/#downloads">MLPocr Windows or Android app</a> when you need:
+      </p>
+      <ul>
+        <li><strong>Auto-Slide Capture (Windows):</strong> Drag a box over an e-book or presentation deck, set <em>Auto-detect end</em>, and let MLPocr press Page Down, capture, skip duplicates, and copy every slide automatically.</li>
+        <li><strong>Floating Capture Bubble (Android):</strong> Keep a tiny movable pill floating above any reader app with <em>Area Crop</em> and auto-interval capture so you never switch apps back and forth.</li>
+        <li><strong>Local Ollama AI Support:</strong> Run private multimodal vision models like <code>llama3.2-vision</code> on your own PC/LAN with zero cloud API calls.</li>
+      </ul>
+
+      <h2>4. Keeping Your Optional API Key 100% Safe</h2>
+      <p>
+        When using your own Google AI Studio Gemini key on <strong>rahool.me</strong>, MLPocr intentionally avoids <code>localStorage</code> and server storage. Your key lives strictly inside an ephemeral JavaScript variable in that single open browser tab, calls Google directly, and disappears permanently when the tab closes.
+      </p>
+      <p style="margin-top: 18px;">
+        Ready to try it? <a href="/" class="btn btn-primary btn-sm">Open MLPocr Tool →</a>
+      </p>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div><strong>MLPocr • rahool.me</strong></div>
+      <div class="footer-links">
+        <a href="/">Home</a>
+        <a href="/guide.html">Guides</a>
+        <a href="/about.html">About</a>
+        <a href="/contact.html">Contact</a>
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="/terms.html">Terms</a>
+      </div>
+    </div>
+  </footer>
+  <script src="/assets/js/site.js" defer></script>
+</body>
+</html>

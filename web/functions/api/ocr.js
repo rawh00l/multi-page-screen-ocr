@@ -1,0 +1,296 @@
+/**
+ * Cloudflare Pages Function: /api/ocr
+ *
+ * Runs Handwriting / AI Vision OCR using the site owner's single server-side
+ * GEMINI_API_KEY secret (never sent to or readable by the browser).
+ * Security controls:
+ *  - Fixed server-side OCR prompt (cannot be repurposed for general chat).
+ *  - Per-IP UTC daily rate limit (default 5 scans/day via RATE_LIMIT_KV or Cache API).
+ *  - Image-only MIME whitelist + max payload size guard.
+ *  - Dynamic Gemini ListModels auto-selection + failover across Flash models.
+ */
+
+const OCR_PROMPT =
+  "Transcribe all text in this image verbatim, including cursive and handwritten notes. Preserve line breaks. Output ONLY the extracted text with no commentary or markdown code fences.";
+
+const ALLOWED_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MAX_BASE64_CHARS = 8_500_000; // ~6.3 MB decoded binary image max
+const MODEL_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+
+let cachedModels = null;
+let cachedModelsAt = 0;
+
+function jsonResponse(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+function getClientIp(request) {
+  return (
+    request.headers.get("CF-Connecting-IP") ||
+    request.headers.get("X-Forwarded-For")?.split(",")[0]?.trim() ||
+    "0.0.0.0"
+  );
+}
+
+function getUtcDayKey(ip) {
+  const day = new Date().toISOString().slice(0, 10);
+  return `rl:${day}:${ip}`;
+}
+
+async function readDailyCount(env, key) {
+  if (env.RATE_LIMIT_KV) {
+    const raw = await env.RATE_LIMIT_KV.get(key);
+    return raw ? parseInt(raw, 10) || 0 : 0;
+  }
+  const cache = caches.default;
+  const cacheReq = new Request(`https://rate-limit.internal/${encodeURIComponent(key)}`);
+  const hit = await cache.match(cacheReq);
+  if (!hit) return 0;
+  const val = parseInt(await hit.text(), 10);
+  return Number.isFinite(val) ? val : 0;
+}
+
+async function writeDailyCount(env, key, nextCount) {
+  if (env.RATE_LIMIT_KV) {
+    await env.RATE_LIMIT_KV.put(key, String(nextCount), { expirationTtl: 90000 });
+    return;
+  }
+  const cache = caches.default;
+  const cacheReq = new Request(`https://rate-limit.internal/${encodeURIComponent(key)}`);
+  await cache.put(
+    cacheReq,
+    new Response(String(nextCount), {
+      headers: { "Cache-Control": "max-age=86400" },
+    })
+  );
+}
+
+export function rankGeminiModels(availableIds) {
+  const excluded =
+    /(-tts|-image|nano-banana|lyria|robotics|computer-use|deep-research|transcribe|antigravity|embedding|aqa|imagen|veo)/i;
+  const scored = [];
+
+  for (const rawId of availableIds || []) {
+    if (!rawId) continue;
+    const id = String(rawId).replace(/^models\//, "").trim().toLowerCase();
+    if (!id || excluded.test(id) || !/^(gemini|gemma)/.test(id)) continue;
+
+    let verScore = 0;
+    const verMatch = id.match(/(\d+)(?:\.(\d+))?/);
+    if (verMatch) {
+      verScore = parseInt(verMatch[1], 10) * 100 + (verMatch[2] ? parseInt(verMatch[2], 10) : 0);
+    }
+
+    let score = 0;
+    if (id === "gemini-flash-lite-latest") score = 1_000_000;
+    else if (id === "gemini-flash-latest") score = 990_000;
+    else if (/^gemini-.*flash-lite/.test(id) && !/(preview|omni)/.test(id))
+      score = 800_000 + verScore * 20 + 5;
+    else if (/^gemini-.*flash/.test(id) && !/(preview|omni)/.test(id))
+      score = 800_000 + verScore * 20;
+    else if (/^gemini-.*flash/.test(id) && !/omni/.test(id))
+      score = 600_000 + verScore * 20;
+    else if (id === "gemini-pro-latest") score = 550_000;
+    else if (/^gemini-.*pro/.test(id) && !/preview/.test(id))
+      score = 500_000 + verScore * 20;
+    else if (id.startsWith("gemini-")) score = 400_000 + verScore * 20;
+    else if (id.startsWith("gemma-")) score = 200_000 + verScore * 20;
+
+    if (score > 0) scored.push({ id, score });
+  }
+
+  scored.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  const unique = [];
+  for (const item of scored) {
+    if (!unique.includes(item.id)) unique.push(item.id);
+  }
+  for (const fb of [
+    "gemini-flash-lite-latest",
+    "gemini-flash-latest",
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash",
+  ]) {
+    if (!unique.includes(fb)) unique.push(fb);
+  }
+  return unique.slice(0, 6);
+}
+
+async function resolveCandidateModels(apiKey) {
+  const now = Date.now();
+  if (cachedModels && now - cachedModelsAt < MODEL_CACHE_TTL_MS) {
+    return cachedModels;
+  }
+
+  let discovered = [];
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+    );
+    if (res.ok) {
+      const data = await res.json();
+      discovered = (data.models || [])
+        .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
+        .map((m) => m.name);
+    }
+  } catch {
+    // Fall back gracefully to ranked defaults below
+  }
+
+  cachedModels = rankGeminiModels(discovered);
+  cachedModelsAt = now;
+  return cachedModels;
+}
+
+async function verifyTurnstile(secret, token, ip) {
+  const form = new URLSearchParams();
+  form.set("secret", secret);
+  form.set("response", token);
+  form.set("remoteip", ip);
+
+  const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    method: "POST",
+    body: form,
+  });
+  if (!res.ok) return false;
+  const data = await res.json();
+  return Boolean(data.success);
+}
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+
+  const apiKey = (env.GEMINI_API_KEY || "").trim();
+  if (!apiKey) {
+    return jsonResponse(
+      {
+        error:
+          "Free server AI Vision is not configured yet on this deployment. You can still use Unlimited Printed/PDF OCR, or paste your own Gemini API key (stays in this tab only).",
+        code: "SERVER_KEY_MISSING",
+      },
+      503
+    );
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: "Invalid JSON request body." }, 400);
+  }
+
+  const imageBase64 = String(body?.imageBase64 || "").replace(/^data:[^;]+;base64,/, "").trim();
+  const mimeType = String(body?.mimeType || "image/jpeg").trim().toLowerCase();
+
+  if (!imageBase64 || !ALLOWED_MIMES.has(mimeType)) {
+    return jsonResponse({ error: "Please upload a valid PNG, JPG, or WebP image." }, 400);
+  }
+  if (imageBase64.length > MAX_BASE64_CHARS) {
+    return jsonResponse(
+      { error: "Image is too large for web upload. Try cropping or reducing resolution." },
+      413
+    );
+  }
+
+  const ip = getClientIp(request);
+
+  if (env.TURNSTILE_SECRET_KEY) {
+    const token = String(body?.turnstileToken || "");
+    if (!token || !(await verifyTurnstile(env.TURNSTILE_SECRET_KEY, token, ip))) {
+      return jsonResponse(
+        { error: "Human verification failed or expired. Please refresh and try again." },
+        403
+      );
+    }
+  }
+
+  const dailyLimit = Math.max(1, parseInt(env.FREE_DAILY_LIMIT || "5", 10) || 5);
+  const key = getUtcDayKey(ip);
+  const currentCount = await readDailyCount(env, key);
+
+  if (currentCount >= dailyLimit) {
+    return jsonResponse(
+      {
+        error: `Daily free Handwriting AI limit reached (${dailyLimit} scans/day). Paste your own Gemini API key (kept only in this browser tab) or install the MLPocr Windows/Android app for unlimited batches.`,
+        code: "QUOTA_EXCEEDED",
+        dailyLimit,
+        remaining: 0,
+      },
+      429
+    );
+  }
+
+  const models = await resolveCandidateModels(apiKey);
+  const payload = JSON.stringify({
+    contents: [
+      {
+        parts: [
+          { text: OCR_PROMPT },
+          { inline_data: { mime_type: mimeType, data: imageBase64 } },
+        ],
+      },
+    ],
+  });
+
+  let lastStatus = 502;
+  let lastMessage = "AI Vision service is temporarily busy. Please try again in a moment.";
+
+  for (const model of models) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    try {
+      const resp = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload,
+      });
+
+      if (resp.ok) {
+        const data = await resp.json();
+        const text = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+        const nextCount = currentCount + 1;
+        await writeDailyCount(env, key, nextCount);
+        return jsonResponse({
+          text,
+          modelUsed: model,
+          dailyLimit,
+          remaining: Math.max(0, dailyLimit - nextCount),
+        });
+      }
+
+      lastStatus = resp.status;
+      const errJson = await resp.json().catch(() => null);
+      const rawMsg = errJson?.error?.message || "";
+      if (resp.status === 429) {
+        lastMessage =
+          "Free AI server capacity is temporarily busy. Wait a minute, switch to Unlimited Printed/PDF OCR, or use your own Gemini key in this tab.";
+      } else if (resp.status === 503) {
+        lastMessage = "AI Vision servers are briefly overloaded. Retrying shortly usually works.";
+      } else if (resp.status === 401 || resp.status === 403) {
+        lastMessage =
+          "Server AI key was declined by Google. Please notify the site owner or enter your own Gemini key for this tab.";
+      } else if (rawMsg) {
+        lastMessage = "AI Vision could not process this image cleanly right now.";
+      }
+    } catch {
+      lastStatus = 502;
+      lastMessage = "Could not reach AI Vision servers. Please check your connection and retry.";
+    }
+  }
+
+  return jsonResponse(
+    {
+      error: lastMessage,
+      dailyLimit,
+      remaining: Math.max(0, dailyLimit - currentCount),
+    },
+    lastStatus >= 400 && lastStatus < 600 ? lastStatus : 502
+  );
+}
