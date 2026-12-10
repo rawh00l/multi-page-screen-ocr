@@ -343,48 +343,31 @@
   });
 
   if (elBtnLoadSample) {
-    elBtnLoadSample.addEventListener("click", () => {
+    elBtnLoadSample.addEventListener("click", async () => {
       clearAlert();
+      try {
+        const resp = await fetch("/assets/img/sample-handwriting.webp");
+        if (!resp.ok) throw new Error("Sample unavailable");
+        const blob = await resp.blob();
+        const entry = await loadImageFromFile(blob, "sample-handwriting-note.webp");
+        state.queue.push(entry);
+        updateQueueUi();
+        return;
+      } catch {
+        // Fallback canvas if offline without cached asset
+      }
       const canvas = document.createElement("canvas");
       canvas.width = 960;
       canvas.height = 620;
       const ctx = canvas.getContext("2d");
       ctx.fillStyle = "#faf7ef";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // Subtle ruled paper lines
-      ctx.strokeStyle = "rgba(59, 130, 246, 0.22)";
-      ctx.lineWidth = 1.5;
-      for (let y = 96; y < 580; y += 54) {
-        ctx.beginPath();
-        ctx.moveTo(64, y);
-        ctx.lineTo(896, y);
-        ctx.stroke();
-      }
-
-      ctx.fillStyle = "#b91c1c";
-      ctx.font = "bold 34px Georgia, serif";
-      ctx.fillText("Calculus — Function Notes", 84, 78);
-
       ctx.fillStyle = "#1e3a8a";
       ctx.font = "28px Segoe Print, Georgia, serif";
-      const lines = [
-        "(1) Introduction of function",
-        "(2) Even / Odd function",
-        "(3) Periodic function",
-        "(4) Composition of function",
-        "(5) Real value function -> Domain & Range",
-        "(6) One-One function (Injection)",
-        "(7) Onto function (Surjection)",
-        "(8) Bijective & Inverse function",
-      ];
-      lines.forEach((line, idx) => {
-        ctx.fillText(line, 92, 138 + idx * 54);
-      });
-
+      ctx.fillText("Hello loverlies! Sample handwriting note.", 72, 140);
       state.queue.push({
         id: `sample-${Date.now()}`,
-        name: "sample-calculus-notes.png",
+        name: "sample-handwriting-note.png",
         dataUrl: canvas.toDataURL("image/png"),
         width: canvas.width,
         height: canvas.height,

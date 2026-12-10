@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.7.0"
+$script:AppVersion = "1.7.1"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $script:PendingUpdateRelease = $null
@@ -466,22 +466,26 @@ function Select-ScreenRegion {
       </Grid>
     </Border>
 
-    <!-- Bottom Status & Actions -->
-    <Border Grid.Row="5" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="0,1,0,0" Padding="16,10">
-      <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*"/>
-          <ColumnDefinition Width="Auto"/>
-        </Grid.ColumnDefinitions>
-        <TextBlock x:Name="LblStatus" Text="Ready. Select your PDF/slide area, configure pages, and click Start Auto-Capture."
-                   VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12.5" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-        <StackPanel Grid.Column="1" Orientation="Horizontal">
-          <Button x:Name="BtnCleanText" Content="Clean Formatting" Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
-          <Button x:Name="BtnClearText" Content="Clear Text" Style="{StaticResource BtnDanger}" Margin="0,0,8,0"/>
-          <Button x:Name="BtnCopyAll" Content="Copy All Text" Style="{StaticResource BtnDark}" Margin="0,0,8,0"/>
-          <Button x:Name="BtnSaveTxt" Content="Save .txt..." Style="{StaticResource BtnBase}"/>
-        </StackPanel>
-      </Grid>
+    <!-- Bottom Status, Animated Progress & Actions -->
+    <Border Grid.Row="5" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="0,1,0,0">
+      <StackPanel>
+        <ProgressBar x:Name="PbOcrProgress" Height="4" Minimum="0" Maximum="100" Value="0"
+                     Foreground="#0078D4" Background="Transparent" BorderThickness="0" Visibility="Collapsed"/>
+        <Grid Margin="16,10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <TextBlock x:Name="LblStatus" Text="Ready. Select your PDF/slide area, configure pages, and click Start Auto-Capture."
+                     VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12.5" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+          <StackPanel Grid.Column="1" Orientation="Horizontal">
+            <Button x:Name="BtnCleanText" Content="Clean Formatting" Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
+            <Button x:Name="BtnClearText" Content="Clear Text" Style="{StaticResource BtnDanger}" Margin="0,0,8,0"/>
+            <Button x:Name="BtnCopyAll" Content="Copy All Text" Style="{StaticResource BtnDark}" Margin="0,0,8,0"/>
+            <Button x:Name="BtnSaveTxt" Content="Save .txt..." Style="{StaticResource BtnBase}"/>
+          </StackPanel>
+        </Grid>
+      </StackPanel>
     </Border>
   </Grid>
 </Window>
@@ -538,6 +542,7 @@ $ChkAppendMode    = $window.FindName("ChkAppendMode")
 $BtnOpenCaptures  = $window.FindName("BtnOpenCaptures")
 $LblStats         = $window.FindName("LblStats")
 $TxtOut           = $window.FindName("TxtOut")
+$PbOcrProgress    = $window.FindName("PbOcrProgress")
 $LblStatus        = $window.FindName("LblStatus")
 $BtnCleanText     = $window.FindName("BtnCleanText")
 $BtnClearText     = $window.FindName("BtnClearText")
@@ -801,6 +806,67 @@ function Clear-QueueInternal {
     Update-QueueUI
 }
 
+function Set-ExtractingProgressState {
+    param(
+        [bool]$Active,
+        [bool]$Indeterminate = $false,
+        [double]$Percent = 0,
+        [string]$Status = ""
+    )
+    if ($PbOcrProgress) {
+        $PbOcrProgress.Visibility = if ($Active) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        $PbOcrProgress.IsIndeterminate = $Indeterminate
+        if (-not $Indeterminate) { $PbOcrProgress.Value = [Math]::Max(0, [Math]::Min(100, $Percent)) }
+    }
+    $BtnRunQueue.IsEnabled = (-not $Active)
+    $BtnAutoCapture.IsEnabled = (-not $Active)
+    $BtnClearQueue.IsEnabled = (-not $Active)
+    $BtnRunQueue.Content = if ($Active) { "Extracting..." } else { "OCR Queue & Copy" }
+    if (-not [string]::IsNullOrEmpty($Status)) { $LblStatus.Text = $Status }
+    Pump-UI
+}
+
+function Invoke-VisionAsyncWithProgress {
+    param(
+        [System.Drawing.Bitmap]$Bitmap,
+        [string]$Provider,
+        [string]$ApiKey,
+        [string]$CustomEndpoint,
+        [string]$CustomModel,
+        [string]$StatusPrefix
+    )
+    $visionFile = Join-Path $PSScriptRoot "vision-ocr.ps1"
+    $bmpClone = New-Object System.Drawing.Bitmap($Bitmap)
+    $ps = [PowerShell]::Create()
+    try {
+        [void]$ps.AddScript({
+            param($VisionPath, $Bmp, $Prov, $Key, $Ep, $Model)
+            try {
+                . $VisionPath
+                return (Invoke-VisionOcrOnBitmap -Bitmap $Bmp -Provider $Prov -ApiKey $Key -CustomEndpoint $Ep -CustomModel $Model)
+            } finally {
+                if ($Bmp) { $Bmp.Dispose() }
+            }
+        }).AddArgument($visionFile).AddArgument($bmpClone).AddArgument($Provider).AddArgument($ApiKey).AddArgument($CustomEndpoint).AddArgument($CustomModel)
+
+        $handle = $ps.BeginInvoke()
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        while (-not $handle.IsCompleted) {
+            $elapsedSec = [Math]::Round($sw.Elapsed.TotalSeconds, 1)
+            $LblStatus.Text = "$StatusPrefix ($elapsedSec s)..."
+            Pump-UI
+            Start-Sleep -Milliseconds 30
+        }
+        $res = $ps.EndInvoke($handle)
+        if ($ps.HadErrors -and $ps.Streams.Error.Count -gt 0) {
+            throw $ps.Streams.Error[0].Exception
+        }
+        return ([string]($res | Select-Object -First 1))
+    } finally {
+        $ps.Dispose()
+    }
+}
+
 function Pump-UI {
     $frame = New-Object System.Windows.Threading.DispatcherFrame
     [System.Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvoke(
@@ -1004,12 +1070,13 @@ function Run-OcrOnQueue {
         $boost = [bool]$ChkBoostInk.IsChecked
         for ($i = 0; $i -lt $total; $i++) {
             $item = $script:Queue[$i]
+            $pct = [Math]::Round(($i / [double][Math]::Max(1, $total)) * 100)
             if ($useVision) {
-                $LblStatus.Text = "Running AI Vision OCR on $($item.Label) ($($i + 1)/$total)..."
+                $prefix = "Extracting with AI Vision ($($i + 1)/$total): $($item.Label)"
+                Set-ExtractingProgressState -Active:$true -Indeterminate:$true -Status "$prefix..."
             } else {
-                $LblStatus.Text = "Running Offline Print OCR on $($item.Label) ($($i + 1)/$total)..."
+                Set-ExtractingProgressState -Active:$true -Indeterminate:($total -eq 1) -Percent:$pct -Status "Extracting printed text ($($i + 1)/$total): $($item.Label)..."
             }
-            Pump-UI
             if ($sessionDir) {
                 $safeName = ($item.Label -replace "[^a-zA-Z0-9_-]", "_").Trim("_")
                 if ([string]::IsNullOrEmpty($safeName)) { $safeName = "page" }
@@ -1020,9 +1087,10 @@ function Run-OcrOnQueue {
                 } catch {}
             }
             if ($useVision) {
-                $text = Invoke-VisionOcrOnBitmap -Bitmap $item.Bitmap -Provider $script:VisionProvider -ApiKey $script:VisionApiKey -CustomEndpoint $script:VisionEndpoint -CustomModel $script:VisionModel
+                $text = Invoke-VisionAsyncWithProgress -Bitmap $item.Bitmap -Provider $script:VisionProvider -ApiKey $script:VisionApiKey -CustomEndpoint $script:VisionEndpoint -CustomModel $script:VisionModel -StatusPrefix $prefix
             } else {
                 $text = Invoke-OcrOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
+                Set-ExtractingProgressState -Active:$true -Indeterminate:$false -Percent:([Math]::Round((($i + 1) / [double]$total) * 100))
             }
             $rawPages += $text
         }
@@ -1083,6 +1151,8 @@ function Run-OcrOnQueue {
             "[$(Get-Date -Format s)] Run-OcrOnQueue: $($_.Exception.ToString())" | Add-Content -Path (Join-Path $script:ConfigDir "last-error.log") -Encoding UTF8
         } catch {}
         [System.Windows.MessageBox]::Show($window, $friendlyErr, "Could Not Complete OCR", "OK", "Warning") | Out-Null
+    } finally {
+        Set-ExtractingProgressState -Active:$false
     }
 }
 
@@ -1244,8 +1314,7 @@ $BtnLoadPdf.Add_Click({
     $dlg.Filter = "PDF Documents (*.pdf)|*.pdf"
     if ($dlg.ShowDialog() -eq "OK") {
         try {
-            $LblStatus.Text = "Rendering PDF pages from $([System.IO.Path]::GetFileName($dlg.FileName))..."
-            Pump-UI
+            Set-ExtractingProgressState -Active:$true -Indeterminate:$true -Status "Rendering PDF pages from $([System.IO.Path]::GetFileName($dlg.FileName))..."
             $pages = Convert-PdfToBitmaps -PdfPath $dlg.FileName -MaxPages 50
             if ($pages.Count -eq 0) {
                 $LblStatus.Text = "Could not render any pages from PDF."
@@ -1257,6 +1326,8 @@ $BtnLoadPdf.Add_Click({
         } catch {
             $LblStatus.Text = "PDF load failed: $($_.Exception.Message)"
             [System.Windows.MessageBox]::Show($window, "Could not render PDF: $($_.Exception.Message)", "PDF Error", "OK", "Warning") | Out-Null
+        } finally {
+            Set-ExtractingProgressState -Active:$false
         }
     }
     $dlg.Dispose()

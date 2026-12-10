@@ -2,6 +2,14 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.7.1] - 2026-12-10
+### Added & Improved
+- **Smooth Extracting Progress Animation (Windows — `MultiPageOCR.ps1`):**
+  - Added an animated `#0078D4` WPF `ProgressBar` (`PbOcrProgress`) plus `Extracting...` button state and live elapsed timer while PDF rendering or OCR runs.
+  - Moved Gemini/Ollama `Invoke-VisionOcrOnBitmap` calls onto a background `[PowerShell]` runspace (`Invoke-VisionAsyncWithProgress`) so the progress animation glides at 60fps without freezing the UI thread.
+- **Website Real Handwriting Specimen & App Feature Showcase (`rahool.me`):**
+  - Added real handwritten notebook photo + actual extracted transcription (`sample-handwriting.webp`) to the pure-white Before/After showcase and `"Try Sample Note"` 1-click button, plus detailed Windows & Android feature breakdowns.
+
 ## [1.7.0] - 2026-12-10
 ### Changed & Improved
 - **Obsidian Fluent Design Overhaul (Windows, Android & Web (`rahool.me`)):**

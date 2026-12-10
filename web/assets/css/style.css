@@ -692,6 +692,14 @@ html[data-theme="light"] .backdrop-band {
   padding-top: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
+.glass-features {
+  margin: 10px 0 0;
+  padding-left: 17px;
+  font-size: 0.83rem;
+  color: rgba(255, 255, 255, 0.78);
+  line-height: 1.5;
+}
+.glass-features li { margin-bottom: 5px; }
 
 /* Split Workflow + Pure White Contrast Showcase Stage (Inspired by More Games) */
 .split-band {
@@ -795,6 +803,15 @@ html[data-theme="light"] .backdrop-band {
   color: #b91c1c;
   text-decoration: underline;
   font-weight: 700;
+}
+.specimen-photo {
+  width: 100%;
+  max-height: 290px;
+  object-fit: contain;
+  border-radius: 10px;
+  display: block;
+  border: 1px solid rgba(128, 138, 156, 0.25);
+  background: #f5f2eb;
 }
 .extracted-clean {
   font-family: ui-monospace, Consolas, monospace;
