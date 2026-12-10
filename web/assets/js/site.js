@@ -99,19 +99,19 @@
     const linkEl = recEl.querySelector("[data-rec-link]");
 
     if (isAndroid && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.6.0 (ARM64)";
+      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.7.0 (ARM64)";
       subEl.textContent =
-        "Floating capture bubble over any reader app, custom area crop, ML Kit offline print OCR, and AI Vision (7.7 MB APK).";
+        "Obsidian Fluent UI, floating capture bubble over any reader app, area crop, ML Kit offline print OCR, and AI Vision (7.7 MB APK).";
       linkEl.href =
-        "https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.6.0/MultiPageScreenOCR-arm64-v8a.apk";
+        "https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.0/MultiPageScreenOCR-arm64-v8a.apk";
       linkEl.textContent = "Download APK (7.7 MB)";
     } else if (isWin && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for your Windows PC — MLPocr v1.6.0 Desktop";
+      titleEl.textContent = "Recommended for your Windows PC — MLPocr v1.7.0 Desktop";
       subEl.textContent =
-        "Auto-slide multi-page screen capture, region selection, clipboard paste, PDF queue, and offline Windows OCR (143 KB ZIP).";
+        "Obsidian Fluent UI, auto-slide multi-page screen capture, region selection, clipboard paste, PDF queue, and offline Windows OCR.";
       linkEl.href =
-        "https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.6.0/Multi-Page-Screen-OCR-win.zip";
-      linkEl.textContent = "Download Windows ZIP (143 KB)";
+        "https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.0/Multi-Page-Screen-OCR-win.zip";
+      linkEl.textContent = "Download Windows ZIP";
     }
   }
 })();

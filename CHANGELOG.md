@@ -2,6 +2,14 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.7.0] - 2026-12-10
+### Changed & Improved
+- **Obsidian Fluent Design Overhaul (Windows, Android & Web (`rahool.me`)):**
+  - Unified all three platforms around the **Obsidian (`#020202`) + Frosted Indigo-Slate (`#121622`) + Single Microsoft Fluent Blue (`#0078D4`)** visual language with clean pill controls, crisp hairline borders (`#273046`), and high-contrast light mode (`#F6F8FB`).
+  - Removed competing rainbow button colors in both Windows (`MultiPageOCR.ps1`) and Android (`MainScreen.kt`, `Color.kt`) and polished dialogs (`Show-AiVisionConfigDialog`, `Show-MissingVisionKeyPrompt`, `Show-FormattedDialog`) to match.
+- **Full-Page Handwriting AI Vision Fix (`vision-ocr.ps1` & `VisionOcrEngine.kt`):**
+  - Joined all non-thought response `parts` (`!thought`), set `generationConfig` (`temperature: 0.1`, `maxOutputTokens: 8192`), raised bitmap upload clarity to `2048px` (`92` JPEG quality), and updated prompt instructions to transcribe dense handwritten notebooks completely top to bottom without mid-page truncation.
+
 ## [1.6.0] - 2026-12-10
 ### Removed
 - **Removed Local `PP-OCRv5` ONNX Handwriting AI (Windows & Android):**

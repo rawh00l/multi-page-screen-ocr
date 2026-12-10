@@ -102,14 +102,15 @@ fun MainScreen(
     AppThemeMode.AUTO -> isSystemInDarkTheme()
   }
 
-  val bgColor = if (isDark) Color(0xFF0B1120) else Color(0xFFF1F5F9)
-  val cardColor = if (isDark) Color(0xFF1E293B) else Color.White
-  val textPrimary = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
-  val textHeading = if (isDark) Color(0xFF93C5FD) else Color(0xFF1E3A5F)
-  val textMuted = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
-  val borderColor = if (isDark) Color(0xFF334155) else Color(0xFFCBD5E1)
-  val badgeBg = if (isDark) Color(0xFF1E3A8A) else Color(0xFFEFF6FF)
-  val badgeFg = if (isDark) Color(0xFFDBEAFE) else Color(0xFF1E40AF)
+  val bgColor = if (isDark) Color(0xFF020202) else Color(0xFFF6F8FB)
+  val cardColor = if (isDark) Color(0xFF121622) else Color.White
+  val textPrimary = if (isDark) Color(0xFFFFFFFF) else Color(0xFF111419)
+  val textHeading = if (isDark) Color(0xFF60B5FF) else Color(0xFF0067B8)
+  val textMuted = if (isDark) Color(0xFF9CA3AF) else Color(0xFF526074)
+  val borderColor = if (isDark) Color(0xFF273046) else Color(0xFFD9E1EC)
+  val badgeBg = if (isDark) Color(0xFF0F2544) else Color(0xFFEAF3FC)
+  val badgeFg = if (isDark) Color(0xFF93C5FD) else Color(0xFF0067B8)
+  val brandBlue = Color(0xFF0078D4)
 
   var menuExpanded by remember { mutableStateOf(false) }
   var activeDialog by remember { mutableStateOf<InfoDialogType?>(null) }
@@ -203,15 +204,15 @@ fun MainScreen(
     topBar = {
       TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(
-          containerColor = Color(0xFF0F172A),
+          containerColor = Color(0xFF090B10),
           titleContentColor = Color.White
         ),
             title = {
           Column {
             Text("MLPocr", fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Text(
-              "v${BuildConfig.VERSION_NAME} • Offline Print & AI Vision OCR",
-              color = Color(0xFF94A3B8),
+              "v${BuildConfig.VERSION_NAME} • Print & AI Vision • rahool.me",
+              color = Color(0xFF9CA3AF),
               fontSize = 11.sp
             )
           }
@@ -310,10 +311,11 @@ fun MainScreen(
             }
             Button(
               onClick = { viewModel.openUpdateDownload(context, newRel.apkDownloadUrl ?: newRel.htmlUrl) },
-              contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-              shape = RoundedCornerShape(8.dp)
+              colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
+              contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+              shape = RoundedCornerShape(999.dp)
             ) {
-              Text("Update", fontSize = 12.sp)
+              Text("Update", fontSize = 12.sp, color = Color.White)
             }
           }
         }
@@ -323,7 +325,7 @@ fun MainScreen(
       Card(
         colors = CardDefaults.cardColors(containerColor = cardColor),
         border = BorderStroke(1.dp, borderColor),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
       ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -354,8 +356,9 @@ fun MainScreen(
               }
               OutlinedButton(
                 onClick = { startFloatingCaptureFlow(openAreaPicker = true) },
-                shape = RoundedCornerShape(8.dp),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, borderColor),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
               ) {
                 Text("Select Area", fontSize = 12.sp, color = textPrimary)
               }
@@ -393,8 +396,8 @@ fun MainScreen(
 
           Button(
             onClick = { startFloatingCaptureFlow(openAreaPicker = false) },
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
-            shape = RoundedCornerShape(8.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier.fillMaxWidth()
           ) {
             Text("Start Floating Capture Bubble", color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -406,7 +409,7 @@ fun MainScreen(
       Card(
         colors = CardDefaults.cardColors(containerColor = cardColor),
         border = BorderStroke(1.dp, borderColor),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
       ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -440,14 +443,16 @@ fun MainScreen(
                 )
               },
               modifier = Modifier.weight(1f),
-              shape = RoundedCornerShape(8.dp)
+              border = BorderStroke(1.dp, borderColor),
+              shape = RoundedCornerShape(999.dp)
             ) {
               Text("+ Pick Images", color = textPrimary)
             }
             OutlinedButton(
               onClick = { pdfPicker.launch(arrayOf("application/pdf")) },
               modifier = Modifier.weight(1f),
-              shape = RoundedCornerShape(8.dp)
+              border = BorderStroke(1.dp, borderColor),
+              shape = RoundedCornerShape(999.dp)
             ) {
               Text("+ Pick PDF", color = textPrimary)
             }
@@ -567,8 +572,9 @@ fun MainScreen(
                 )
                 OutlinedButton(
                   onClick = viewModel::openVisionDialog,
-                  shape = RoundedCornerShape(8.dp),
-                  contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                  border = BorderStroke(1.dp, borderColor),
+                  shape = RoundedCornerShape(999.dp),
+                  contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                 ) {
                   Text("Setup Key", fontSize = 11.5.sp, color = textPrimary)
                 }
@@ -607,16 +613,17 @@ fun MainScreen(
             Button(
               onClick = { viewModel.runBatchOcr(context) },
               enabled = uiState.pages.isNotEmpty() && !uiState.isProcessing,
-              colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
-              shape = RoundedCornerShape(8.dp),
+              colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
+              shape = RoundedCornerShape(999.dp),
               modifier = Modifier.weight(1f)
             ) {
-              Text("OCR Queue & Copy", color = Color.White)
+              Text("OCR Queue & Copy", color = Color.White, fontWeight = FontWeight.SemiBold)
             }
             OutlinedButton(
               onClick = viewModel::clearQueue,
               enabled = uiState.pages.isNotEmpty() && !uiState.isProcessing,
-              shape = RoundedCornerShape(8.dp)
+              border = BorderStroke(1.dp, borderColor),
+              shape = RoundedCornerShape(999.dp)
             ) {
               Text("Clear Queue", color = textPrimary)
             }
@@ -651,7 +658,7 @@ fun MainScreen(
       Card(
         colors = CardDefaults.cardColors(containerColor = cardColor),
         border = BorderStroke(1.dp, borderColor),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
       ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -690,16 +697,17 @@ fun MainScreen(
             Button(
               onClick = { viewModel.copyToClipboard(context) },
               enabled = uiState.outputText.isNotBlank(),
-              colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
-              shape = RoundedCornerShape(8.dp),
+              colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
+              shape = RoundedCornerShape(999.dp),
               modifier = Modifier.weight(1f)
             ) {
-              Text("Copy All", color = Color.White)
+              Text("Copy All", color = Color.White, fontWeight = FontWeight.SemiBold)
             }
             OutlinedButton(
               onClick = viewModel::cleanOutputText,
               enabled = uiState.outputText.isNotBlank(),
-              shape = RoundedCornerShape(8.dp)
+              border = BorderStroke(1.dp, borderColor),
+              shape = RoundedCornerShape(999.dp)
             ) {
               Text("Clean", color = textPrimary)
             }
@@ -707,7 +715,7 @@ fun MainScreen(
               onClick = viewModel::clearOutputText,
               enabled = uiState.outputText.isNotBlank(),
               border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
-              shape = RoundedCornerShape(8.dp)
+              shape = RoundedCornerShape(999.dp)
             ) {
               Text("Clear", color = Color(0xFFEF4444))
             }
@@ -724,7 +732,8 @@ fun MainScreen(
               },
               enabled = uiState.outputText.isNotBlank(),
               modifier = Modifier.weight(1f),
-              shape = RoundedCornerShape(8.dp)
+              border = BorderStroke(1.dp, borderColor),
+              shape = RoundedCornerShape(999.dp)
             ) {
               Text("Share", color = textPrimary)
             }
@@ -732,7 +741,8 @@ fun MainScreen(
               onClick = { saveTxtLauncher.launch("extracted-pages.txt") },
               enabled = uiState.outputText.isNotBlank(),
               modifier = Modifier.weight(1f),
-              shape = RoundedCornerShape(8.dp)
+              border = BorderStroke(1.dp, borderColor),
+              shape = RoundedCornerShape(999.dp)
             ) {
               Text("Save .txt", color = textPrimary)
             }

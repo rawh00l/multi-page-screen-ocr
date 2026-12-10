@@ -107,6 +107,26 @@ function Read-HttpErrorMessage {
     return [string]$Exception.Message
 }
 
+function Get-GeminiResponseText {
+    param($Resp)
+    try {
+        $parts = $Resp.candidates[0].content.parts
+        if ($parts) {
+            $chunks = @()
+            foreach ($p in $parts) {
+                if ($p.thought -eq $true) { continue }
+                if (-not [string]::IsNullOrEmpty($p.text)) {
+                    $chunks += [string]$p.text
+                }
+            }
+            if ($chunks.Count -gt 0) {
+                return ($chunks -join "").Trim()
+            }
+        }
+    } catch {}
+    return ([string]$Resp.candidates[0].content.parts[0].text).Trim()
+}
+
 # Optional AI Vision OCR helper (Google Gemini or Local Ollama / OpenAI-compatible)
 function Invoke-VisionOcrOnBitmap {
     param(
@@ -118,7 +138,7 @@ function Invoke-VisionOcrOnBitmap {
     )
     $w = $Bitmap.Width
     $h = $Bitmap.Height
-    $maxSide = 1600
+    $maxSide = 2048
     $scale = if ([Math]::Max($w, $h) -gt $maxSide) { $maxSide / [double][Math]::Max($w, $h) } else { 1.0 }
     $tw = [Math]::Max(1, [int]($w * $scale))
     $th = [Math]::Max(1, [int]($h * $scale))
@@ -145,7 +165,7 @@ function Invoke-VisionOcrOnBitmap {
     }
 
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $prompt = "Transcribe all text in this image verbatim, including cursive and handwritten notes. Preserve line breaks. Output ONLY the extracted text with no commentary or markdown code fences."
+    $prompt = "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences."
 
     if ($Provider -eq "Gemini") {
         if ([string]::IsNullOrWhiteSpace($ApiKey)) {
@@ -158,6 +178,10 @@ function Invoke-VisionOcrOnBitmap {
                     @{ inline_data = @{ mime_type = "image/jpeg"; data = $b64 } }
                 )
             })
+            generationConfig = @{
+                temperature = 0.1
+                maxOutputTokens = 8192
+            }
         } | ConvertTo-Json -Depth 8 -Compress
 
         $models = Resolve-GeminiCandidateModels -ApiKey $ApiKey
@@ -168,7 +192,7 @@ function Invoke-VisionOcrOnBitmap {
             try {
                 $resp = Invoke-RestMethod -Uri $url -Method Post -ContentType "application/json" -Body $body -TimeoutSec 28
                 $script:_CachedVisionModel = $m
-                return ([string]$resp.candidates[0].content.parts[0].text).Trim()
+                return (Get-GeminiResponseText -Resp $resp)
             } catch {
                 $lastErr = Read-HttpErrorMessage -Exception $_.Exception
                 if ($m -eq $script:_CachedVisionModel) { $script:_CachedVisionModel = "" }
@@ -179,7 +203,7 @@ function Invoke-VisionOcrOnBitmap {
                 try {
                     $vUrl = Get-GeminiVisionUrl -ApiKey $ApiKey -Model $vm -UseVertexExpress
                     $resp = Invoke-RestMethod -Uri $vUrl -Method Post -ContentType "application/json" -Body $body -TimeoutSec 28
-                    return ([string]$resp.candidates[0].content.parts[0].text).Trim()
+                    return (Get-GeminiResponseText -Resp $resp)
                 } catch {
                     $lastErr = Read-HttpErrorMessage -Exception $_.Exception
                 }

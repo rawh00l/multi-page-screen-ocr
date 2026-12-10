@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.6.0"
+$script:AppVersion = "1.7.0"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $script:PendingUpdateRelease = $null
@@ -170,40 +170,40 @@ function Select-ScreenRegion {
         Width="1080" Height="780" MinWidth="920" MinHeight="660"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource AppBg}" Foreground="{DynamicResource TextPrimary}"
-        FontFamily="Segoe UI" UseLayoutRounding="True">
+        FontFamily="Segoe UI Variable, Segoe UI" UseLayoutRounding="True">
   <Window.Resources>
-    <SolidColorBrush x:Key="AppBg" Color="#F1F5F9"/>
+    <SolidColorBrush x:Key="AppBg" Color="#F6F8FB"/>
     <SolidColorBrush x:Key="CardBg" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="SubBg" Color="#F8FAFC"/>
-    <SolidColorBrush x:Key="InputBg" Color="#FAFAFA"/>
-    <SolidColorBrush x:Key="BorderBrushCol" Color="#CBD5E1"/>
-    <SolidColorBrush x:Key="TextPrimary" Color="#0F172A"/>
-    <SolidColorBrush x:Key="TextHeading" Color="#1E3A5F"/>
-    <SolidColorBrush x:Key="TextMuted" Color="#475569"/>
-    <SolidColorBrush x:Key="BadgeBg" Color="#EFF6FF"/>
-    <SolidColorBrush x:Key="BadgeFg" Color="#1E40AF"/>
+    <SolidColorBrush x:Key="InputBg" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="BorderBrushCol" Color="#D9E1EC"/>
+    <SolidColorBrush x:Key="TextPrimary" Color="#111419"/>
+    <SolidColorBrush x:Key="TextHeading" Color="#0067B8"/>
+    <SolidColorBrush x:Key="TextMuted" Color="#526074"/>
+    <SolidColorBrush x:Key="BadgeBg" Color="#EAF3FC"/>
+    <SolidColorBrush x:Key="BadgeFg" Color="#0067B8"/>
 
     <Style x:Key="CardStyle" TargetType="Border">
       <Setter Property="Background" Value="{DynamicResource CardBg}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCol}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="16,12"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Padding" Value="18,14"/>
     </Style>
     <Style x:Key="BtnBase" TargetType="Button">
-      <Setter Property="Padding" Value="14,7"/>
+      <Setter Property="Padding" Value="16,7"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCol}"/>
-      <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+      <Setter Property="Background" Value="{DynamicResource SubBg}"/>
       <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="15" Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
@@ -211,7 +211,7 @@ function Select-ScreenRegion {
                 <Setter TargetName="bd" Property="Opacity" Value="0.88"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="bd" Property="Opacity" Value="0.45"/>
+                <Setter TargetName="bd" Property="Opacity" Value="0.42"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -219,35 +219,35 @@ function Select-ScreenRegion {
       </Setter>
     </Style>
     <Style x:Key="BtnPrimary" TargetType="Button" BasedOn="{StaticResource BtnBase}">
-      <Setter Property="Background" Value="#2563EB"/>
-      <Setter Property="BorderBrush" Value="#1D4ED8"/>
+      <Setter Property="Background" Value="#0078D4"/>
+      <Setter Property="BorderBrush" Value="#0067B8"/>
       <Setter Property="Foreground" Value="#FFFFFF"/>
     </Style>
     <Style x:Key="BtnSuccess" TargetType="Button" BasedOn="{StaticResource BtnBase}">
-      <Setter Property="Background" Value="#16A34A"/>
-      <Setter Property="BorderBrush" Value="#15803D"/>
+      <Setter Property="Background" Value="#0078D4"/>
+      <Setter Property="BorderBrush" Value="#0585E7"/>
       <Setter Property="Foreground" Value="#FFFFFF"/>
     </Style>
     <Style x:Key="BtnTeal" TargetType="Button" BasedOn="{StaticResource BtnBase}">
-      <Setter Property="Background" Value="#0F766E"/>
-      <Setter Property="BorderBrush" Value="#0D5E57"/>
+      <Setter Property="Background" Value="#0078D4"/>
+      <Setter Property="BorderBrush" Value="#0067B8"/>
       <Setter Property="Foreground" Value="#FFFFFF"/>
     </Style>
     <Style x:Key="BtnDark" TargetType="Button" BasedOn="{StaticResource BtnBase}">
-      <Setter Property="Background" Value="#1E3A5F"/>
-      <Setter Property="BorderBrush" Value="#172E4D"/>
+      <Setter Property="Background" Value="#0F2D52"/>
+      <Setter Property="BorderBrush" Value="#1E4B85"/>
       <Setter Property="Foreground" Value="#FFFFFF"/>
     </Style>
     <Style x:Key="BtnDanger" TargetType="Button" BasedOn="{StaticResource BtnBase}">
-      <Setter Property="Background" Value="{DynamicResource CardBg}"/>
-      <Setter Property="BorderBrush" Value="#FCA5A5"/>
-      <Setter Property="Foreground" Value="#DC2626"/>
+      <Setter Property="Background" Value="{DynamicResource SubBg}"/>
+      <Setter Property="BorderBrush" Value="#F87171"/>
+      <Setter Property="Foreground" Value="#EF4444"/>
     </Style>
     <Style x:Key="BtnNav" TargetType="Button" BasedOn="{StaticResource BtnBase}">
-      <Setter Property="Background" Value="#334155"/>
-      <Setter Property="BorderBrush" Value="#475569"/>
-      <Setter Property="Foreground" Value="#F8FAFC"/>
-      <Setter Property="Padding" Value="12,5"/>
+      <Setter Property="Background" Value="#181F30"/>
+      <Setter Property="BorderBrush" Value="#2A344B"/>
+      <Setter Property="Foreground" Value="#F3F5F8"/>
+      <Setter Property="Padding" Value="13,5"/>
       <Setter Property="FontSize" Value="12.5"/>
     </Style>
     <Style x:Key="InputBox" TargetType="TextBox">
@@ -275,19 +275,19 @@ function Select-ScreenRegion {
     </Grid.RowDefinitions>
 
     <!-- Header Bar -->
-    <Border Grid.Row="0" Background="#0F172A" Padding="20,12">
+    <Border Grid.Row="0" Background="#090B10" BorderBrush="#1F273B" BorderThickness="0,0,0,1" Padding="20,12">
       <Grid>
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*"/>
           <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <Border Background="#0F766E" CornerRadius="6" Padding="10,4" Margin="0,0,12,0" VerticalAlignment="Center">
-            <TextBlock Text="MLPocr" Foreground="White" FontWeight="Bold" FontSize="14"/>
+          <Border Background="#0078D4" CornerRadius="14" Padding="12,4" Margin="0,0,12,0" VerticalAlignment="Center">
+            <TextBlock Text="MLPocr" Foreground="White" FontWeight="Bold" FontSize="13.5"/>
           </Border>
           <StackPanel>
-            <TextBlock Text="MLPocr" Foreground="White" FontSize="16" FontWeight="Bold"/>
-            <TextBlock Text="Multi-Page Screen, PDF &amp; AI Vision OCR (Offline Print + Gemini / Ollama)" Foreground="#94A3B8" FontSize="12"/>
+            <TextBlock Text="MLPocr Desktop" Foreground="White" FontSize="15.5" FontWeight="SemiBold"/>
+            <TextBlock Text="Multi-Page Screen, PDF &amp; AI Vision OCR • rahool.me" Foreground="#9CA3AF" FontSize="12"/>
           </StackPanel>
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -564,27 +564,27 @@ function Apply-Theme {
     $BtnTheme.Content = "Theme: $Mode"
     $isDark = Resolve-IsDarkTheme -Mode $Mode
     if ($isDark) {
-        Set-ThemeBrush "AppBg"          "#0B1120"
-        Set-ThemeBrush "CardBg"         "#1E293B"
-        Set-ThemeBrush "SubBg"          "#0F172A"
-        Set-ThemeBrush "InputBg"        "#0F172A"
-        Set-ThemeBrush "BorderBrushCol" "#334155"
-        Set-ThemeBrush "TextPrimary"    "#F1F5F9"
-        Set-ThemeBrush "TextHeading"    "#93C5FD"
-        Set-ThemeBrush "TextMuted"      "#94A3B8"
-        Set-ThemeBrush "BadgeBg"        "#1E3A8A"
-        Set-ThemeBrush "BadgeFg"        "#DBEAFE"
+        Set-ThemeBrush "AppBg"          "#020202"
+        Set-ThemeBrush "CardBg"         "#121622"
+        Set-ThemeBrush "SubBg"          "#0B0E17"
+        Set-ThemeBrush "InputBg"        "#090C14"
+        Set-ThemeBrush "BorderBrushCol" "#273046"
+        Set-ThemeBrush "TextPrimary"    "#FFFFFF"
+        Set-ThemeBrush "TextHeading"    "#60B5FF"
+        Set-ThemeBrush "TextMuted"      "#9CA3AF"
+        Set-ThemeBrush "BadgeBg"        "#0F2544"
+        Set-ThemeBrush "BadgeFg"        "#93C5FD"
     } else {
-        Set-ThemeBrush "AppBg"          "#F1F5F9"
+        Set-ThemeBrush "AppBg"          "#F6F8FB"
         Set-ThemeBrush "CardBg"         "#FFFFFF"
         Set-ThemeBrush "SubBg"          "#F8FAFC"
-        Set-ThemeBrush "InputBg"        "#FAFAFA"
-        Set-ThemeBrush "BorderBrushCol" "#CBD5E1"
-        Set-ThemeBrush "TextPrimary"    "#0F172A"
-        Set-ThemeBrush "TextHeading"    "#1E3A5F"
-        Set-ThemeBrush "TextMuted"      "#475569"
-        Set-ThemeBrush "BadgeBg"        "#EFF6FF"
-        Set-ThemeBrush "BadgeFg"        "#1E40AF"
+        Set-ThemeBrush "InputBg"        "#FFFFFF"
+        Set-ThemeBrush "BorderBrushCol" "#D9E1EC"
+        Set-ThemeBrush "TextPrimary"    "#111419"
+        Set-ThemeBrush "TextHeading"    "#0067B8"
+        Set-ThemeBrush "TextMuted"      "#526074"
+        Set-ThemeBrush "BadgeBg"        "#EAF3FC"
+        Set-ThemeBrush "BadgeFg"        "#0067B8"
     }
     Save-AppSettings
 }
@@ -625,16 +625,16 @@ function Show-FormattedDialog {
       <RowDefinition Height="*"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
-    <Border Grid.Row="0" Background="#0F172A" Padding="18,12">
+    <Border Grid.Row="0" Background="#090B10" BorderBrush="#1F273B" BorderThickness="0,0,0,1" Padding="18,12">
       <StackPanel>
         <TextBlock x:Name="DlgTitle" Text="" Foreground="White" FontSize="15.5" FontWeight="Bold" TextWrapping="Wrap"/>
-        <TextBlock x:Name="DlgSubtitle" Text="" Foreground="#94A3B8" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"/>
+        <TextBlock x:Name="DlgSubtitle" Text="" Foreground="#9CA3AF" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"/>
       </StackPanel>
     </Border>
     <ScrollViewer x:Name="DlgScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="16">
       <StackPanel x:Name="ContentHost"/>
     </ScrollViewer>
-    <Border x:Name="DlgFooter" Grid.Row="2" Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="0,1,0,0" Padding="16,10">
+    <Border x:Name="DlgFooter" Grid.Row="2" Background="#FFFFFF" BorderBrush="#D9E1EC" BorderThickness="0,1,0,0" Padding="16,10">
       <Button x:Name="BtnCloseDlg" Content="Close" HorizontalAlignment="Right" Padding="18,6" FontWeight="SemiBold" Cursor="Hand"/>
     </Border>
   </Grid>
@@ -649,18 +649,18 @@ function Show-FormattedDialog {
     $isDark = Resolve-IsDarkTheme
     $conv = [System.Windows.Media.BrushConverter]::new()
     if ($isDark) {
-        $dlg.Background = $conv.ConvertFromString("#0B1120")
-        $dlg.FindName("DlgFooter").Background = $conv.ConvertFromString("#1E293B")
-        $dlg.FindName("DlgFooter").BorderBrush = $conv.ConvertFromString("#334155")
+        $dlg.Background = $conv.ConvertFromString("#020202")
+        $dlg.FindName("DlgFooter").Background = $conv.ConvertFromString("#121622")
+        $dlg.FindName("DlgFooter").BorderBrush = $conv.ConvertFromString("#273046")
     }
 
     $hostPanel = $dlg.FindName("ContentHost")
     foreach ($sec in $Sections) {
         $card = New-Object System.Windows.Controls.Border
-        $card.Background = $conv.ConvertFromString($(if ($isDark) { "#1E293B" } else { "#FFFFFF" }))
-        $card.BorderBrush = $conv.ConvertFromString($(if ($isDark) { "#334155" } else { "#CBD5E1" }))
+        $card.Background = $conv.ConvertFromString($(if ($isDark) { "#121622" } else { "#FFFFFF" }))
+        $card.BorderBrush = $conv.ConvertFromString($(if ($isDark) { "#273046" } else { "#D9E1EC" }))
         $card.BorderThickness = New-Object System.Windows.Thickness(1)
-        $card.CornerRadius = New-Object System.Windows.CornerRadius(6)
+        $card.CornerRadius = New-Object System.Windows.CornerRadius(12)
         $card.Padding = New-Object System.Windows.Thickness(14, 10, 14, 10)
         $card.Margin = New-Object System.Windows.Thickness(0, 0, 0, 10)
 
@@ -669,7 +669,7 @@ function Show-FormattedDialog {
         $hdr.Text = $sec.Heading
         $hdr.FontWeight = [System.Windows.FontWeights]::Bold
         $hdr.FontSize = 13.5
-        $hdr.Foreground = $conv.ConvertFromString($(if ($isDark) { "#93C5FD" } else { "#1E3A5F" }))
+        $hdr.Foreground = $conv.ConvertFromString($(if ($isDark) { "#60B5FF" } else { "#0067B8" }))
         $hdr.Margin = New-Object System.Windows.Thickness(0, 0, 0, 6)
         $sp.Children.Add($hdr) | Out-Null
 
@@ -828,16 +828,16 @@ Update-NotifyMenuUI
 
 function Show-MissingVisionKeyPrompt {
     $isDark = Resolve-IsDarkTheme
-    $bgHex = if ($isDark) { "#0F172A" } else { "#F8FAFC" }
-    $fgHex = if ($isDark) { "#F1F5F9" } else { "#0F172A" }
-    $footBgHex = if ($isDark) { "#1E293B" } else { "#FFFFFF" }
-    $borderHex = if ($isDark) { "#334155" } else { "#CBD5E1" }
+    $bgHex = if ($isDark) { "#020202" } else { "#F6F8FB" }
+    $fgHex = if ($isDark) { "#FFFFFF" } else { "#111419" }
+    $footBgHex = if ($isDark) { "#121622" } else { "#FFFFFF" }
+    $borderHex = if ($isDark) { "#273046" } else { "#D9E1EC" }
     [xml]$mx = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="API Key Needed for AI Vision"
         Width="490" SizeToContent="Height" WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        Background="$bgHex" Foreground="$fgHex" FontFamily="Segoe UI">
+        Background="$bgHex" Foreground="$fgHex" FontFamily="Segoe UI Variable, Segoe UI">
   <Grid>
     <Grid.RowDefinitions>
       <RowDefinition Height="*"/>
@@ -852,7 +852,7 @@ function Show-MissingVisionKeyPrompt {
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
         <Button x:Name="BtnMkCancel" Content="Cancel" Padding="12,7" Margin="0,0,8,0" IsCancel="True" Cursor="Hand"/>
         <Button x:Name="BtnMkOffline" Content="Use Offline Print" Padding="14,7" Margin="0,0,8,0" Cursor="Hand"/>
-        <Button x:Name="BtnMkSetup" Content="Setup API Key" Padding="16,7" Background="#2563EB" Foreground="White" FontWeight="SemiBold" BorderThickness="0" IsDefault="True" Cursor="Hand"/>
+        <Button x:Name="BtnMkSetup" Content="Setup API Key" Padding="16,7" Background="#0078D4" Foreground="White" FontWeight="SemiBold" BorderThickness="0" IsDefault="True" Cursor="Hand"/>
       </StackPanel>
     </Border>
   </Grid>
@@ -870,18 +870,18 @@ function Show-MissingVisionKeyPrompt {
 
 function Show-AiVisionConfigDialog {
     $isDark = Resolve-IsDarkTheme
-    $bgHex = if ($isDark) { "#0F172A" } else { "#F8FAFC" }
-    $fgHex = if ($isDark) { "#F1F5F9" } else { "#0F172A" }
-    $boxHex = if ($isDark) { "#1E293B" } else { "#FFFFFF" }
-    $footBgHex = if ($isDark) { "#1E293B" } else { "#FFFFFF" }
-    $borderHex = if ($isDark) { "#334155" } else { "#CBD5E1" }
+    $bgHex = if ($isDark) { "#020202" } else { "#F6F8FB" }
+    $fgHex = if ($isDark) { "#FFFFFF" } else { "#111419" }
+    $boxHex = if ($isDark) { "#121622" } else { "#FFFFFF" }
+    $footBgHex = if ($isDark) { "#121622" } else { "#FFFFFF" }
+    $borderHex = if ($isDark) { "#273046" } else { "#D9E1EC" }
     [xml]$vx = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="AI Vision Setup (Free Gemini / Vertex Key or Local Ollama)"
         Width="520" SizeToContent="Height" MinHeight="430" MaxHeight="680"
         WindowStartupLocation="CenterOwner" ResizeMode="CanResize"
-        Background="$bgHex" Foreground="$fgHex" FontFamily="Segoe UI">
+        Background="$bgHex" Foreground="$fgHex" FontFamily="Segoe UI Variable, Segoe UI">
   <Grid>
     <Grid.RowDefinitions>
       <RowDefinition Height="*"/>
@@ -907,7 +907,7 @@ function Show-AiVisionConfigDialog {
     <Border Grid.Row="1" Background="$footBgHex" BorderBrush="$borderHex" BorderThickness="0,1,0,0" Padding="18,12">
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
         <Button x:Name="BtnVCancel" Content="Cancel" Padding="14,7" Margin="0,0,10,0" IsCancel="True" Cursor="Hand"/>
-        <Button x:Name="BtnVSave" Content="Save &amp; Activate" Padding="18,7" Background="#2563EB" Foreground="White" FontWeight="SemiBold" BorderThickness="0" IsDefault="True" Cursor="Hand"/>
+        <Button x:Name="BtnVSave" Content="Save &amp; Activate" Padding="18,7" Background="#0078D4" Foreground="White" FontWeight="SemiBold" BorderThickness="0" IsDefault="True" Cursor="Hand"/>
       </StackPanel>
     </Border>
   </Grid>

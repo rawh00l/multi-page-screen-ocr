@@ -20,7 +20,7 @@ enum class VisionProvider(val label: String) {
 object VisionOcrEngine {
 
   private const val OCR_PROMPT =
-    "Transcribe all text in this image verbatim, including cursive and handwritten notes. Preserve line breaks. Output ONLY the extracted text with no commentary or markdown code fences."
+    "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences."
 
   @Volatile
   private var cachedKey: String = ""
@@ -115,7 +115,7 @@ object VisionOcrEngine {
     return ranked
   }
 
-  private fun bitmapToJpegBase64(bitmap: Bitmap, maxSide: Int = 1600): String {
+  private fun bitmapToJpegBase64(bitmap: Bitmap, maxSide: Int = 2048): String {
     val maxDim = max(bitmap.width, bitmap.height)
     val scaled = if (maxDim > maxSide) {
       val scale = maxSide.toFloat() / maxDim.toFloat()
@@ -130,11 +130,28 @@ object VisionOcrEngine {
     }
     return try {
       val baos = ByteArrayOutputStream()
-      scaled.compress(Bitmap.CompressFormat.JPEG, 88, baos)
+      scaled.compress(Bitmap.CompressFormat.JPEG, 92, baos)
       Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
     } finally {
       if (scaled !== bitmap) scaled.recycle()
     }
+  }
+
+  private fun extractGeminiResponseText(rawJson: String): String {
+    val root = JSONObject(rawJson)
+    val parts = root.optJSONArray("candidates")
+      ?.optJSONObject(0)
+      ?.optJSONObject("content")
+      ?.optJSONArray("parts")
+      ?: return ""
+    val sb = StringBuilder()
+    for (i in 0 until parts.length()) {
+      val part = parts.optJSONObject(i) ?: continue
+      if (part.optBoolean("thought", false)) continue
+      val t = part.optString("text", "")
+      if (t.isNotEmpty()) sb.append(t)
+    }
+    return sb.toString().trim()
   }
 
   suspend fun recognizeBitmapVision(
@@ -150,24 +167,31 @@ object VisionOcrEngine {
         val key = apiKey.trim()
         if (key.isEmpty()) throw IllegalStateException("Enter your free Google AI Studio or Vertex Express Gemini key first.")
         val encoded = URLEncoder.encode(key, "UTF-8")
-        val payload = JSONObject().put(
-          "contents",
-          JSONArray().put(
-            JSONObject().put(
-              "parts",
-              JSONArray()
-                .put(JSONObject().put("text", OCR_PROMPT))
-                .put(
-                  JSONObject().put(
-                    "inline_data",
-                    JSONObject()
-                      .put("mime_type", "image/jpeg")
-                      .put("data", b64)
+        val payload = JSONObject()
+          .put(
+            "contents",
+            JSONArray().put(
+              JSONObject().put(
+                "parts",
+                JSONArray()
+                  .put(JSONObject().put("text", OCR_PROMPT))
+                  .put(
+                    JSONObject().put(
+                      "inline_data",
+                      JSONObject()
+                        .put("mime_type", "image/jpeg")
+                        .put("data", b64)
+                    )
                   )
-                )
+              )
             )
           )
-        )
+          .put(
+            "generationConfig",
+            JSONObject()
+              .put("temperature", 0.1)
+              .put("maxOutputTokens", 8192)
+          )
         val models = resolveGeminiCandidates(key)
         var lastError: Throwable? = null
         var raw = ""
@@ -196,14 +220,7 @@ object VisionOcrEngine {
           }
         }
         if (lastError != null) throw lastError
-        val root = JSONObject(raw)
-        root.getJSONArray("candidates")
-          .getJSONObject(0)
-          .getJSONObject("content")
-          .getJSONArray("parts")
-          .getJSONObject(0)
-          .optString("text", "")
-          .trim()
+        extractGeminiResponseText(raw)
       }
 
       VisionProvider.CUSTOM -> {

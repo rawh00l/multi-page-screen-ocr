@@ -21,17 +21,17 @@ import androidx.compose.ui.graphics.Color
 //Start - Partial Color List
 
 //Light Colors
-val primaryLight = Color(0xFF00506E)
-val primaryContainerLight = Color(0xFF23759B)
-val secondaryLight = Color(0xFF486271)
-val tertiaryLight = Color(0xFF613A73)
+val primaryLight = Color(0xFF0067B8)
+val primaryContainerLight = Color(0xFFEAF3FC)
+val secondaryLight = Color(0xFF475569)
+val tertiaryLight = Color(0xFF0078D4)
 
 
 //Dark Colors
-val primaryDark = Color(0xFF87CFF9)
-val primaryContainerDark = Color(0xFF005C7D)
-val secondaryDark = Color(0xFFB0CADC)
-val tertiaryDark = Color(0xFFE6B5F8)
+val primaryDark = Color(0xFF0078D4)
+val primaryContainerDark = Color(0xFF0F2544)
+val secondaryDark = Color(0xFF9CA3AF)
+val tertiaryDark = Color(0xFF60B5FF)
 
 //End - Partial Color List
 
