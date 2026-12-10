@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MLPocr — Free Multi-Page PDF, Image &amp; Handwriting OCR Online | rahool.me</title>
+  <title>MLPocr — Multi-Page PDF, Screenshot &amp; Handwriting OCR | rahool.me</title>
   <meta
     name="description"
-    content="Extract text from multi-page PDFs, screenshots, and handwritten notebook photos online for free. Unlimited offline browser OCR + free daily AI Handwriting Vision + Windows &amp; Android apps."
+    content="Turn multi-page PDFs, screenshots, and handwritten notebook photos into clean editable text directly in your browser, or install MLPocr for Windows and Android."
   />
   <link rel="canonical" href="https://rahool.me/" />
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
-  <meta property="og:title" content="MLPocr — Free Multi-Page &amp; Handwriting OCR | rahool.me" />
+  <meta property="og:title" content="MLPocr — Multi-Page PDF &amp; Handwriting OCR | rahool.me" />
   <meta
     property="og:description"
-    content="Convert multi-page PDFs, screenshots, and cursive handwritten notes into clean text directly in your browser, or install MLPocr for Windows &amp; Android."
+    content="Unlimited client-side PDF and print OCR plus free daily AI Handwriting Vision — no account required."
   />
   <meta property="og:url" content="https://rahool.me/" />
   <meta property="og:type" content="website" />
@@ -22,7 +22,7 @@
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
-      "name": "MLPocr Web",
+      "name": "MLPocr",
       "url": "https://rahool.me/",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "Web, Windows 10/11, Android 8.0+",
@@ -31,7 +31,7 @@
         "price": "0",
         "priceCurrency": "USD"
       },
-      "description": "Free multi-page PDF, image batch, and handwritten notes OCR web studio with companion Windows desktop and Android floating-capture apps."
+      "description": "Batch PDF, screenshot, and handwritten notes OCR workspace with companion Windows and Android apps."
     }
   </script>
 </head>
@@ -39,15 +39,15 @@
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="/">
-        <img src="/assets/favicon.svg" alt="MLPocr Logo" width="34" height="34" />
-        <span>
-          MLPocr
-          <span class="brand-sub">rahool.me • Free Multi-Page &amp; Handwriting OCR</span>
-        </span>
+        <img src="/assets/favicon.svg" alt="MLPocr Logo" width="28" height="28" />
+        <span>MLPocr</span>
+        <span class="brand-divider">|</span>
+        <span class="brand-domain">rahool.me</span>
       </a>
       <nav class="nav-links" aria-label="Primary Navigation">
-        <a href="/" class="active">OCR Tool</a>
-        <a href="/#downloads">Apps (PC &amp; Android)</a>
+        <a href="#workbench" class="active">Extractor</a>
+        <a href="#workflows">Workflows</a>
+        <a href="#downloads">Desktop &amp; Android</a>
         <a href="/guide.html">Guides</a>
         <a href="/about.html">About</a>
         <a href="/privacy.html">Privacy</a>
@@ -56,164 +56,283 @@
     </div>
   </header>
 
-  <main class="container">
-    <section class="hero">
-      <h1>Free Multi-Page PDF, Screenshot &amp; Handwriting OCR</h1>
-      <p>
-        Batch-extract text from printed documents, local PDFs, and handwritten notes directly in your browser — no signup, no watermarks, auto-copied to your clipboard.
-      </p>
-      <div class="pill-row">
-        <span class="pill pill-green">100% Free Client-Side Print &amp; PDF OCR</span>
-        <span class="pill">Free Daily AI Handwriting Vision</span>
-        <span class="pill">Zero Image Storage</span>
-        <span class="pill">Windows &amp; Android v1.6.0 Apps</span>
-      </div>
-    </section>
-
-    <!-- AdSense Top Slot (Replace placeholder with your Google AdSense unit after approval) -->
-    <aside class="ad-slot" aria-label="Advertisement">
-      <span class="ad-label">Advertisement</span>
-      <div>Responsive AdSense Leaderboard Slot (728x90 / Auto)</div>
-    </aside>
-
-    <!-- OCR Workspace -->
-    <section class="card" aria-label="OCR Workspace">
-      <div class="card-head">
-        <h2 class="card-title">1. Choose OCR Engine</h2>
-        <span id="quotaBadge" class="badge">Free Daily Quota / Tab Key</span>
+  <!-- Hero + Framed Interactive Window -->
+  <section class="hero-band">
+    <div class="container">
+      <div class="hero-copy">
+        <span class="eyebrow">MLPocr Web &amp; Native Suite</span>
+        <h1>Turn screenshots, PDFs, and handwritten notes into clean text.</h1>
+        <p>
+          Extract printed documents privately inside your browser with zero limits, or transcribe cursive notebook pages with built-in AI Vision — no signup needed.
+        </p>
+        <div class="hero-actions">
+          <a href="#workbench" class="btn btn-primary btn-lg">Start Extracting</a>
+          <a href="#downloads" class="btn btn-lg">Get Windows &amp; Android Apps</a>
+        </div>
       </div>
 
-      <div class="engine-grid">
-        <button id="btnEngineStandard" type="button" class="engine-option selected">
-          <h3>
-            <span>Standard (Offline Print &amp; PDF)</span>
-            <span class="badge">Unlimited Free</span>
-          </h3>
-          <p>
-            Runs 100% inside your browser using WebAssembly. Best for screenshots, clean PDFs, and printed pages — zero server uploads and zero API limits.
-          </p>
-        </button>
-
-        <button id="btnEngineVision" type="button" class="engine-option">
-          <h3>
-            <span>AI Vision (Handwritten Notes)</span>
-            <span class="badge">Free Daily Scans</span>
-          </h3>
-          <p>
-            Uses Gemini Flash Vision to transcribe cursive notebook notes, diagrams, and messy photos with high accuracy. Includes free daily scans or your own tab-only key.
-          </p>
-        </button>
-      </div>
-
-      <!-- Optional Tab-Scoped User API Key -->
-      <div id="byokBar" class="byok-bar" style="display: none;">
-        <div>
-          <strong>Optional Own Key (This Tab Only):</strong>
-          <div id="byokStatus" style="color: var(--text-muted); margin-top: 2px;">
-            Leave blank for the built-in free daily quota, or paste your own Gemini key for unlimited batches in this tab (wiped automatically on close).
+      <!-- Layered Window Workbench -->
+      <div id="workbench" class="app-window" aria-label="OCR Extraction Workbench">
+        <div class="window-bar">
+          <div class="segmented" role="tablist" aria-label="Select OCR Engine">
+            <button id="btnEngineStandard" type="button" class="seg-btn selected" role="tab">
+              <span>Standard Print &amp; PDF</span>
+              <span class="badge">Unlimited Free</span>
+            </button>
+            <button id="btnEngineVision" type="button" class="seg-btn" role="tab">
+              <span>AI Vision (Handwriting)</span>
+              <span class="badge badge-blue">Smart Notes</span>
+            </button>
+          </div>
+          <div class="window-meta">
+            <span id="quotaBadge" class="badge">Free Daily Quota / Tab Key</span>
+            <button id="btnToggleByokDrawer" type="button" class="btn btn-sm btn-quiet" style="display: none;">
+              Use your own Gemini key
+            </button>
           </div>
         </div>
-        <div class="byok-controls">
-          <input
-            id="inputTabKey"
-            type="password"
-            class="input"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="AIza... (optional, this tab only)"
-            aria-label="Optional Gemini API Key for this tab only"
-          />
-          <button id="btnSaveTabKey" type="button" class="btn btn-sm btn-primary">Use in Tab</button>
-          <button id="btnClearTabKey" type="button" class="btn btn-sm btn-danger-outline" style="display: none;">Clear Key</button>
+
+        <div class="window-body">
+          <div class="engine-hint-row">
+            <span id="engineHintText">
+              Standard runs locally in your browser — unlimited PDF and printed text with zero uploads.
+            </span>
+          </div>
+
+          <div id="byokBar" class="byok-bar" style="display: none;">
+            <div>
+              <strong>Optional Own Gemini Key (This Tab Only)</strong>
+              <div id="byokStatus" style="color: var(--text-muted); margin-top: 2px;">
+                Leave blank for the built-in free daily quota, or paste your own Gemini key for unlimited batches in this tab (wiped on close).
+              </div>
+            </div>
+            <div class="byok-controls">
+              <input
+                id="inputTabKey"
+                type="password"
+                class="input"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="AIza... (optional, this tab only)"
+                aria-label="Optional Gemini API Key for this tab only"
+              />
+              <button id="btnSaveTabKey" type="button" class="btn btn-sm btn-primary">Use in Tab</button>
+              <button id="btnClearTabKey" type="button" class="btn btn-sm btn-danger-outline" style="display: none;">Clear Key</button>
+            </div>
+          </div>
+
+          <div class="workbench-grid">
+            <!-- Left Input Pane -->
+            <div class="pane">
+              <div id="dropzone" class="dropzone">
+                <strong>Drop images or PDFs here</strong>
+                <div class="dropzone-sub">Or press <strong>Ctrl+V</strong> anywhere to paste a screenshot</div>
+                <div class="dropzone-actions">
+                  <button id="btnAddImages" type="button" class="btn btn-primary btn-sm">+ Add Images</button>
+                  <button id="btnAddPdf" type="button" class="btn btn-sm">+ Add PDF</button>
+                  <button id="btnPasteImage" type="button" class="btn btn-sm">Paste Clipboard</button>
+                  <button id="btnClearQueue" type="button" class="btn btn-sm btn-danger-outline">Clear</button>
+                </div>
+                <input id="fileImages" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" multiple hidden />
+                <input id="filePdf" type="file" accept="application/pdf,.pdf" hidden />
+              </div>
+
+              <div id="selectionBanner" class="selection-banner">
+                <span id="selectionBannerText">No images queued yet — drop files, paste (Ctrl+V), or load a PDF.</span>
+                <span id="queueCountBadge" class="badge badge-blue">Queued: 0</span>
+              </div>
+
+              <div id="thumbStrip" class="thumb-strip" aria-label="Queued Pages Preview"></div>
+
+              <div class="checkbox-group">
+                <label><input id="chkBoostInk" type="checkbox" checked /> Boost faded ink</label>
+                <label><input id="chkUpscale" type="checkbox" checked /> 2x Upscale (Print)</label>
+                <label><input id="chkPageLabels" type="checkbox" /> Include filenames</label>
+              </div>
+
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                <button id="btnRunOcr" type="button" class="btn btn-accent">Extract &amp; Copy Text</button>
+              </div>
+
+              <div id="progressWrap" class="progress-wrap">
+                <div class="progress-bar-bg">
+                  <div id="progressFill" class="progress-bar-fill"></div>
+                </div>
+                <div id="progressLabel" class="progress-label">Working...</div>
+              </div>
+
+              <div id="ocrAlert" class="alert-box" role="alert">
+                <div id="ocrAlertMsg"></div>
+                <div id="ocrAlertActions" class="alert-actions"></div>
+              </div>
+            </div>
+
+            <!-- Right Output Pane -->
+            <div class="pane">
+              <textarea
+                id="outputText"
+                class="output-area"
+                placeholder="Extracted text appears here and copies to your clipboard automatically..."
+                aria-label="Extracted Text Output"
+              ></textarea>
+
+              <div class="output-footer">
+                <span id="outputMeta" style="font-size: 0.82rem; color: var(--text-muted);">0 chars • 0 lines</span>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                  <button id="btnCleanText" type="button" class="btn btn-sm">Clean Formatting</button>
+                  <button id="btnCopyOutput" type="button" class="btn btn-sm btn-primary">Copy All</button>
+                  <button id="btnDownloadTxt" type="button" class="btn btn-sm">Save .txt</button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- Upload / Paste Queue -->
-      <div id="dropzone" class="dropzone">
-        <strong>Drag &amp; drop images or PDFs here</strong> — or press <strong>Ctrl+V</strong> anywhere to paste a screenshot
-        <div class="dropzone-actions">
-          <button id="btnAddImages" type="button" class="btn btn-primary">+ Add Images</button>
-          <button id="btnAddPdf" type="button" class="btn">+ Add PDF File</button>
-          <button id="btnPasteImage" type="button" class="btn">+ Paste Clipboard</button>
-          <button id="btnClearQueue" type="button" class="btn btn-danger-outline">Clear Queue</button>
+      <aside class="ad-slot" aria-label="Advertisement" style="margin-top: 24px;">
+        <span class="ad-label">Advertisement</span>
+        <div>Responsive AdSense Slot (728x90 / Auto)</div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Interactive Capability Tabs (Windows Page Inspired Workflow Section) -->
+  <section id="workflows" class="section">
+    <div class="container">
+      <div class="section-header">
+        <h2>Built for every study and document workflow</h2>
+        <p>Switch cleanly between instant browser processing and AI-assisted handwriting transcription.</p>
+      </div>
+
+      <div class="feature-tabs" role="tablist">
+        <button type="button" class="feature-tab active" data-tab="tab-handwriting">Handwritten Notes</button>
+        <button type="button" class="feature-tab" data-tab="tab-pdf">Multi-Page PDFs</button>
+        <button type="button" class="feature-tab" data-tab="tab-snips">Clipboard &amp; Snips</button>
+        <button type="button" class="feature-tab" data-tab="tab-apps">Windows &amp; Android</button>
+      </div>
+
+      <div id="tab-handwriting" class="feature-stage active">
+        <div>
+          <h3>Transcribe cursive notebooks, line by line</h3>
+          <p>
+            Classical OCR breaks on tilted notebook ink, red headings, and branched revision charts. AI Vision reads context across the entire page without cutting off branches or list numbers.
+          </p>
+          <ul class="feature-list">
+            <li>Gentle color-preserving shadow lift removes indoor phone shadows before reading.</li>
+            <li>Includes free daily scans backed by our protected server proxy (your key is never exposed).</li>
+            <li>Optional tab-only Gemini key support keeps personal API keys strictly in volatile tab memory.</li>
+          </ul>
         </div>
-        <input id="fileImages" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" multiple hidden />
-        <input id="filePdf" type="file" accept="application/pdf,.pdf" hidden />
-      </div>
+        <div class="stage-visual">
+          <div class="stage-visual-bar">
+            <span>AI Vision Output</span>
+            <span class="badge">Complete Page Preserved</span>
+          </div>
+          <div class="stage-sample">Calculus — Function
 
-      <div id="selectionBanner" class="selection-banner">
-        <span id="selectionBannerText">No images queued yet — drop files, paste (Ctrl+V), or load a PDF.</span>
-        <span id="queueCountBadge" class="badge">Queued: 0</span>
-      </div>
-
-      <div id="thumbStrip" class="thumb-strip" aria-label="Queued Pages Preview"></div>
-
-      <div class="options-row">
-        <div class="checkbox-group">
-          <label><input id="chkBoostInk" type="checkbox" checked /> Boost faded ink &amp; shadows</label>
-          <label><input id="chkUpscale" type="checkbox" checked /> 2x Upscale (for Offline Print)</label>
-          <label><input id="chkPageLabels" type="checkbox" /> Include filename headers</label>
-        </div>
-        <button id="btnRunOcr" type="button" class="btn btn-accent">Extract &amp; Copy Text</button>
-      </div>
-
-      <div id="progressWrap" class="progress-wrap">
-        <div class="progress-bar-bg">
-          <div id="progressFill" class="progress-bar-fill"></div>
-        </div>
-        <div id="progressLabel" class="progress-label">Working...</div>
-      </div>
-
-      <div id="ocrAlert" class="alert-box" role="alert">
-        <div id="ocrAlertMsg"></div>
-        <div id="ocrAlertActions" class="alert-actions"></div>
-      </div>
-
-      <textarea
-        id="outputText"
-        class="output-area"
-        placeholder="Extracted text will appear here and auto-copy to your clipboard..."
-        aria-label="Extracted Text Output"
-      ></textarea>
-
-      <div class="output-footer">
-        <span id="outputMeta" style="font-size: 0.84rem; color: var(--text-muted);">0 chars • 0 lines</span>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <button id="btnCleanText" type="button" class="btn btn-sm">Clean Formatting</button>
-          <button id="btnCopyOutput" type="button" class="btn btn-sm btn-primary">Copy All</button>
-          <button id="btnDownloadTxt" type="button" class="btn btn-sm">Download .txt</button>
+(1) Introduction of function
+(2) Even / Odd function
+(3) Periodic function
+(4) Composition of function
+(5) Real value function -&gt; (i) Domain / (ii) Range</div>
         </div>
       </div>
-    </section>
 
-    <!-- AdSense Mid-Content Slot -->
-    <aside class="ad-slot" aria-label="Advertisement">
-      <span class="ad-label">Advertisement</span>
-      <div>In-Content AdSense Slot (Auto Responsive)</div>
-    </aside>
+      <div id="tab-pdf" class="feature-stage">
+        <div>
+          <h3>Read scanned PDFs inside your browser</h3>
+          <p>
+            Load multi-page PDF handouts, receipts, or non-selectable lecture slides directly from disk. Client-side PDF.js renders crisp pages locally into RAM without uploading sensitive documents.
+          </p>
+          <ul class="feature-list">
+            <li>Queue up to 50 pages per web batch with thumbnail previews and individual remove buttons.</li>
+            <li>Runs unlimited offline print OCR through WebAssembly after initial page load.</li>
+            <li>Clean formatting trims stray trailing spaces and collapses extra blank lines cleanly.</li>
+          </ul>
+        </div>
+        <div class="stage-visual">
+          <div class="stage-visual-bar">
+            <span>Standard Print &amp; PDF</span>
+            <span class="badge badge-blue">Zero Server Upload</span>
+          </div>
+          <div class="stage-sample">PDF File -&gt; Client PDF.js (2x scale) -&gt; Optional 2x Upscale
+-&gt; Tesseract WebAssembly -&gt; Auto-copied Clean Text (.txt)</div>
+        </div>
+      </div>
 
-    <!-- Desktop & Android App Downloads -->
-    <section id="downloads" class="card">
-      <div class="card-head">
-        <h2 class="card-title">2. Download MLPocr Desktop &amp; Android Apps (v1.6.0)</h2>
-        <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.6.0" target="_blank" rel="noopener">All GitHub Releases ↗</a>
+      <div id="tab-snips" class="feature-stage">
+        <div>
+          <h3>Press Ctrl+V right after taking a screenshot</h3>
+          <p>
+            No temporary folders required. Capture screenshots with Snipping Tool or your keyboard, switch to rahool.me, press Ctrl+V multiple times, and extract all snips into one clean note.
+          </p>
+          <ul class="feature-list">
+            <li>Drag and drop mixed PNG, JPG, WebP, or PDF files onto the drop area.</li>
+            <li>Visual selection banner and thumbnail filmstrip show exactly what is queued.</li>
+            <li>One-click Copy All or download straight to a UTF-8 `.txt` document.</li>
+          </ul>
+        </div>
+        <div class="stage-visual">
+          <div class="stage-visual-bar">
+            <span>Clipboard Batch Queue</span>
+            <span class="badge">Instant Paste</span>
+          </div>
+          <div class="stage-sample">[Win+Shift+S] -&gt; Ctrl+V (Clip 1) -&gt; Ctrl+V (Clip 2)
+-&gt; Extract &amp; Copy Text -&gt; Ready to paste anywhere</div>
+        </div>
+      </div>
+
+      <div id="tab-apps" class="feature-stage">
+        <div>
+          <h3>Automate entire decks with native MLPocr apps</h3>
+          <p>
+            When you need hands-free scrolling capture over 40+ presentation slides or a floating bubble over Android PDF readers, install the free native MLPocr v1.6.0 desktop or mobile app.
+          </p>
+          <ul class="feature-list">
+            <li><strong>Windows:</strong> Drag region box + auto Page Down + duplicate frame skip + tray update alerts.</li>
+            <li><strong>Android:</strong> Floating overlay bubble + area crop + lightweight 7.7 MB ARM64 APK.</li>
+            <li><strong>Local Ollama:</strong> Connect private local vision models on PC/LAN without cloud API keys.</li>
+          </ul>
+        </div>
+        <div class="stage-visual">
+          <div class="stage-visual-bar">
+            <span>MLPocr v1.6.0 Suite</span>
+            <span class="badge">Open Source (MIT)</span>
+          </div>
+          <div class="stage-sample">Windows ZIP: 143 KB (WinRT + AI Vision)
+Android ARM64: 7.7 MB (ML Kit + AI Vision)
+Direct GitHub Releases • Zero Telemetry</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Companion Native Downloads Band -->
+  <section id="downloads" class="section section-band">
+    <div class="container">
+      <div class="section-header">
+        <h2>Take MLPocr offline on Windows &amp; Android</h2>
+        <p>Lightweight v1.6.0 installers signed cleanly and hosted openly on GitHub Releases.</p>
       </div>
 
       <div id="recommendedDownload" class="download-highlight">
         <div>
-          <strong data-rec-title>Want Auto-Slide Capture &amp; Region Cropping? Install MLPocr App</strong>
-          <div data-rec-sub style="font-size: 0.86rem; color: var(--text-muted); margin-top: 3px;">
-            Capture 50+ scrolling PDF/ebook pages automatically, crop screen areas with a floating bubble, and use your own unlimited API key with native OS speed.
+          <strong data-rec-title>Get Auto-Slide Capture &amp; Area Cropping with MLPocr v1.6.0</strong>
+          <div data-rec-sub style="font-size: 0.88rem; color: var(--text-secondary); margin-top: 3px;">
+            Capture scrolling slides automatically on Windows or float a crop bubble over any reader app on Android.
           </div>
         </div>
-        <a data-rec-link href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.6.0/Multi-Page-Screen-OCR-win.zip" class="btn btn-primary" rel="noopener">Download v1.6.0</a>
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+          <a data-rec-link href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.6.0/Multi-Page-Screen-OCR-win.zip" class="btn btn-primary" rel="noopener">Download v1.6.0</a>
+          <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.6.0" target="_blank" rel="noopener" class="btn">All Releases</a>
+        </div>
       </div>
 
       <div class="cards-grid">
         <div class="mini-card">
           <div>
             <h3>Windows 10 / 11 (x64)</h3>
-            <p>Portable + 1-click installer. Region selector, Auto-Page-Down slide capture, native WinRT OCR &amp; AI Vision. <strong>143 KB ZIP</strong>.</p>
+            <p>Portable launcher + 1-click installer. Region selector, auto-slide scroll capture, native WinRT OCR &amp; AI Vision. <strong>143 KB ZIP</strong>.</p>
           </div>
           <a class="btn btn-primary btn-sm" href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.6.0/Multi-Page-Screen-OCR-win.zip" rel="noopener">Download Windows ZIP</a>
         </div>
@@ -221,7 +340,7 @@
         <div class="mini-card">
           <div>
             <h3>Android — Modern Phones (arm64-v8a)</h3>
-            <p>Recommended for Android 8.0+ phones. Floating bubble capture over any app + ML Kit offline print + AI Vision. <strong>7.7 MB APK</strong>.</p>
+            <p>Recommended for Android 8.0+ phones. Floating bubble capture over any app, area crop, ML Kit print &amp; AI Vision. <strong>7.7 MB APK</strong>.</p>
           </div>
           <a class="btn btn-accent btn-sm" href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.6.0/MultiPageScreenOCR-arm64-v8a.apk" rel="noopener">Download ARM64 APK</a>
         </div>
@@ -229,7 +348,7 @@
         <div class="mini-card">
           <div>
             <h3>Android — Older 32-bit (armeabi-v7a)</h3>
-            <p>Lean Play-Protect-safe release build for legacy 32-bit Android phones. <strong>6.9 MB APK</strong>.</p>
+            <p>Lean Play-Protect-safe release build tailored for older 32-bit ARM smartphones. <strong>6.9 MB APK</strong>.</p>
           </div>
           <a class="btn btn-sm" href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.6.0/MultiPageScreenOCR-armeabi-v7a.apk" rel="noopener">Download ARMv7 APK</a>
         </div>
@@ -237,7 +356,7 @@
         <div class="mini-card">
           <div>
             <h3>Android — Emulators / x86_64</h3>
-            <p>Built specifically for Android Studio Emulators &amp; x86_64 tablets. <strong>7.8 MB APK</strong>.</p>
+            <p>Dedicated x86_64 release APK for Android Studio Emulators and compatible tablets. <strong>7.8 MB APK</strong>.</p>
           </div>
           <a class="btn btn-sm" href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.6.0/MultiPageScreenOCR-x86_64.apk" rel="noopener">Download x86_64 APK</a>
         </div>
@@ -247,7 +366,7 @@
         <table>
           <thead>
             <tr>
-              <th>Feature</th>
+              <th>Capability</th>
               <th>MLPocr Web (rahool.me)</th>
               <th>Windows App (v1.6.0)</th>
               <th>Android App (v1.6.0)</th>
@@ -267,112 +386,94 @@
               <td>Unlimited w/ Your Key or Ollama</td>
             </tr>
             <tr>
-              <td>Auto-Slide Multi-Page Screen Capture</td>
+              <td>Auto-Slide Multi-Page Capture</td>
               <td>Upload / Ctrl+V / Drag-Drop</td>
-              <td>Full Auto-Scroll + Region Crop</td>
+              <td>Auto-Scroll + Region Crop</td>
               <td>Floating Bubble + Area Crop</td>
             </tr>
             <tr>
-              <td>Update Push Notifications</td>
-              <td>Instant Web Updates</td>
+              <td>Update Notifications</td>
+              <td>Instant Web Releases</td>
               <td>Tray Balloon + Menu Toggle</td>
               <td>Push Notification + Banner</td>
             </tr>
           </tbody>
         </table>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <!-- Editorial Guide for Users & Search Engines -->
-    <article class="card prose">
-      <h2>How Multi-Page &amp; Handwriting OCR Works on MLPocr</h2>
-      <p>
-        Optical Character Recognition (OCR) converts static pixels inside photographs, scanned PDF documents, and screenshots into editable, searchable digital text. Most online OCR websites restrict users to one file at a time, force account signups, or hide multi-page batch exports behind monthly paywalls. <strong>MLPocr on rahool.me</strong> solves this by combining local browser computing with optional AI Vision transcription.
-      </p>
+  <!-- Editorial Reading Section -->
+  <section class="section">
+    <div class="container">
+      <div class="prose">
+        <h2>Understanding Printed vs. Handwritten OCR</h2>
+        <p>
+          Optical Character Recognition converts static bitmap pixels from photos, scanned PDFs, and screenshots into editable, searchable text. Online OCR services often limit free visitors to one small file, add watermarks, or push account signups. <strong>MLPocr on rahool.me</strong> keeps everyday printed text extraction completely inside your browser while pairing it with modern vision transcription for handwritten study notes.
+        </p>
 
-      <h3>Two Purpose-Built OCR Modes</h3>
-      <ul>
-        <li>
-          <strong>Standard Offline Print &amp; PDF Mode:</strong> Runs completely inside your browser tab via WebAssembly. When you queue screenshots, textbook pages, or multi-page PDF files, every page is decoded locally and enhanced on an HTML5 canvas without leaving your computer or phone. This guarantees unlimited free usage and maximum privacy for sensitive printed documents.
-        </li>
-        <li>
-          <strong>AI Vision Handwriting Mode:</strong> Traditional classical OCR engines struggle with slanted cursive writing, lined notebook paper, and mixed formulas. AI Vision evaluates contextual stroke patterns and line structure to transcribe handwritten notes cleanly. Free daily scans are included automatically via our secure server proxy, and power users can enter their own Gemini API key strictly inside their active browser tab memory.
-        </li>
-      </ul>
-
-      <h3>5 Quick Tips for Cleaner Notebook &amp; PDF Scans</h3>
-      <ol>
-        <li>Keep <strong>Boost faded ink &amp; shadows</strong> enabled when photographing paper notes under indoor lighting — it flattens uneven phone shadows before recognition runs.</li>
-        <li>Enable <strong>2x Upscale</strong> for low-resolution screenshots, small textbook fonts, or zoomed-out PDF slides when using Standard Offline Print mode.</li>
-        <li>Use <strong>Ctrl+V</strong> immediately after taking a Windows Snipping Tool capture (`Win+Shift+S`) to add multiple snips straight into one combined text export.</li>
-        <li>Keep photos straight and evenly lit from directly above the page so top-to-bottom line reconstruction stays aligned.</li>
-        <li>For 20+ page e-books or live scrolling lecture slides, download the free <strong>MLPocr Windows or Android app</strong> above for automated multi-page capture.</li>
-      </ol>
-      <p>
-        Want deeper walkthroughs? Read our full tutorials on <a href="/guide.html">Extracting Handwriting Notes &amp; Batch PDF OCR</a>.
-      </p>
-    </article>
-
-    <!-- FAQ Section -->
-    <section class="card" aria-label="Frequently Asked Questions">
-      <h2 class="card-title" style="margin-bottom: 10px;">Frequently Asked Questions</h2>
-
-      <div class="faq-item">
-        <button type="button" class="faq-btn">
-          <span>Are my uploaded images or API keys saved on rahool.me?</span>
-          <span class="faq-icon">+</span>
-        </button>
-        <div class="faq-body">
-          No. Standard Offline Print and PDF OCR never leave your device. For Free AI Vision Handwriting scans, images are forwarded ephemerally to Gemini for real-time OCR and never saved to disk or any database. If you enter your own Gemini API key, it lives strictly in temporary JavaScript memory for your open tab and disappears the moment you close or refresh the tab.
-        </div>
+        <h3>Five Practical Tips for Higher Extraction Accuracy</h3>
+        <ol>
+          <li>Use <strong>Standard Print &amp; PDF</strong> for clean digital textbooks, articles, code snippets, and PDFs — your files never leave your computer.</li>
+          <li>Switch to <strong>AI Vision</strong> for cursive handwriting, whiteboard notes, and branched revision diagrams.</li>
+          <li>Leave <strong>Boost faded ink</strong> turned on when photographing lined notebooks under desk lamps to even out paper shadows gently.</li>
+          <li>Keep camera shots aligned overhead so mathematical numbering and multi-line paragraphs stay ordered cleanly.</li>
+          <li>For 20+ page lecture slides or offline Ollama processing, switch seamlessly to the free <a href="#downloads">Windows or Android MLPocr app</a>.</li>
+        </ol>
+        <p>
+          Explore more practical walkthroughs in the <a href="/guide.html">MLPocr Guides &amp; Playbooks</a>.
+        </p>
       </div>
 
-      <div class="faq-item">
-        <button type="button" class="faq-btn">
-          <span>How does the free daily Handwriting AI limit work?</span>
-          <span class="faq-icon">+</span>
-        </button>
-        <div class="faq-body">
-          Without signing up or paying, every visitor gets a free daily allowance of AI Handwriting scans backed by our server-side proxy (so our key stays protected from bot abuse). Standard Printed &amp; PDF OCR stays 100% unlimited at all times, and you can paste your own free Google AI Studio key in-tab anytime for unlimited handwriting batches.
+      <aside class="ad-slot" aria-label="Advertisement" style="margin: 30px auto;">
+        <span class="ad-label">Advertisement</span>
+        <div>In-Article / Footer Responsive AdSense Slot</div>
+      </aside>
+
+      <div class="faq-wrap" aria-label="Frequently Asked Questions">
+        <h2 style="font-size: 1.42rem; font-weight: 600; margin-bottom: 10px;">Frequently Asked Questions</h2>
+
+        <div class="faq-item">
+          <button type="button" class="faq-btn">
+            <span>Are my uploaded documents or personal API keys stored on rahool.me?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-body">
+            No. Standard Print &amp; PDF scans process entirely inside your browser tab without touching any server. For Free AI Vision scans, images are forwarded ephemerally in memory and never saved on disk or in any database. Optional user keys remain strictly inside a temporary JavaScript variable for your active tab and clear automatically when closed.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button type="button" class="faq-btn">
+            <span>How does the free daily AI Handwriting allowance work?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-body">
+            Visitors receive a daily allowance of free AI Handwriting scans through our protected edge proxy with zero login required. Standard Printed &amp; PDF OCR stays unlimited at all times, and you can paste your own Google AI Studio key in-tab anytime.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button type="button" class="faq-btn">
+            <span>Which Android APK version should I download?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-body">
+            Choose <strong>arm64-v8a (7.7 MB)</strong> for almost all modern Android phones. Use <strong>armeabi-v7a (6.9 MB)</strong> only on older 32-bit Android hardware, and <strong>x86_64 (7.8 MB)</strong> for Android Studio emulators.
+          </div>
         </div>
       </div>
-
-      <div class="faq-item">
-        <button type="button" class="faq-btn">
-          <span>Can I use MLPocr completely offline?</span>
-          <span class="faq-icon">+</span>
-        </button>
-        <div class="faq-body">
-          Yes! Standard mode on this website processes printed text and PDFs locally in your browser once loaded. For full 100% offline batch automation on PC or Android — including local Ollama AI Vision — install MLPocr v1.6.0 from the Downloads section above.
-        </div>
-      </div>
-
-      <div class="faq-item">
-        <button type="button" class="faq-btn">
-          <span>Which Android APK should I install?</span>
-          <span class="faq-icon">+</span>
-        </button>
-        <div class="faq-body">
-          Almost all modern Android phones sold since 2018 use <strong>arm64-v8a (7.7 MB)</strong>. Choose <strong>armeabi-v7a (6.9 MB)</strong> only for older 32-bit devices, and <strong>x86_64 (7.8 MB)</strong> for PC Android emulators.
-        </div>
-      </div>
-    </section>
-
-    <!-- AdSense Bottom Slot -->
-    <aside class="ad-slot" aria-label="Advertisement">
-      <span class="ad-label">Advertisement</span>
-      <div>Footer Multiplex / Responsive AdSense Slot</div>
-    </aside>
-  </main>
+    </div>
+  </section>
 
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
         <strong>MLPocr • rahool.me</strong>
-        <div>Free multi-page screen, PDF &amp; handwriting OCR tools built by Rahul.</div>
+        <div>Free multi-page screen, PDF &amp; handwriting OCR tools by Rahul.</div>
       </div>
       <div class="footer-links">
-        <a href="/">Home</a>
+        <a href="/">Extractor</a>
         <a href="/guide.html">Guides</a>
         <a href="/about.html">About</a>
         <a href="/contact.html">Contact</a>

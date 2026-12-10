@@ -5,9 +5,9 @@
 
   function resolveTheme(pref) {
     if (pref === "light" || pref === "dark") return pref;
-    return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches
-      ? "light"
-      : "dark";
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
   }
 
   function applyTheme(pref) {
@@ -28,6 +28,28 @@
       currentPref = order[(order.indexOf(currentPref) + 1) % order.length];
       localStorage.setItem(THEME_KEY, currentPref);
       applyTheme(currentPref);
+    });
+  }
+
+  // Feature Switcher Tabs (Windows-inspired interactive workflow showcase)
+  const tabBtns = document.querySelectorAll(".feature-tab");
+  const tabStages = document.querySelectorAll(".feature-stage");
+  tabBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.getAttribute("data-tab");
+      tabBtns.forEach((b) => b.classList.toggle("active", b === btn));
+      tabStages.forEach((st) => st.classList.toggle("active", st.id === target));
+    });
+  });
+
+  // Optional Tab Key drawer toggle (keeps UI uncluttered until clicked)
+  const toggleByokBtn = document.getElementById("btnToggleByokDrawer");
+  const byokBar = document.getElementById("byokBar");
+  if (toggleByokBtn && byokBar) {
+    toggleByokBtn.addEventListener("click", () => {
+      const hidden = byokBar.style.display === "none" || !byokBar.style.display;
+      byokBar.style.display = hidden ? "flex" : "none";
+      toggleByokBtn.textContent = hidden ? "Hide custom key" : "Use your own Gemini key";
     });
   }
 
@@ -53,16 +75,16 @@
     const linkEl = recEl.querySelector("[data-rec-link]");
 
     if (isAndroid && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for Your Android Phone: MLPocr v1.6.0 (ARM64)";
+      titleEl.textContent = "Built for your Android phone: MLPocr v1.6.0 (ARM64)";
       subEl.textContent =
-        "Floating screen-capture bubble over any app, area crop, ML Kit offline print OCR & AI Vision (7.7 MB Play-Protect-safe release APK).";
+        "Floating capture bubble over any reader app, area cropping, ML Kit offline print OCR, and AI Vision (7.7 MB release APK).";
       linkEl.href =
         "https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.6.0/MultiPageScreenOCR-arm64-v8a.apk";
-      linkEl.textContent = "Download Android APK (7.7 MB)";
+      linkEl.textContent = "Download APK (7.7 MB)";
     } else if (isWin && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for Your Windows PC: MLPocr v1.6.0 Desktop";
+      titleEl.textContent = "Built for your Windows PC: MLPocr v1.6.0 Desktop";
       subEl.textContent =
-        "Auto-slide multi-page screen capture, region crop, clipboard paste, PDF queue & offline Windows OCR (143.4 KB portable ZIP).";
+        "Auto-slide multi-page screen capture, region selection, clipboard paste, PDF queue, and offline Windows OCR (143 KB portable ZIP).";
       linkEl.href =
         "https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.6.0/Multi-Page-Screen-OCR-win.zip";
       linkEl.textContent = "Download Windows ZIP (143 KB)";

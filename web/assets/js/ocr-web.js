@@ -1,6 +1,6 @@
 (function () {
   const OCR_PROMPT =
-    "Transcribe all text in this image verbatim, including cursive and handwritten notes. Preserve line breaks. Output ONLY the extracted text with no commentary or markdown code fences.";
+    "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.";
 
   // Strictly confined to this single browser tab's JavaScript memory.
   // Never written to localStorage, sessionStorage, IndexedDB, cookies, or our server.
@@ -20,6 +20,8 @@
   // DOM References
   const elEngineStd = document.getElementById("btnEngineStandard");
   const elEngineVision = document.getElementById("btnEngineVision");
+  const elEngineHint = document.getElementById("engineHintText");
+  const elToggleByok = document.getElementById("btnToggleByokDrawer");
   const elQuotaBadge = document.getElementById("quotaBadge");
   const elByokBar = document.getElementById("byokBar");
   const elByokInput = document.getElementById("inputTabKey");
@@ -133,7 +135,21 @@
     state.engine = mode === "vision" ? "vision" : "standard";
     elEngineStd.classList.toggle("selected", state.engine === "standard");
     elEngineVision.classList.toggle("selected", state.engine === "vision");
-    elByokBar.style.display = state.engine === "vision" ? "flex" : "none";
+    if (elEngineHint) {
+      elEngineHint.textContent =
+        state.engine === "vision"
+          ? "AI Vision transcribes cursive handwriting, notebook diagrams, and mixed notes."
+          : "Standard runs locally in your browser — unlimited PDF and printed text with zero uploads.";
+    }
+    if (elToggleByok) {
+      elToggleByok.style.display = state.engine === "vision" ? "inline-flex" : "none";
+      if (state.engine !== "vision") {
+        elByokBar.style.display = "none";
+        elToggleByok.textContent = "Use your own Gemini key";
+      }
+    } else {
+      elByokBar.style.display = state.engine === "vision" ? "flex" : "none";
+    }
     clearAlert();
   }
 
@@ -439,7 +455,7 @@
         if (boostInk) {
           const frame = ctx.getImageData(0, 0, w, h);
           const d = frame.data;
-          // Fast illumination estimation using downsampled shadow map
+          // Mild illumination normalization that preserves faint colored pen ink instead of harsh clipping
           const sw = Math.max(8, Math.round(w / 16));
           const sh = Math.max(8, Math.round(h / 16));
           const bgCanvas = document.createElement("canvas");
@@ -447,7 +463,6 @@
           bgCanvas.height = sh;
           const bctx = bgCanvas.getContext("2d");
           bctx.drawImage(canvas, 0, 0, sw, sh);
-          bctx.drawImage(bgCanvas, 0, 0, sw, sh);
 
           const upBg = document.createElement("canvas");
           upBg.width = w;
@@ -457,18 +472,19 @@
           const bgData = uctx.getImageData(0, 0, w, h).data;
 
           for (let i = 0; i < d.length; i += 4) {
-            const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-            const bgLum = 0.299 * bgData[i] + 0.587 * bgData[i + 1] + 0.114 * bgData[i + 2];
-            const norm = Math.min(255, Math.max(0, (lum * 240) / Math.max(35, bgLum)));
-            const stretched = norm < 195 ? Math.max(0, (norm - 25) * 1.15) : 255;
-            d[i] = stretched;
-            d[i + 1] = stretched;
-            d[i + 2] = stretched;
+            const bgLum = Math.max(40, 0.299 * bgData[i] + 0.587 * bgData[i + 1] + 0.114 * bgData[i + 2]);
+            const scale = Math.min(1.65, 240 / bgLum);
+            // Lift shadow evenly while retaining color channel contrast (red/blue/green ink)
+            for (let c = 0; c < 3; c++) {
+              const lifted = Math.min(255, d[i + c] * scale);
+              const contrasted = lifted < 215 ? Math.max(0, (lifted - 14) * 1.07) : lifted;
+              d[i + c] = Math.round(contrasted);
+            }
           }
           ctx.putImageData(frame, 0, 0);
         }
 
-        resolve(canvas.toDataURL(outputMime, 0.88));
+        resolve(canvas.toDataURL(outputMime, 0.92));
       };
       img.src = dataUrl;
     });
@@ -503,23 +519,33 @@
       const m = id.match(/(\d+)(?:\.(\d+))?/);
       if (m) ver = parseInt(m[1], 10) * 100 + (m[2] ? parseInt(m[2], 10) : 0);
       let s = 0;
-      if (id === "gemini-flash-lite-latest") s = 1_000_000;
-      else if (id === "gemini-flash-latest") s = 990_000;
-      else if (/^gemini-.*flash-lite/.test(id) && !/(preview|omni)/.test(id)) s = 800_000 + ver * 20 + 5;
-      else if (/^gemini-.*flash/.test(id) && !/(preview|omni)/.test(id)) s = 800_000 + ver * 20;
-      else if (/^gemini-.*flash/.test(id) && !/omni/.test(id)) s = 600_000 + ver * 20;
-      else if (id === "gemini-pro-latest") s = 550_000;
-      else if (id.startsWith("gemini-")) s = 400_000 + ver * 20;
-      if (s > 0) scored.push({ id, s });
-    }
-    scored.sort((a, b) => b.s - a.s || a.id.localeCompare(b.id));
-    const list = [];
-    for (const item of scored) if (!list.includes(item.id)) list.push(item.id);
-    for (const fb of ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.5-flash-lite"]) {
-      if (!list.includes(fb)) list.push(fb);
-    }
-    return list.slice(0, 6);
+    if (id === "gemini-flash-latest") s = 1_000_000;
+    else if (id === "gemini-flash-lite-latest") s = 990_000;
+    else if (/^gemini-.*flash/.test(id) && !/(lite|preview|omni)/.test(id)) s = 810_000 + ver * 20;
+    else if (/^gemini-.*flash-lite/.test(id) && !/(preview|omni)/.test(id)) s = 800_000 + ver * 20;
+    else if (/^gemini-.*flash/.test(id) && !/omni/.test(id)) s = 600_000 + ver * 20;
+    else if (id === "gemini-pro-latest") s = 550_000;
+    else if (id.startsWith("gemini-")) s = 400_000 + ver * 20;
+    if (s > 0) scored.push({ id, s });
   }
+  scored.sort((a, b) => b.s - a.s || a.id.localeCompare(b.id));
+  const list = [];
+  for (const item of scored) if (!list.includes(item.id)) list.push(item.id);
+  for (const fb of ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-3.5-flash-lite"]) {
+    if (!list.includes(fb)) list.push(fb);
+  }
+  return list.slice(0, 6);
+}
+
+function extractGeminiTextLocal(data) {
+  const parts = data?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return "";
+  return parts
+    .filter((p) => !p?.thought && typeof p?.text === "string")
+    .map((p) => p.text)
+    .join("")
+    .trim();
+}
 
   async function runDirectTabGemini(jpegDataUrl) {
     if (tabCachedModels.length === 0) {
@@ -552,6 +578,10 @@
           ],
         },
       ],
+      generationConfig: {
+        temperature: 0.1,
+        maxOutputTokens: 8192,
+      },
     });
 
     let lastMsg = "Could not transcribe image using your Gemini API key.";
@@ -569,7 +599,7 @@
 
       if (resp.ok) {
         const data = await resp.json();
-        return (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+        return extractGeminiTextLocal(data);
       }
       if (resp.status === 401 || resp.status === 403) {
         throw new Error(
@@ -610,7 +640,7 @@
     const compressedUrl = await preprocessCanvas(dataUrl, {
       boostInk: elChkBoostInk.checked,
       upscale2x: false,
-      maxSide: 1600,
+      maxSide: 2048,
       outputMime: "image/jpeg",
     });
 
@@ -703,6 +733,8 @@
             label: "Paste My Key (This Tab Only)",
             onClick: () => {
               setEngine("vision");
+              elByokBar.style.display = "flex";
+              if (elToggleByok) elToggleByok.textContent = "Hide custom key";
               elByokInput.focus();
             },
           });

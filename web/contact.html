@@ -16,12 +16,14 @@
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="/">
-        <img src="/assets/favicon.svg" alt="MLPocr Logo" width="34" height="34" />
-        <span>MLPocr <span class="brand-sub">rahool.me • Contact &amp; Support</span></span>
+        <img src="/assets/favicon.svg" alt="MLPocr Logo" width="28" height="28" />
+        <span>MLPocr</span>
+        <span class="brand-divider">|</span>
+        <span class="brand-domain">rahool.me</span>
       </a>
       <nav class="nav-links" aria-label="Primary Navigation">
-        <a href="/">OCR Tool</a>
-        <a href="/#downloads">Apps</a>
+        <a href="/#workbench">Extractor</a>
+        <a href="/#downloads">Desktop &amp; Android</a>
         <a href="/guide.html">Guides</a>
         <a href="/about.html">About</a>
         <a href="/privacy.html">Privacy</a>
@@ -30,7 +32,7 @@
     </div>
   </header>
 
-  <main class="container" style="padding-top: 24px;">
+  <main class="container section">
     <section class="card prose">
       <h1>Contact &amp; Support</h1>
       <p>
@@ -51,7 +53,7 @@
             <h3>Email Support</h3>
             <p>For privacy inquiries, AdSense/advertising notices, or direct feedback, email: <strong>support@rahool.me</strong> (or reach via GitHub profile <code>@rawh00l</code>).</p>
           </div>
-          <a class="btn btn-sm" href="mailto:support@rahool.me?subject=MLPocr%20Feedback%20(rahool.me)">Send Email</a>
+          <button id="btnCopyEmail" type="button" class="btn btn-sm">Copy support@rahool.me</button>
         </div>
       </div>
 
@@ -84,6 +86,16 @@
   <script src="/assets/js/site.js" defer></script>
   <script defer>
     window.addEventListener("DOMContentLoaded", function () {
+      const copyBtn = document.getElementById("btnCopyEmail");
+      if (copyBtn) {
+        copyBtn.addEventListener("click", async function () {
+          try {
+            await navigator.clipboard.writeText("support@rahool.me");
+            copyBtn.textContent = "Copied Email!";
+            setTimeout(() => (copyBtn.textContent = "Copy support@rahool.me"), 1500);
+          } catch {}
+        });
+      }
       const btn = document.getElementById("btnSendContactMail");
       if (!btn) return;
       btn.addEventListener("click", function () {

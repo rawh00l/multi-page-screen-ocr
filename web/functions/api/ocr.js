@@ -3,18 +3,13 @@
  *
  * Runs Handwriting / AI Vision OCR using the site owner's single server-side
  * GEMINI_API_KEY secret (never sent to or readable by the browser).
- * Security controls:
- *  - Fixed server-side OCR prompt (cannot be repurposed for general chat).
- *  - Per-IP UTC daily rate limit (default 5 scans/day via RATE_LIMIT_KV or Cache API).
- *  - Image-only MIME whitelist + max payload size guard.
- *  - Dynamic Gemini ListModels auto-selection + failover across Flash models.
  */
 
 const OCR_PROMPT =
-  "Transcribe all text in this image verbatim, including cursive and handwritten notes. Preserve line breaks. Output ONLY the extracted text with no commentary or markdown code fences.";
+  "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.";
 
 const ALLOWED_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
-const MAX_BASE64_CHARS = 8_500_000; // ~6.3 MB decoded binary image max
+const MAX_BASE64_CHARS = 9_500_000;
 const MODEL_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
 let cachedModels = null;
@@ -71,6 +66,17 @@ async function writeDailyCount(env, key, nextCount) {
   );
 }
 
+export function extractGeminiText(data) {
+  const candidate = data?.candidates?.[0];
+  const parts = candidate?.content?.parts;
+  if (!Array.isArray(parts)) return "";
+  return parts
+    .filter((p) => !p?.thought && typeof p?.text === "string")
+    .map((p) => p.text)
+    .join("")
+    .trim();
+}
+
 export function rankGeminiModels(availableIds) {
   const excluded =
     /(-tts|-image|nano-banana|lyria|robotics|computer-use|deep-research|transcribe|antigravity|embedding|aqa|imagen|veo)/i;
@@ -88,11 +94,11 @@ export function rankGeminiModels(availableIds) {
     }
 
     let score = 0;
-    if (id === "gemini-flash-lite-latest") score = 1_000_000;
-    else if (id === "gemini-flash-latest") score = 990_000;
+    if (id === "gemini-flash-latest") score = 1_000_000;
+    else if (id === "gemini-flash-lite-latest") score = 990_000;
+    else if (/^gemini-.*flash/.test(id) && !/(lite|preview|omni)/.test(id))
+      score = 810_000 + verScore * 20;
     else if (/^gemini-.*flash-lite/.test(id) && !/(preview|omni)/.test(id))
-      score = 800_000 + verScore * 20 + 5;
-    else if (/^gemini-.*flash/.test(id) && !/(preview|omni)/.test(id))
       score = 800_000 + verScore * 20;
     else if (/^gemini-.*flash/.test(id) && !/omni/.test(id))
       score = 600_000 + verScore * 20;
@@ -111,10 +117,10 @@ export function rankGeminiModels(availableIds) {
     if (!unique.includes(item.id)) unique.push(item.id);
   }
   for (const fb of [
-    "gemini-flash-lite-latest",
     "gemini-flash-latest",
-    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
     "gemini-2.5-flash",
+    "gemini-3.5-flash-lite",
   ]) {
     if (!unique.includes(fb)) unique.push(fb);
   }
@@ -235,6 +241,10 @@ export async function onRequestPost(context) {
         ],
       },
     ],
+    generationConfig: {
+      temperature: 0.1,
+      maxOutputTokens: 8192,
+    },
   });
 
   let lastStatus = 502;
@@ -254,12 +264,14 @@ export async function onRequestPost(context) {
 
       if (resp.ok) {
         const data = await resp.json();
-        const text = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+        const text = extractGeminiText(data);
+        const finishReason = data?.candidates?.[0]?.finishReason || "";
         const nextCount = currentCount + 1;
         await writeDailyCount(env, key, nextCount);
         return jsonResponse({
           text,
           modelUsed: model,
+          finishReason,
           dailyLimit,
           remaining: Math.max(0, dailyLimit - nextCount),
         });
