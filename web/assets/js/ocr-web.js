@@ -477,7 +477,10 @@
    * Renders an image onto a canvas with optional Boost Faded Ink (local contrast flattening)
    * and scaling, returning a dataUrl cleanly.
    */
-  function preprocessCanvas(dataUrl, { boostInk, maxSide, upscale2x, outputMime = "image/jpeg" }) {
+  function preprocessCanvas(
+    dataUrl,
+    { boostInk, maxSide, upscale2x, outputMime = "image/jpeg", quality = 0.85 }
+  ) {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onerror = () => reject(new Error("Failed to decode image for preprocessing."));
@@ -536,7 +539,7 @@
           ctx.putImageData(frame, 0, 0);
         }
 
-        resolve(canvas.toDataURL(outputMime, 0.92));
+        resolve(canvas.toDataURL(outputMime, quality));
       };
       img.src = dataUrl;
     });
@@ -571,10 +574,10 @@
       const m = id.match(/(\d+)(?:\.(\d+))?/);
       if (m) ver = parseInt(m[1], 10) * 100 + (m[2] ? parseInt(m[2], 10) : 0);
       let s = 0;
-    if (id === "gemini-flash-latest") s = 1_000_000;
-    else if (id === "gemini-flash-lite-latest") s = 990_000;
-    else if (/^gemini-.*flash/.test(id) && !/(lite|preview|omni)/.test(id)) s = 810_000 + ver * 20;
-    else if (/^gemini-.*flash-lite/.test(id) && !/(preview|omni)/.test(id)) s = 800_000 + ver * 20;
+    if (id === "gemini-flash-lite-latest") s = 1_000_000;
+    else if (id === "gemini-flash-latest") s = 990_000;
+    else if (/^gemini-.*flash-lite/.test(id) && !/(preview|omni)/.test(id)) s = 810_000 + ver * 20;
+    else if (/^gemini-.*flash/.test(id) && !/(preview|omni)/.test(id)) s = 800_000 + ver * 20;
     else if (/^gemini-.*flash/.test(id) && !/omni/.test(id)) s = 600_000 + ver * 20;
     else if (id === "gemini-pro-latest") s = 550_000;
     else if (id.startsWith("gemini-")) s = 400_000 + ver * 20;
@@ -583,7 +586,7 @@
   scored.sort((a, b) => b.s - a.s || a.id.localeCompare(b.id));
   const list = [];
   for (const item of scored) if (!list.includes(item.id)) list.push(item.id);
-  for (const fb of ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-3.5-flash-lite"]) {
+  for (const fb of ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.5-flash"]) {
     if (!list.includes(fb)) list.push(fb);
   }
   return list.slice(0, 6);
@@ -600,6 +603,57 @@ function extractGeminiTextLocal(data) {
 }
 
   async function runDirectTabGemini(jpegDataUrl) {
+    const modelsToTry =
+      tabCachedModels.length > 0 ? tabCachedModels : ["gemini-flash-lite-latest", "gemini-flash-latest"];
+
+    const base64 = jpegDataUrl.replace(/^data:[^;]+;base64,/, "");
+    const contents = [
+      {
+        parts: [
+          { text: OCR_PROMPT },
+          { inline_data: { mime_type: "image/jpeg", data: base64 } },
+        ],
+      },
+    ];
+
+    async function attemptList(list) {
+      let lastMsg = "Could not transcribe image using your Gemini API key.";
+      for (const model of list) {
+        const cfg = { temperature: 0.1, maxOutputTokens: 8192 };
+        if (model.includes("2.5")) cfg.thinkingConfig = { thinkingBudget: 0 };
+        else if (/gemini-3\./.test(model)) cfg.thinkingConfig = { thinkingLevel: "minimal" };
+
+        const resp = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+            model
+          )}:generateContent?key=${encodeURIComponent(tabScopedGeminiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents, generationConfig: cfg }),
+          }
+        );
+
+        if (resp.ok) {
+          const data = await resp.json();
+          tabCachedModels = [model, ...list.filter((m) => m !== model)];
+          return { ok: true, text: extractGeminiTextLocal(data) };
+        }
+        if (resp.status === 401 || resp.status === 403) {
+          throw new Error(
+            "Your Gemini API key was rejected by Google (401/403). Double-check the key in this tab."
+          );
+        }
+        if (resp.status === 429) {
+          lastMsg = "Your Gemini API key hit its per-minute rate limit (429). Wait 30 seconds and retry.";
+        }
+      }
+      return { ok: false, error: lastMsg };
+    }
+
+    const fast = await attemptList(modelsToTry);
+    if (fast.ok) return fast.text;
+
     if (tabCachedModels.length === 0) {
       let names = [];
       try {
@@ -614,55 +668,13 @@ function extractGeminiTextLocal(data) {
             .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
             .map((m) => m.name);
         }
-      } catch {
-        // Fallback cleanly to latest aliases
-      }
+      } catch {}
       tabCachedModels = rankModelsLocal(names);
+      const fb = await attemptList(tabCachedModels);
+      if (fb.ok) return fb.text;
+      throw new Error(fb.error);
     }
-
-    const base64 = jpegDataUrl.replace(/^data:[^;]+;base64,/, "");
-    const body = JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: OCR_PROMPT },
-            { inline_data: { mime_type: "image/jpeg", data: base64 } },
-          ],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.1,
-        maxOutputTokens: 8192,
-      },
-    });
-
-    let lastMsg = "Could not transcribe image using your Gemini API key.";
-    for (const model of tabCachedModels) {
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-          model
-        )}:generateContent?key=${encodeURIComponent(tabScopedGeminiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body,
-        }
-      );
-
-      if (resp.ok) {
-        const data = await resp.json();
-        return extractGeminiTextLocal(data);
-      }
-      if (resp.status === 401 || resp.status === 403) {
-        throw new Error(
-          "Your Gemini API key was rejected by Google (401/403). Double-check the key in this tab."
-        );
-      }
-      if (resp.status === 429) {
-        lastMsg = "Your Gemini API key hit its per-minute rate limit (429). Wait 30 seconds and retry.";
-      }
-    }
-    throw new Error(lastMsg);
+    throw new Error(fast.error);
   }
 
   async function runServerFreeAi(jpegDataUrl) {
@@ -689,11 +701,13 @@ function extractGeminiTextLocal(data) {
   }
 
   async function runVisionForItem(dataUrl) {
+    // Skip heavy per-pixel JS loop for AI Vision (Gemini reads natural lighting natively & avoids 1-2s CPU stall)
     const compressedUrl = await preprocessCanvas(dataUrl, {
-      boostInk: elChkBoostInk.checked,
+      boostInk: false,
       upscale2x: false,
-      maxSide: 2048,
+      maxSide: 1440,
       outputMime: "image/jpeg",
+      quality: 0.85,
     });
 
     if (tabScopedGeminiKey) {

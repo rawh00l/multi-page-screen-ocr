@@ -94,11 +94,11 @@ export function rankGeminiModels(availableIds) {
     }
 
     let score = 0;
-    if (id === "gemini-flash-latest") score = 1_000_000;
-    else if (id === "gemini-flash-lite-latest") score = 990_000;
-    else if (/^gemini-.*flash/.test(id) && !/(lite|preview|omni)/.test(id))
-      score = 810_000 + verScore * 20;
+    if (id === "gemini-flash-lite-latest") score = 1_000_000;
+    else if (id === "gemini-flash-latest") score = 990_000;
     else if (/^gemini-.*flash-lite/.test(id) && !/(preview|omni)/.test(id))
+      score = 810_000 + verScore * 20;
+    else if (/^gemini-.*flash/.test(id) && !/(preview|omni)/.test(id))
       score = 800_000 + verScore * 20;
     else if (/^gemini-.*flash/.test(id) && !/omni/.test(id))
       score = 600_000 + verScore * 20;
@@ -117,17 +117,33 @@ export function rankGeminiModels(availableIds) {
     if (!unique.includes(item.id)) unique.push(item.id);
   }
   for (const fb of [
-    "gemini-flash-latest",
     "gemini-flash-lite-latest",
+    "gemini-flash-latest",
+    "gemini-2.5-flash-lite",
     "gemini-2.5-flash",
-    "gemini-3.5-flash-lite",
   ]) {
     if (!unique.includes(fb)) unique.push(fb);
   }
   return unique.slice(0, 6);
 }
 
-async function resolveCandidateModels(apiKey) {
+export function buildGenerationConfig(modelId) {
+  const cfg = {
+    temperature: 0.1,
+    maxOutputTokens: 8192,
+  };
+  const id = String(modelId || "").toLowerCase();
+  if (id.includes("2.5")) {
+    cfg.thinkingConfig = { thinkingBudget: 0 };
+  } else if (/gemini-3\./.test(id)) {
+    cfg.thinkingConfig = { thinkingLevel: "minimal" };
+  }
+  return cfg;
+}
+
+const FAST_DEFAULT_MODELS = ["gemini-flash-lite-latest", "gemini-flash-latest"];
+
+async function discoverFallbackModels(apiKey) {
   const now = Date.now();
   if (cachedModels && now - cachedModelsAt < MODEL_CACHE_TTL_MS) {
     return cachedModels;
@@ -145,7 +161,7 @@ async function resolveCandidateModels(apiKey) {
         .map((m) => m.name);
     }
   } catch {
-    // Fall back gracefully to ranked defaults below
+    // Fall back gracefully
   }
 
   cachedModels = rankGeminiModels(discovered);
@@ -231,70 +247,91 @@ export async function onRequestPost(context) {
     );
   }
 
-  const models = await resolveCandidateModels(apiKey);
-  const payload = JSON.stringify({
-    contents: [
-      {
-        parts: [
-          { text: OCR_PROMPT },
-          { inline_data: { mime_type: mimeType, data: imageBase64 } },
-        ],
-      },
-    ],
-    generationConfig: {
-      temperature: 0.1,
-      maxOutputTokens: 8192,
+  // Start directly with cached or fast rolling aliases in 1 HTTP hop (no ListModels cold-start delay)
+  const initialModels =
+    cachedModels && Date.now() - cachedModelsAt < MODEL_CACHE_TTL_MS
+      ? cachedModels
+      : FAST_DEFAULT_MODELS;
+
+  const baseContents = [
+    {
+      parts: [
+        { text: OCR_PROMPT },
+        { inline_data: { mime_type: mimeType, data: imageBase64 } },
+      ],
     },
-  });
+  ];
 
   let lastStatus = 502;
   let lastMessage = "AI Vision service is temporarily busy. Please try again in a moment.";
+  const tried = new Set();
 
-  for (const model of models) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  async function tryModelsList(modelsList) {
+    for (const model of modelsList) {
+      if (tried.has(model)) continue;
+      tried.add(model);
 
-    try {
-      const resp = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: payload,
-      });
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-      if (resp.ok) {
-        const data = await resp.json();
-        const text = extractGeminiText(data);
-        const finishReason = data?.candidates?.[0]?.finishReason || "";
-        const nextCount = currentCount + 1;
-        await writeDailyCount(env, key, nextCount);
-        return jsonResponse({
-          text,
-          modelUsed: model,
-          finishReason,
-          dailyLimit,
-          remaining: Math.max(0, dailyLimit - nextCount),
+      try {
+        const resp = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: baseContents,
+            generationConfig: buildGenerationConfig(model),
+          }),
         });
-      }
 
-      lastStatus = resp.status;
-      const errJson = await resp.json().catch(() => null);
-      const rawMsg = errJson?.error?.message || "";
-      if (resp.status === 429) {
-        lastMessage =
-          "Free AI server capacity is temporarily busy. Wait a minute, switch to Unlimited Printed/PDF OCR, or use your own Gemini key in this tab.";
-      } else if (resp.status === 503) {
-        lastMessage = "AI Vision servers are briefly overloaded. Retrying shortly usually works.";
-      } else if (resp.status === 401 || resp.status === 403) {
-        lastMessage =
-          "Server AI key was declined by Google. Please notify the site owner or enter your own Gemini key for this tab.";
-      } else if (rawMsg) {
-        lastMessage = "AI Vision could not process this image cleanly right now.";
+        if (resp.ok) {
+          const data = await resp.json();
+          const text = extractGeminiText(data);
+          const finishReason = data?.candidates?.[0]?.finishReason || "";
+          const nextCount = currentCount + 1;
+          await writeDailyCount(env, key, nextCount);
+          return jsonResponse({
+            text,
+            modelUsed: model,
+            finishReason,
+            dailyLimit,
+            remaining: Math.max(0, dailyLimit - nextCount),
+          });
+        }
+
+        lastStatus = resp.status;
+        if (resp.status === 401 || resp.status === 403) {
+          lastMessage =
+            "Server AI key was declined by Google. Please notify the site owner or enter your own Gemini key for this tab.";
+          return null;
+        }
+        if (resp.status === 429) {
+          lastMessage =
+            "Free AI server capacity is temporarily busy. Wait a minute, switch to Unlimited Printed/PDF OCR, or use your own Gemini key in this tab.";
+        } else if (resp.status === 503) {
+          lastMessage = "AI Vision servers are briefly overloaded. Retrying shortly usually works.";
+        } else {
+          const errJson = await resp.json().catch(() => null);
+          if (errJson?.error?.message) {
+            lastMessage = "AI Vision could not process this image cleanly right now.";
+          }
+        }
+      } catch {
+        lastStatus = 502;
+        lastMessage = "Could not reach AI Vision servers. Please check your connection and retry.";
       }
-    } catch {
-      lastStatus = 502;
-      lastMessage = "Could not reach AI Vision servers. Please check your connection and retry.";
     }
+    return null;
+  }
+
+  const fastHit = await tryModelsList(initialModels);
+  if (fastHit) return fastHit;
+
+  if (lastStatus !== 401 && lastStatus !== 403) {
+    const discovered = await discoverFallbackModels(apiKey);
+    const fbHit = await tryModelsList(discovered);
+    if (fbHit) return fbHit;
   }
 
   return jsonResponse(
