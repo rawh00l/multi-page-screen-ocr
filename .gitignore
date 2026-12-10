@@ -4,6 +4,8 @@ captures/
 *.jpg
 *.jpeg
 *.bmp
+!web/assets/img/
+!web/assets/img/*
 
 # Exported text outputs
 extracted-*.txt
