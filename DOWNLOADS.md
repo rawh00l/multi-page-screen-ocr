@@ -1,15 +1,16 @@
 # Downloads & Release History — Multi-Page Screen & Image OCR
 
-Choose the package tailored for your device below. **All previous versions (`v1.0.0` – `v1.5.3`) remain permanently archived and downloadable on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases)** for rollback, legacy hardware, or testing.
+Choose the package tailored for your device below. **All previous versions (`v1.0.0` – `v1.6.0`) remain permanently archived and downloadable on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases)** for rollback, legacy hardware, or testing.
 
 ---
 
 ## 1. Windows Desktop (`.zip`)
-**Compatibility:** Windows 10 & Windows 11 (`x64`) — Portable launcher (`Launch-MultiPageOCR.bat`) and 1-click installer (`Install-MultiPageOCR.bat`), powered by `Windows.Media.Ocr`, `Windows.Data.Pdf`, and optional offline **PP-OCRv5 Handwriting AI** (`%LOCALAPPDATA%\MultiPageScreenOCR\handwriting`).
+**Compatibility:** Windows 10 & Windows 11 (`x64`) — Portable launcher (`Launch-MultiPageOCR.bat`) and 1-click installer (`Install-MultiPageOCR.bat`), powered by `Windows.Media.Ocr`, `Windows.Data.Pdf`, and **AI Vision** (Google Gemini Auto-Latest / Local Ollama).
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.5.3 (Latest)** | 2026-12-08 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.3/Multi-Page-Screen-OCR-win.zip) | ~149 KB | Future-proof dynamic Gemini `ListModels` auto-selection + automatic failover across `503`/`404`/future model updates. |
+| **v1.6.0 (Latest)** | 2026-12-10 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.6.0/Multi-Page-Screen-OCR-win.zip) | ~143 KB | Removed ONNX `PP-OCRv5` (lean 2-engine design: Offline Print + AI Vision), added **user-friendly actionable alerts**, and added **Update Push Notifications + top update banner** (`Menu`). |
+| **v1.5.3** | 2026-12-08 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.3/Multi-Page-Screen-OCR-win.zip) | ~149 KB | Future-proof dynamic Gemini `ListModels` auto-selection + automatic failover across `503`/`404`/future model updates. |
 | **v1.5.2** | 2026-12-08 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.2/Multi-Page-Screen-OCR-win.zip) | 149 KB | Fixed Gemini `403 Forbidden` by routing to `gemini-3.5-flash-lite` on `generativelanguage` (supporting new AI Studio `AQ.` & `AIza` keys + Vertex fallback) with detailed HTTP error messages. |
 | **v1.5.1** | 2026-12-08 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.1/Multi-Page-Screen-OCR-win.zip) | 148 KB | Fixed `Save & Activate` button cut off in `AI Vision Setup` (pinned footer + DPI-safe sizing). |
 | **v1.5.0** | 2026-12-08 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.0/Multi-Page-Screen-OCR-win.zip) | 147 KB | Fixed `Resolve-IsDarkTheme` AI Vision crash, EXIF camera photo rotation, long-path PNG save error, Auto-Updater `-Recurse`, ImageNet `PP-OCRv5` det norm + core-pixel check, and disabled ONNX spin-wait for 0% idle battery/CPU. |
@@ -32,7 +33,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.5.3 (Latest)** | 2026-12-08 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.3/MultiPageScreenOCR-arm64-v8a.apk) | ~20.9 MB | Future-proof dynamic Gemini `ListModels` auto-selector + automatic failover on `503`/`404`/deprecations (`VisionOcrEngine`). |
+| **v1.6.0 (Latest)** | 2026-12-10 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.6.0/MultiPageScreenOCR-arm64-v8a.apk) | 7.7 MB | **63% smaller APK** (removed ONNX `PP-OCRv5`), added **user-friendly actionable alerts + overlay rationale**, and **Update Push Notifications + in-app update banner**. |
+| **v1.5.3** | 2026-12-08 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.3/MultiPageScreenOCR-arm64-v8a.apk) | 20.9 MB | Future-proof dynamic Gemini `ListModels` auto-selector + automatic failover on `503`/`404`/deprecations (`VisionOcrEngine`). |
 | **v1.5.2** | 2026-12-08 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.2/MultiPageScreenOCR-arm64-v8a.apk) | 20.9 MB | Fixed AI Vision Gemini `403`/`404` on new `AQ.` / `AIza` keys by switching to `gemini-3.5-flash-lite` + smart fallback (`VisionOcrEngine`). |
 | **v1.5.1** | 2026-12-08 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.1/MultiPageScreenOCR-arm64-v8a.apk) | 20.9 MB | Added automatic Vertex AI Express (`AQ.` key) endpoint routing in AI Vision (`VisionOcrEngine`). |
 | **v1.5.0** | 2026-12-08 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.0/MultiPageScreenOCR-arm64-v8a.apk) | 20.9 MB | Major battery & stability overhaul: 0-allocation idle screen capture, ImageNet `PP-OCRv5` det fix, exact full-screen Area coordinates + rotation support, 2200px photo OOM fix, 45s idle session unload, and local LAN Ollama HTTP fix. |
@@ -53,7 +55,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.5.3 (Latest)** | 2026-12-08 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.3/MultiPageScreenOCR-armeabi-v7a.apk) | ~18.8 MB | Future-proof dynamic Gemini `ListModels` auto-selector + automatic failover on `503`/`404`/deprecations. |
+| **v1.6.0 (Latest)** | 2026-12-10 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.6.0/MultiPageScreenOCR-armeabi-v7a.apk) | 6.9 MB | **63% smaller APK** (removed ONNX `PP-OCRv5`), added **user-friendly actionable alerts + overlay rationale**, and **Update Push Notifications + in-app update banner**. |
+| **v1.5.3** | 2026-12-08 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.3/MultiPageScreenOCR-armeabi-v7a.apk) | 18.8 MB | Future-proof dynamic Gemini `ListModels` auto-selector + automatic failover on `503`/`404`/deprecations. |
 | **v1.5.2** | 2026-12-08 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.2/MultiPageScreenOCR-armeabi-v7a.apk) | 18.8 MB | Fixed AI Vision Gemini `403`/`404` on new `AQ.` / `AIza` keys by switching to `gemini-3.5-flash-lite` + smart fallback. |
 | **v1.5.1** | 2026-12-08 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.1/MultiPageScreenOCR-armeabi-v7a.apk) | 18.8 MB | Added automatic Vertex AI Express (`AQ.` key) endpoint routing in AI Vision (`VisionOcrEngine`). |
 | **v1.5.0** | 2026-12-08 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.0/MultiPageScreenOCR-armeabi-v7a.apk) | 18.8 MB | Major battery & stability overhaul: 0-allocation idle screen capture, ImageNet `PP-OCRv5` det fix, exact Area coordinates, 2200px OOM fix, and idle session unload. |
@@ -74,7 +77,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.5.3 (Latest)** | 2026-12-08 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.3/MultiPageScreenOCR-x86_64.apk) | ~23.6 MB | Future-proof dynamic Gemini `ListModels` auto-selector + automatic failover on `503`/`404`/deprecations. |
+| **v1.6.0 (Latest)** | 2026-12-10 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.6.0/MultiPageScreenOCR-x86_64.apk) | 7.8 MB | **67% smaller APK** (removed ONNX `PP-OCRv5`), added **user-friendly actionable alerts + overlay rationale**, and **Update Push Notifications + in-app update banner**. |
+| **v1.5.3** | 2026-12-08 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.3/MultiPageScreenOCR-x86_64.apk) | 23.6 MB | Future-proof dynamic Gemini `ListModels` auto-selector + automatic failover on `503`/`404`/deprecations. |
 | **v1.5.2** | 2026-12-08 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.2/MultiPageScreenOCR-x86_64.apk) | 23.6 MB | Fixed AI Vision Gemini `403`/`404` on new `AQ.` / `AIza` keys by switching to `gemini-3.5-flash-lite` + smart fallback. |
 | **v1.5.1** | 2026-12-08 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.1/MultiPageScreenOCR-x86_64.apk) | 23.6 MB | Added automatic Vertex AI Express (`AQ.` key) endpoint routing in AI Vision (`VisionOcrEngine`). |
 | **v1.5.0** | 2026-12-08 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.5.0/MultiPageScreenOCR-x86_64.apk) | 23.6 MB | Major battery & stability overhaul: 0-allocation idle screen capture, ImageNet `PP-OCRv5` det fix, exact Area coordinates, 2200px OOM fix, and idle session unload. |

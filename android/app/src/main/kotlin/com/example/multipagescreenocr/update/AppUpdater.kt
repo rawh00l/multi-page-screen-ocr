@@ -1,9 +1,18 @@
 package com.example.multipagescreenocr.update
 
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.example.multipagescreenocr.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -22,6 +31,8 @@ data class ReleaseInfo(
 object AppUpdater {
   private const val LATEST_API =
     "https://api.github.com/repos/rawh00l/multi-page-screen-ocr/releases/latest"
+  private const val UPDATE_CHANNEL_ID = "mlpocr_updates"
+  private const val UPDATE_NOTIF_ID = 2048
 
   fun isNewerVersion(current: String, latest: String): Boolean {
     val curParts = current.trimStart('v', 'V').split('.').map { it.toIntOrNull() ?: 0 }
@@ -92,5 +103,51 @@ object AppUpdater {
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     context.startActivity(intent)
+  }
+
+  fun showUpdateNotification(context: Context, release: ReleaseInfo): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+      ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    ) {
+      return false
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      val channel = NotificationChannel(
+        UPDATE_CHANNEL_ID,
+        "App Update Alerts",
+        NotificationManager.IMPORTANCE_DEFAULT
+      ).apply {
+        description = "Notifies you once when a new MLPocr release is available on GitHub."
+      }
+      nm.createNotificationChannel(channel)
+    }
+
+    val targetUrl = release.apkDownloadUrl ?: release.htmlUrl
+    val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).apply {
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    val pi = PendingIntent.getActivity(
+      context,
+      UPDATE_NOTIF_ID,
+      viewIntent,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    val notification = NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
+      .setSmallIcon(R.mipmap.ic_launcher)
+      .setContentTitle("MLPocr Update Available (${release.version})")
+      .setContentText("Tap to download the latest version for your device.")
+      .setStyle(
+        NotificationCompat.BigTextStyle()
+          .bigText("A new MLPocr release (${release.version}) is out! Tap to download the matching APK cleanly.")
+      )
+      .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+      .setAutoCancel(true)
+      .setContentIntent(pi)
+      .build()
+
+    NotificationManagerCompat.from(context).notify(UPDATE_NOTIF_ID, notification)
+    return true
   }
 }

@@ -2,6 +2,21 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.6.0] - 2026-12-10
+### Removed
+- **Removed Local `PP-OCRv5` ONNX Handwriting AI (Windows & Android):**
+  - Removed `onnxruntime-android`, `HandwritingOcrEngine.kt`, `HandwritingOrt`, `CmbHwLang`, and local ~30 MB ONNX model pack dependencies.
+  - Shrunk Android split APKs by over **63%** (`arm64-v8a` **7.7 MB**, `armeabi-v7a` **6.9 MB**, `x86_64` **7.8 MB**) while keeping the clean 2-engine architecture: **Standard (Offline Print)** (`Windows.Media.Ocr` / ML Kit) and **AI Vision (Handwriting — Gemini Auto-Latest / Local Ollama)**.
+### Added & Improved
+- **User-Friendly Actionable Alerts (Windows & Android):**
+  - Replaced raw HTTP/stack-trace errors with clear plain-English guidance (`Format-FriendlyOcrError` / `FriendlyAlertState`):
+    - Selecting **AI Vision** without a Gemini API key shows an actionable dialog offering **Setup API Key** or **Switch to Offline Print** in one click.
+    - Maps `401`/`403` (invalid or restricted key), `429` (free-tier rate limit cooldown), `503` (temporary Gemini overload), `11434`/`UnknownHost` (Ollama offline or no internet), empty queue, and PDF/image load issues to helpful instructions.
+    - Android **Overlay Permission Rationale Dialog** clearly explains why *Display over other apps* is requested before opening Android system settings.
+- **Update Push Notifications & In-App Banner (Windows & Android):**
+  - Added toggleable **Update Notifications: ON / OFF** in `Menu` (enabled by default).
+  - Performs a lightweight, zero-battery startup check (throttled to at most once every **12 hours**, using async `WebClient` on Windows and cached HTTP on Android) and alerts you via both a **native push notification** (`NotificationCompat` channel `mlpocr_updates` on Android; auto-disposed `NotifyIcon` balloon toast on Windows) and a **dismissible top update banner**.
+
 ## [1.5.3] - 2026-12-08
 ### Added & Improved
 - **Future-Proof Dynamic Gemini Model Auto-Selection (`ListModels` + Auto-Failover):**

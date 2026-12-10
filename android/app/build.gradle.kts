@@ -20,8 +20,8 @@ android {
     applicationId = "com.rawh00l.multipagescreenocr"
     minSdk = 26
     targetSdk = 35
-    versionCode = 15
-    versionName = "1.5.3"
+    versionCode = 16
+    versionName = "1.6.0"
   }
 
   signingConfigs {
@@ -112,6 +112,5 @@ dependencies {
   implementation(libs.androidx.lifecycle.viewmodel.navigation3)
 
   implementation(libs.mlkit.text.recognition)
-  implementation(libs.onnxruntime.android)
   implementation(libs.kotlinx.coroutines.play.services)
 }

@@ -17,34 +17,45 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.5.3"
+$script:AppVersion = "1.6.0"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+$script:PendingUpdateRelease = $null
 
-# Persist lightweight preferences (Theme, OCR Engine, Handwriting Script, Boost Ink, Page Headers, Optional AI Vision)
+# Persist lightweight preferences (Theme, OCR Engine, Boost Ink, Page Headers, AI Vision, Update Notifications)
 $script:ConfigDir = Join-Path $env:LOCALAPPDATA "MultiPageScreenOCR"
 $script:ConfigPath = Join-Path $script:ConfigDir "settings.json"
 $script:ThemeMode = "Auto"
 $script:SavedEngineMode = "Standard"
-$script:SavedHwLang = "en"
 $script:SavedBoostInk = $false
 $script:SavedIncludeHeaders = $false
 $script:VisionProvider = "Gemini"
 $script:VisionApiKey = ""
 $script:VisionEndpoint = "http://localhost:11434/v1/chat/completions"
 $script:VisionModel = "llama3.2-vision"
+$script:UpdateNotifyEnabled = $true
+$script:LastUpdateCheckUtc = ""
+$script:LastNotifiedVersion = ""
 if (Test-Path $script:ConfigPath) {
     try {
         $cfg = Get-Content -Raw $script:ConfigPath | ConvertFrom-Json
         if ($cfg.theme -in @("Auto", "Light", "Dark")) { $script:ThemeMode = $cfg.theme }
-        if ($cfg.engine -in @("Standard", "Handwriting", "Vision")) { $script:SavedEngineMode = $cfg.engine }
-        if ($cfg.hwLang -in @("en", "devanagari", "latin")) { $script:SavedHwLang = $cfg.hwLang }
-        if ($null -ne $cfg.boostInk) { $script:SavedBoostInk = [bool]$cfg.boostInk }
-        if ($null -ne $cfg.includeHeaders) { $script:SavedIncludeHeaders = [bool]$cfg.includeHeaders }
         if ($cfg.visionProvider -in @("Gemini", "Custom")) { $script:VisionProvider = $cfg.visionProvider }
         if ($null -ne $cfg.visionKey) { $script:VisionApiKey = [string]$cfg.visionKey }
+        if ($cfg.engine -eq "Vision") {
+            $script:SavedEngineMode = "Vision"
+        } elseif ($cfg.engine -eq "Handwriting") {
+            $script:SavedEngineMode = if (-not [string]::IsNullOrWhiteSpace($script:VisionApiKey)) { "Vision" } else { "Standard" }
+        } else {
+            $script:SavedEngineMode = "Standard"
+        }
+        if ($null -ne $cfg.boostInk) { $script:SavedBoostInk = [bool]$cfg.boostInk }
+        if ($null -ne $cfg.includeHeaders) { $script:SavedIncludeHeaders = [bool]$cfg.includeHeaders }
         if (-not [string]::IsNullOrWhiteSpace($cfg.visionEndpoint)) { $script:VisionEndpoint = [string]$cfg.visionEndpoint }
         if (-not [string]::IsNullOrWhiteSpace($cfg.visionModel)) { $script:VisionModel = [string]$cfg.visionModel }
+        if ($null -ne $cfg.updateNotify) { $script:UpdateNotifyEnabled = [bool]$cfg.updateNotify }
+        if (-not [string]::IsNullOrWhiteSpace($cfg.lastUpdateCheckUtc)) { $script:LastUpdateCheckUtc = [string]$cfg.lastUpdateCheckUtc }
+        if (-not [string]::IsNullOrWhiteSpace($cfg.lastNotifiedVersion)) { $script:LastNotifiedVersion = [string]$cfg.lastNotifiedVersion }
     } catch {}
 }
 
@@ -52,15 +63,17 @@ function Save-AppSettings {
     try {
         if (-not (Test-Path $script:ConfigDir)) { New-Item -ItemType Directory -Path $script:ConfigDir -Force | Out-Null }
         @{
-            theme          = $script:ThemeMode
-            engine         = $script:SavedEngineMode
-            hwLang         = $script:SavedHwLang
-            boostInk       = $script:SavedBoostInk
-            includeHeaders = $script:SavedIncludeHeaders
-            visionProvider = $script:VisionProvider
-            visionKey      = $script:VisionApiKey
-            visionEndpoint = $script:VisionEndpoint
-            visionModel    = $script:VisionModel
+            theme               = $script:ThemeMode
+            engine              = $script:SavedEngineMode
+            boostInk            = $script:SavedBoostInk
+            includeHeaders      = $script:SavedIncludeHeaders
+            visionProvider      = $script:VisionProvider
+            visionKey           = $script:VisionApiKey
+            visionEndpoint      = $script:VisionEndpoint
+            visionModel         = $script:VisionModel
+            updateNotify        = $script:UpdateNotifyEnabled
+            lastUpdateCheckUtc  = $script:LastUpdateCheckUtc
+            lastNotifiedVersion = $script:LastNotifiedVersion
         } | ConvertTo-Json | Set-Content -Path $script:ConfigPath -Encoding UTF8
     } catch {}
 }
@@ -256,6 +269,7 @@ function Select-ScreenRegion {
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
@@ -273,7 +287,7 @@ function Select-ScreenRegion {
           </Border>
           <StackPanel>
             <TextBlock Text="MLPocr" Foreground="White" FontSize="16" FontWeight="Bold"/>
-            <TextBlock Text="Multi-Page Screen, PDF &amp; Handwriting OCR (Windows WinRT + PP-OCRv5)" Foreground="#94A3B8" FontSize="12"/>
+            <TextBlock Text="Multi-Page Screen, PDF &amp; AI Vision OCR (Offline Print + Gemini / Ollama)" Foreground="#94A3B8" FontSize="12"/>
           </StackPanel>
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -285,6 +299,7 @@ function Select-ScreenRegion {
                 <MenuItem x:Name="MenuGuide" Header="How to Use"/>
                 <MenuItem x:Name="MenuHelp" Header="Help &amp; Support"/>
                 <MenuItem x:Name="MenuUpdate" Header="Check for Updates"/>
+                <MenuItem x:Name="MenuUpdateNotify" Header="Update Notifications: ON"/>
                 <Separator/>
                 <MenuItem x:Name="MenuPrivacy" Header="Privacy Policy &amp; Terms"/>
               </ContextMenu>
@@ -294,8 +309,22 @@ function Select-ScreenRegion {
       </Grid>
     </Border>
 
+    <!-- New Update Notification Banner -->
+    <Border x:Name="PanelUpdateBanner" Grid.Row="1" Visibility="Collapsed" Background="{DynamicResource BadgeBg}" BorderBrush="#3B82F6" BorderThickness="0,0,0,1" Padding="20,8">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock x:Name="LblUpdateBanner" Text="New MLPocr update available!" VerticalAlignment="Center" Foreground="{DynamicResource BadgeFg}" FontWeight="SemiBold" FontSize="12.5"/>
+        <Button x:Name="BtnUpdateBannerNow" Grid.Column="1" Content="Update Now" Style="{StaticResource BtnPrimary}" Padding="12,4" FontSize="12" Margin="0,0,8,0"/>
+        <Button x:Name="BtnUpdateBannerDismiss" Grid.Column="2" Content="Dismiss" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12"/>
+      </Grid>
+    </Border>
+
     <!-- Card 1: Auto Multi-Page Capture -->
-    <Border Grid.Row="1" Style="{StaticResource CardStyle}" Margin="16,12,16,8">
+    <Border Grid.Row="2" Style="{StaticResource CardStyle}" Margin="16,12,16,8">
       <StackPanel>
         <TextBlock Text="1. Auto Multi-Page Capture (Online PDFs, Slides &amp; Scrollable Pages)"
                    FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource TextHeading}" Margin="0,0,0,10"/>
@@ -349,7 +378,7 @@ function Select-ScreenRegion {
     </Border>
 
     <!-- Card 2: Manual Queue & Smart Processing -->
-    <Border Grid.Row="2" Style="{StaticResource CardStyle}" Margin="16,0,16,8">
+    <Border Grid.Row="3" Style="{StaticResource CardStyle}" Margin="16,0,16,8">
       <StackPanel>
         <TextBlock Text="2. Manual Multi-Snap, Clipboard, Images &amp; PDF Queue"
                    FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource TextHeading}" Margin="0,0,0,10"/>
@@ -379,25 +408,16 @@ function Select-ScreenRegion {
         <Grid Margin="0,0,0,8">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="230"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="160"/>
+            <ColumnDefinition Width="290"/>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
           </Grid.ColumnDefinitions>
           <TextBlock Grid.Column="0" Text="OCR Engine:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
           <ComboBox x:Name="CmbOcrEngine" Grid.Column="1" SelectedIndex="0" FontSize="12.5" Padding="8,4" Margin="0,0,12,0">
-            <ComboBoxItem Content="Standard (Windows Print OCR)"/>
-            <ComboBoxItem Content="Handwriting AI (PP-OCRv5 Offline)"/>
-            <ComboBoxItem Content="AI Vision (Free Gemini / Ollama)"/>
+            <ComboBoxItem Content="Standard (Offline Print — Zero Key)"/>
+            <ComboBoxItem Content="AI Vision (Handwriting — Gemini / Ollama)"/>
           </ComboBox>
-          <TextBlock Grid.Column="2" Text="Script:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
-          <ComboBox x:Name="CmbHwLang" Grid.Column="3" SelectedIndex="0" FontSize="12.5" Padding="8,4" Margin="0,0,10,0">
-            <ComboBoxItem Content="English (Handwriting)"/>
-            <ComboBoxItem Content="Hindi / Devanagari"/>
-            <ComboBoxItem Content="Latin Multilingual"/>
-          </ComboBox>
-          <Button x:Name="BtnSetupHw" Grid.Column="4" Content="Enable Offline Handwriting (~25 MB)" Style="{StaticResource BtnPrimary}" Padding="10,4" FontSize="12"/>
+          <Button x:Name="BtnSetupVision" Grid.Column="2" Content="Setup API Key / Ollama..." Style="{StaticResource BtnPrimary}" Padding="12,4" FontSize="12"/>
         </Grid>
 
         <!-- Selected Image / PDF Visual Confirmation & Thumbnail Strip -->
@@ -429,7 +449,7 @@ function Select-ScreenRegion {
     </Border>
 
     <!-- Card 3: Output Text Box -->
-    <Border Grid.Row="3" Style="{StaticResource CardStyle}" Margin="16,0,16,8" Padding="14,10">
+    <Border Grid.Row="4" Style="{StaticResource CardStyle}" Margin="16,0,16,8" Padding="14,10">
       <Grid>
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto"/>
@@ -447,7 +467,7 @@ function Select-ScreenRegion {
     </Border>
 
     <!-- Bottom Status & Actions -->
-    <Border Grid.Row="4" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="0,1,0,0" Padding="16,10">
+    <Border Grid.Row="5" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="0,1,0,0" Padding="16,10">
       <Grid>
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*"/>
@@ -479,11 +499,16 @@ if (Test-Path $iconFile) {
 $BtnTheme         = $window.FindName("BtnTheme")
 $BtnMenu          = $window.FindName("BtnMenu")
 $HeaderMenu       = $BtnMenu.ContextMenu
-$BtnAbout         = $HeaderMenu.Items[0]
-$BtnGuide         = $HeaderMenu.Items[1]
-$BtnHelp          = $HeaderMenu.Items[2]
-$BtnUpdate        = $HeaderMenu.Items[3]
-$BtnPrivacy       = $HeaderMenu.Items[5]
+$BtnAbout         = $window.FindName("MenuAbout")
+$BtnGuide         = $window.FindName("MenuGuide")
+$BtnHelp          = $window.FindName("MenuHelp")
+$BtnUpdate        = $window.FindName("MenuUpdate")
+$BtnUpdateNotify  = $window.FindName("MenuUpdateNotify")
+$BtnPrivacy       = $window.FindName("MenuPrivacy")
+$PanelUpdateBanner     = $window.FindName("PanelUpdateBanner")
+$LblUpdateBanner       = $window.FindName("LblUpdateBanner")
+$BtnUpdateBannerNow    = $window.FindName("BtnUpdateBannerNow")
+$BtnUpdateBannerDismiss= $window.FindName("BtnUpdateBannerDismiss")
 $BtnRegion        = $window.FindName("BtnRegion")
 $LblRegion        = $window.FindName("LblRegion")
 $ChkDuplicateStop = $window.FindName("ChkDuplicateStop")
@@ -497,8 +522,7 @@ $BtnPasteAdd      = $window.FindName("BtnPasteAdd")
 $BtnLoadFiles     = $window.FindName("BtnLoadFiles")
 $BtnLoadPdf       = $window.FindName("BtnLoadPdf")
 $CmbOcrEngine     = $window.FindName("CmbOcrEngine")
-$CmbHwLang        = $window.FindName("CmbHwLang")
-$BtnSetupHw       = $window.FindName("BtnSetupHw")
+$BtnSetupVision   = $window.FindName("BtnSetupVision")
 $ChkBoostInk      = $window.FindName("ChkBoostInk")
 $ChkIncludeHeaders = $window.FindName("ChkIncludeHeaders")
 $PanelQueuePreview = $window.FindName("PanelQueuePreview")
@@ -787,34 +811,61 @@ function Pump-UI {
     [System.Windows.Threading.Dispatcher]::PushFrame($frame)
 }
 
-function Get-SelectedHwLangId {
-    switch ($CmbHwLang.SelectedIndex) {
-        1 { return "devanagari" }
-        2 { return "latin" }
-        default { return "en" }
+function Update-VisionStatusUI {
+    $hasCfg = ($script:VisionProvider -eq "Custom") -or (-not [string]::IsNullOrWhiteSpace($script:VisionApiKey))
+    if ($hasCfg) {
+        $BtnSetupVision.Content = "AI Vision Ready ($($script:VisionProvider)) ⚙"
+    } else {
+        $BtnSetupVision.Content = "Setup API Key / Ollama..."
     }
+    $BtnSetupVision.IsEnabled = $true
 }
 
-function Update-HandwritingStatusUI {
-    $idx = $CmbOcrEngine.SelectedIndex
-    $isHw = ($idx -eq 1)
-    $isVision = ($idx -eq 2)
-    $CmbHwLang.IsEnabled = $isHw
-    if ($isVision) {
-        $hasCfg = ($script:VisionProvider -eq "Custom") -or (-not [string]::IsNullOrWhiteSpace($script:VisionApiKey))
-        $BtnSetupHw.Content = if ($hasCfg) { "AI Vision Ready ($($script:VisionProvider)) ⚙" } else { "Configure Free Gemini / Ollama..." }
-        $BtnSetupHw.IsEnabled = $true
-        return
-    }
-    $langId = Get-SelectedHwLangId
-    $ready = Test-HandwritingPackInstalled -LangId $langId
-    if ($ready) {
-        $BtnSetupHw.Content = "Offline AI Ready ✓"
-        $BtnSetupHw.IsEnabled = $false
-    } else {
-        $BtnSetupHw.Content = if ($isHw) { "Download Offline Pack (~25 MB)" } else { "Enable Handwriting AI (~25 MB)" }
-        $BtnSetupHw.IsEnabled = $true
-    }
+function Update-NotifyMenuUI {
+    $BtnUpdateNotify.Header = if ($script:UpdateNotifyEnabled) { "Update Notifications: ON" } else { "Update Notifications: OFF" }
+}
+Update-NotifyMenuUI
+
+function Show-MissingVisionKeyPrompt {
+    $isDark = Resolve-IsDarkTheme
+    $bgHex = if ($isDark) { "#0F172A" } else { "#F8FAFC" }
+    $fgHex = if ($isDark) { "#F1F5F9" } else { "#0F172A" }
+    $footBgHex = if ($isDark) { "#1E293B" } else { "#FFFFFF" }
+    $borderHex = if ($isDark) { "#334155" } else { "#CBD5E1" }
+    [xml]$mx = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="API Key Needed for AI Vision"
+        Width="490" SizeToContent="Height" WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="$bgHex" Foreground="$fgHex" FontFamily="Segoe UI">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <StackPanel Grid.Row="0" Margin="20,18,20,14">
+      <TextBlock Text="No API Key Saved Yet" FontWeight="Bold" FontSize="15" Margin="0,0,0,8"/>
+      <TextBlock Text="AI Vision uses a free Google Gemini API key (best for handwritten notes and cursive text) or Local Ollama." TextWrapping="Wrap" FontSize="13" LineHeight="19" Margin="0,0,0,10"/>
+      <TextBlock Text="• Click 'Setup API Key' to paste your free Gemini key (from aistudio.google.com) or configure Ollama.&#10;• Or click 'Use Offline Print' to extract printed text immediately with zero API key." TextWrapping="Wrap" FontSize="12.5" Opacity="0.85" LineHeight="19"/>
+    </StackPanel>
+    <Border Grid.Row="1" Background="$footBgHex" BorderBrush="$borderHex" BorderThickness="0,1,0,0" Padding="18,12">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button x:Name="BtnMkCancel" Content="Cancel" Padding="12,7" Margin="0,0,8,0" IsCancel="True" Cursor="Hand"/>
+        <Button x:Name="BtnMkOffline" Content="Use Offline Print" Padding="14,7" Margin="0,0,8,0" Cursor="Hand"/>
+        <Button x:Name="BtnMkSetup" Content="Setup API Key" Padding="16,7" Background="#2563EB" Foreground="White" FontWeight="SemiBold" BorderThickness="0" IsDefault="True" Cursor="Hand"/>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>
+"@
+    $md = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $mx))
+    if ($window -and $window.IsVisible) { $md.Owner = $window }
+    $script:_mkChoice = "Cancel"
+    $md.FindName("BtnMkSetup").Add_Click({ $script:_mkChoice = "Setup"; $md.Close() })
+    $md.FindName("BtnMkOffline").Add_Click({ $script:_mkChoice = "Offline"; $md.Close() })
+    $md.FindName("BtnMkCancel").Add_Click({ $script:_mkChoice = "Cancel"; $md.Close() })
+    [void]$md.ShowDialog()
+    return $script:_mkChoice
 }
 
 function Show-AiVisionConfigDialog {
@@ -888,41 +939,11 @@ function Show-AiVisionConfigDialog {
     return $script:_vSaved
 }
 
-function Ensure-HandwritingPackWithPrompt {
-    $langId = Get-SelectedHwLangId
-    if (Test-HandwritingPackInstalled -LangId $langId) { return $true }
-    $cfg = Get-HandwritingLangConfig -LangId $langId
-    $ans = [System.Windows.MessageBox]::Show(
-        $window,
-        "Download the free 100% offline PP-OCRv5 Handwriting AI pack ($($cfg.Label))?`n`n• Zero API keys, zero cloud uploads`n• Stored locally in AppData (~12–25 MB one-time download)",
-        "Offline Handwriting AI Setup",
-        "YesNo",
-        "Information"
-    )
-    if ($ans -ne "Yes") { return $false }
-    try {
-        $BtnSetupHw.IsEnabled = $false
-        Install-HandwritingPack -LangId $langId -OnProgress {
-            param($m)
-            $LblStatus.Text = $m
-            Pump-UI
-        }
-        Update-HandwritingStatusUI
-        return (Test-HandwritingPackInstalled -LangId $langId)
-    } catch {
-        Update-HandwritingStatusUI
-        $LblStatus.Text = "Handwriting setup failed: $($_.Exception.Message)"
-        [System.Windows.MessageBox]::Show($window, "Could not download offline pack: $($_.Exception.Message)", "Download Error", "OK", "Warning") | Out-Null
-        return $false
-    }
-}
-
 # Apply saved engine preferences
-$CmbOcrEngine.SelectedIndex = switch ($script:SavedEngineMode) { "Handwriting" { 1 } "Vision" { 2 } default { 0 } }
-$CmbHwLang.SelectedIndex = switch ($script:SavedHwLang) { "devanagari" { 1 } "latin" { 2 } default { 0 } }
+$CmbOcrEngine.SelectedIndex = if ($script:SavedEngineMode -eq "Vision") { 1 } else { 0 }
 $ChkBoostInk.IsChecked = $script:SavedBoostInk
 $ChkIncludeHeaders.IsChecked = $script:SavedIncludeHeaders
-Update-HandwritingStatusUI
+Update-VisionStatusUI
 
 function Set-ClipboardSafe {
     param([string]$Text)
@@ -944,24 +965,33 @@ function Set-ClipboardSafe {
 }
 
 function Run-OcrOnQueue {
-    if ($script:Queue.Count -eq 0) { return }
+    if ($script:Queue.Count -eq 0) {
+        [System.Windows.MessageBox]::Show($window, "Nothing is in the queue yet.`n`nAdd a screenshot or document using '+ Snap Area', '+ Paste Image', '+ Images...', or '+ PDF File...' first.", "Queue Empty", "OK", "Information") | Out-Null
+        return
+    }
     try {
         $total = $script:Queue.Count
         $rawPages = @()
 
-        $useHw = ($CmbOcrEngine.SelectedIndex -eq 1)
-        $useVision = ($CmbOcrEngine.SelectedIndex -eq 2)
-        $langId = Get-SelectedHwLangId
-        if ($useHw -and -not (Test-HandwritingPackInstalled -LangId $langId)) {
-            if (-not (Ensure-HandwritingPackWithPrompt)) {
-                $useHw = $false
-                $CmbOcrEngine.SelectedIndex = 0
-            }
-        }
+        $useVision = ($CmbOcrEngine.SelectedIndex -eq 1)
         if ($useVision -and $script:VisionProvider -eq "Gemini" -and [string]::IsNullOrWhiteSpace($script:VisionApiKey)) {
-            if (-not (Show-AiVisionConfigDialog) -or [string]::IsNullOrWhiteSpace($script:VisionApiKey)) {
+            $choice = Show-MissingVisionKeyPrompt
+            if ($choice -eq "Setup") {
+                if (Show-AiVisionConfigDialog) {
+                    Update-VisionStatusUI
+                }
+                if ($script:VisionProvider -eq "Gemini" -and [string]::IsNullOrWhiteSpace($script:VisionApiKey)) {
+                    $LblStatus.Text = "Canceled OCR — enter a free Gemini API key or switch to Offline Print."
+                    return
+                }
+            } elseif ($choice -eq "Offline") {
                 $useVision = $false
                 $CmbOcrEngine.SelectedIndex = 0
+                $script:SavedEngineMode = "Standard"
+                Save-AppSettings
+            } else {
+                $LblStatus.Text = "OCR canceled. Enter an API key or choose Offline Print to proceed."
+                return
             }
         }
 
@@ -976,10 +1006,8 @@ function Run-OcrOnQueue {
             $item = $script:Queue[$i]
             if ($useVision) {
                 $LblStatus.Text = "Running AI Vision OCR on $($item.Label) ($($i + 1)/$total)..."
-            } elseif ($useHw) {
-                $LblStatus.Text = "Running PP-OCRv5 Handwriting AI on $($item.Label) ($($i + 1)/$total)..."
             } else {
-                $LblStatus.Text = "Running 2x Smart OCR on $($item.Label) ($($i + 1)/$total)..."
+                $LblStatus.Text = "Running Offline Print OCR on $($item.Label) ($($i + 1)/$total)..."
             }
             Pump-UI
             if ($sessionDir) {
@@ -993,20 +1021,6 @@ function Run-OcrOnQueue {
             }
             if ($useVision) {
                 $text = Invoke-VisionOcrOnBitmap -Bitmap $item.Bitmap -Provider $script:VisionProvider -ApiKey $script:VisionApiKey -CustomEndpoint $script:VisionEndpoint -CustomModel $script:VisionModel
-            } elseif ($useHw) {
-                $hwErr = $null
-                try {
-                    $text = Invoke-HandwritingOcrOnBitmap -Bitmap $item.Bitmap -LangId $langId -BoostInk:$boost
-                } catch {
-                    $hwErr = $_.Exception.Message
-                    $text = ""
-                }
-                if ([string]::IsNullOrWhiteSpace($text)) {
-                    $text = Invoke-OcrOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
-                    if ([string]::IsNullOrWhiteSpace($text) -and $hwErr) {
-                        throw "Offline Handwriting AI failed: $hwErr"
-                    }
-                }
             } else {
                 $text = Invoke-OcrOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
             }
@@ -1056,16 +1070,19 @@ function Run-OcrOnQueue {
             $clipNote = if ($copied) { "copied ALL text to Clipboard." } else { "extracted text ready (click Copy All Text)." }
             $LblStatus.Text = "Done! Extracted $total page(s) and $clipNote$extra"
         } else {
-            $LblStatus.Text = "Finished OCR on $total page(s), but no text was detected."
+            $hint = if ($useVision) { "No readable text was found in this image." } else { "No text found with Offline Print. Tip: For handwritten notes, choose 'AI Vision (Gemini / Ollama)'!" }
+            $LblStatus.Text = $hint
+            [System.Windows.MessageBox]::Show($window, $hint, "No Text Detected", "OK", "Information") | Out-Null
         }
     } catch {
-        $errMsg = $_.Exception.Message
-        $LblStatus.Text = "OCR error: $errMsg"
+        $rawErr = $_.Exception.Message
+        $friendlyErr = Format-FriendlyOcrError -RawMessage $rawErr
+        $LblStatus.Text = $friendlyErr
         try {
             if (-not (Test-Path $script:ConfigDir)) { New-Item -ItemType Directory -Path $script:ConfigDir -Force | Out-Null }
             "[$(Get-Date -Format s)] Run-OcrOnQueue: $($_.Exception.ToString())" | Add-Content -Path (Join-Path $script:ConfigDir "last-error.log") -Encoding UTF8
         } catch {}
-        [System.Windows.MessageBox]::Show($window, "OCR failed cleanly without closing:`n$errMsg", "OCR Error", "OK", "Warning") | Out-Null
+        [System.Windows.MessageBox]::Show($window, $friendlyErr, "Could Not Complete OCR", "OK", "Warning") | Out-Null
     }
 }
 
@@ -1246,18 +1263,9 @@ $BtnLoadPdf.Add_Click({
 })
 
 $CmbOcrEngine.Add_SelectionChanged({
-    $script:SavedEngineMode = switch ($CmbOcrEngine.SelectedIndex) { 1 { "Handwriting" } 2 { "Vision" } default { "Standard" } }
-    if ($CmbOcrEngine.SelectedIndex -ne 1) {
-        Unload-HandwritingOrtEngine
-    }
+    $script:SavedEngineMode = if ($CmbOcrEngine.SelectedIndex -eq 1) { "Vision" } else { "Standard" }
     Save-AppSettings
-    Update-HandwritingStatusUI
-})
-
-$CmbHwLang.Add_SelectionChanged({
-    $script:SavedHwLang = Get-SelectedHwLangId
-    Save-AppSettings
-    Update-HandwritingStatusUI
+    Update-VisionStatusUI
 })
 
 $ChkBoostInk.Add_Checked({ $script:SavedBoostInk = $true; Save-AppSettings })
@@ -1265,17 +1273,13 @@ $ChkBoostInk.Add_Unchecked({ $script:SavedBoostInk = $false; Save-AppSettings })
 $ChkIncludeHeaders.Add_Checked({ $script:SavedIncludeHeaders = $true; Save-AppSettings })
 $ChkIncludeHeaders.Add_Unchecked({ $script:SavedIncludeHeaders = $false; Save-AppSettings })
 
-$BtnSetupHw.Add_Click({
-    if ($CmbOcrEngine.SelectedIndex -eq 2) {
-        if (Show-AiVisionConfigDialog) {
-            Update-HandwritingStatusUI
-            $LblStatus.Text = "AI Vision ($($script:VisionProvider)) saved! Zero bloat, ready for cursive handwriting."
-        }
-    } elseif (Ensure-HandwritingPackWithPrompt) {
+$BtnSetupVision.Add_Click({
+    if (Show-AiVisionConfigDialog) {
         $CmbOcrEngine.SelectedIndex = 1
-        $script:SavedEngineMode = "Handwriting"
+        $script:SavedEngineMode = "Vision"
         Save-AppSettings
-        $LblStatus.Text = "Handwriting AI (PP-OCRv5) active — 100% free, offline, zero API key!"
+        Update-VisionStatusUI
+        $LblStatus.Text = "AI Vision ($($script:VisionProvider)) saved and activated! Ready for handwritten notes."
     }
 })
 
@@ -1328,14 +1332,14 @@ $BtnSaveTxt.Add_Click({
 })
 
 $BtnAbout.Add_Click({
-    Show-FormattedDialog -Title "About MLPocr" -Subtitle "Windows 10/11 Offline Batch & Handwriting OCR v$($script:AppVersion) (MIT License)" -Sections @(
+    Show-FormattedDialog -Title "About MLPocr" -Subtitle "Windows 10/11 Multi-Page, PDF & AI Vision OCR v$($script:AppVersion) (MIT License)" -Sections @(
         @{
             Heading = "Purpose"
-            Body = "Built-in screen text extractors only read a single visible frame. This tool captures multi-page slides, scrolling web documents, or image queues in one batch and copies all extracted text to your Clipboard."
+            Body = "Built-in screen text extractors only read a single visible frame. MLPocr captures multi-page slides, scrolling web documents, PDFs, or handwritten notes in one batch and copies clean text straight to your Clipboard."
         },
         @{
-            Heading = "Key Engineering Features"
-            Body = "• Native Microsoft Windows.Media.Ocr engine (zero external downloads) + Built-in Windows.Data.Pdf renderer.`n• Optional PP-OCRv5 Mobile Handwriting AI via ONNX Runtime (100% free, zero API keys, runs locally in AppData).`n• Smart 'Boost faded ink' illumination cleaner for shadowed notebook scans.`n• Auto / Light / Dark themes synced with Windows personalization.`n• 2x High-Quality Bicubic upscaling + Coordinate-sorted (Y, X) layout reconstruction.`n• Auto-detect end mode + Automatic repeated-header/watermark filter + GitHub Release Updater."
+            Heading = "Key Features"
+            Body = "• Instant Offline Print OCR via Microsoft Windows.Media.Ocr + Built-in Windows.Data.Pdf renderer.`n• AI Vision Mode (Google Gemini Auto-Latest Model / Local Ollama) for pro-level cursive handwriting & math notes.`n• Smart 'Boost faded ink' cleaner + Auto-EXIF orientation fix for phone photos.`n• Auto / Light / Dark themes + GitHub Release update alerts & 1-click self-updater."
         }
     )
 })
@@ -1347,17 +1351,17 @@ $BtnGuide.Add_Click({
             Body = "1. Open your document/slides in Brave, Chrome, or Edge and zoom out slightly (Ctrl + -) so one full page fits comfortably.`n2. Click 'Select Slide / PDF Area' and drag a rectangle strictly over the content area.`n3. Set 'Pages' (or tick 'Auto-detect total pages') and choose 'Next-Page Action'.`n4. Click 'Start Auto-Capture + OCR (3s delay)' and switch to your browser within 3 seconds."
         },
         @{
-            Heading = "Method B: Manual Queue, Clean & Append"
-            Body = "• Use '+ Snap Area (3s delay)', '+ Paste Clipboard Image', or '+ Load Image Files...' to queue pages.`n• Use 'Clean Formatting' to tidy spacing, 'Clear Text' to wipe output, and 'Theme' to toggle Auto / Light / Dark."
+            Heading = "Method B: Manual Queue & Handwriting OCR"
+            Body = "• Use '+ Snap Area (3s)', '+ Paste Image' (or Ctrl+V), '+ Images...', or '+ PDF File...' to queue pages.`n• Choose 'Standard (Offline Print)' for printed docs, or 'AI Vision (Gemini / Ollama)' for handwritten notebook notes."
         }
     )
 })
 
 $BtnPrivacy.Add_Click({
-    Show-FormattedDialog -Title "Privacy Policy, Copyright & Legal Disclaimer" -Subtitle "100% Offline OCR • Zero Telemetry" -Sections @(
+    Show-FormattedDialog -Title "Privacy Policy, Copyright & Legal Disclaimer" -Subtitle "Privacy-First OCR • Zero Telemetry" -Sections @(
         @{
             Heading = "1. Privacy Policy"
-            Body = "This application runs OCR strictly locally on your Windows computer using Microsoft's built-in Windows.Media.Ocr API (and optional PP-OCRv5 ONNX handwriting models stored locally in AppData). It never uploads screenshots, PDFs, or text and collects zero telemetry. Network access is used ONLY when you explicitly click 'Check for Updates' or 'Enable Handwriting AI'."
+            Body = "Standard Offline Print mode runs 100% locally on your Windows PC via Windows.Media.Ocr with zero internet calls. AI Vision mode sends images only to the endpoint you explicitly configure (Google Gemini API with your own free key, or your local Ollama instance). MLPocr collects zero analytics or telemetry."
         },
         @{
             Heading = "2. User Responsibility & Copyright"
@@ -1365,7 +1369,7 @@ $BtnPrivacy.Add_Click({
         },
         @{
             Heading = "3. Disclaimer of Warranty (MIT License)"
-            Body = "Provided 'AS IS', without warranty of any kind. OCR accuracy depends on screen DPI, fonts, watermarks, and mathematical formatting. Authors and contributors are not liable for any claim or damages arising from use of this software."
+            Body = "Provided 'AS IS', without warranty of any kind. OCR accuracy depends on screen DPI, handwriting clarity, and image quality. Authors and contributors are not liable for any claim or damages arising from use of this software."
         }
     )
 })
@@ -1374,13 +1378,113 @@ $BtnHelp.Add_Click({
     Show-FormattedDialog -Title "Help, Troubleshooting & Support" -Subtitle "v$($script:AppVersion) • Support Contact: pr918120@gmail.com" -Sections @(
         @{
             Heading = "Contact & Support"
-            Body = "Maintainer: Rahul Patel`nSupport Email: pr918120@gmail.com`nGitHub: https://github.com/rawh00l/multi-page-screen-ocr`nVersion: v$($script:AppVersion) (MIT License)`n`nFor bug reports or feature requests, email pr918120@gmail.com or open a GitHub Issue with your Windows version, browser/viewer name, and a brief description of the issue."
+            Body = "Maintainer: Rahul Patel`nSupport Email: pr918120@gmail.com`nGitHub: https://github.com/rawh00l/multi-page-screen-ocr`nVersion: v$($script:AppVersion) (MIT License)`n`nFor bug reports or feature requests, email pr918120@gmail.com or open a GitHub Issue."
         },
         @{
             Heading = "Common Troubleshooting (FAQs)"
-            Body = "• Pages are not turning automatically: Make sure you switch to your browser/PDF window during the 3-second countdown, or change 'Next-Page Action' from Page Down to Mouse Wheel Scroll Down.`n• Text lines or diagrams look incomplete: Increase Wait (ms) to 1800–2000 for slow pages, and check the high-res PNGs saved in captures/.`n• Updates: Use Menu -> Check for Updates to download and apply the latest release automatically."
+            Body = "• API key missing/error in AI Vision: Click 'Setup API Key / Ollama...' and paste a free key from aistudio.google.com, or switch to 'Standard (Offline Print)' for printed documents.`n• Pages not turning during Auto-Capture: Click inside your browser/PDF during the 3-second countdown, or switch Next-Page Action to Mouse Wheel Scroll Down.`n• Updates: Turn 'Update Notifications' ON in Menu to receive push alerts when a new version drops."
         }
     )
+})
+
+function Invoke-InstallUpdate {
+    param([Parameter(Mandatory)]$Release)
+    if (-not $Release -or -not $Release.ZipUrl) {
+        [System.Windows.MessageBox]::Show($window, "Could not find the Windows package in release $($Release.Version). Please download it from GitHub Releases.", "Update Unavailable", "OK", "Information") | Out-Null
+        return
+    }
+    $LblStatus.Text = "Downloading $($Release.Version)..."
+    Pump-UI
+    $tmpZip = Join-Path $env:TEMP "MultiPageOCR-update.zip"
+    $tmpExtract = Join-Path $env:TEMP "MultiPageOCR-update-dir"
+    if (Test-Path $tmpExtract) { Remove-Item $tmpExtract -Recurse -Force }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    Invoke-WebRequest -Uri $Release.ZipUrl -OutFile $tmpZip -UseBasicParsing
+    Expand-Archive -Path $tmpZip -DestinationPath $tmpExtract -Force
+    $srcFolder = Get-ChildItem -Path $tmpExtract -Filter "MultiPageOCR.ps1" -Recurse | Select-Object -First 1 | ForEach-Object { $_.Directory.FullName }
+    if (-not $srcFolder) { throw "Downloaded archive was incomplete. Please try again." }
+
+    $targetDir = $PSScriptRoot
+    $escSrc = ($srcFolder -replace "'", "''")
+    $escDst = ($targetDir -replace "'", "''")
+    $updaterCmd = "Start-Sleep -Milliseconds 900; Copy-Item -Path '$escSrc\*' -Destination '$escDst' -Recurse -Force; Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$escDst\MultiPageOCR.ps1`"' -WindowStyle Hidden"
+    Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command $updaterCmd" -WindowStyle Hidden
+    $window.Close()
+}
+
+function Show-WindowsUpdatePushToast {
+    param([Parameter(Mandatory)]$Release)
+    try {
+        $ni = New-Object System.Windows.Forms.NotifyIcon
+        $icoPath = Join-Path $PSScriptRoot "app-icon.ico"
+        if (Test-Path $icoPath) {
+            $ni.Icon = New-Object System.Drawing.Icon($icoPath)
+        } else {
+            $ni.Icon = [System.Drawing.SystemIcons]::Information
+        }
+        $ni.BalloonTipTitle = "MLPocr Update Available ($($Release.Version))"
+        $ni.BalloonTipText = "A new version of MLPocr is ready (you have v$($script:AppVersion)). Click this notification or the top banner to update!"
+        $ni.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+        $ni.Visible = $true
+
+        $cleanup = New-Object System.Windows.Threading.DispatcherTimer
+        $cleanup.Interval = [TimeSpan]::FromSeconds(12)
+        $cleanup.Add_Tick({
+            $cleanup.Stop()
+            try { $ni.Visible = $false; $ni.Dispose() } catch {}
+        })
+        $ni.Add_BalloonTipClicked({
+            try {
+                $cleanup.Stop()
+                $ni.Visible = $false
+                $ni.Dispose()
+            } catch {}
+            if ($script:PendingUpdateRelease) {
+                $ans = [System.Windows.MessageBox]::Show($window, "Download and install MLPocr $($script:PendingUpdateRelease.Version) now?", "Install Update", "YesNo", "Information")
+                if ($ans -eq "Yes") {
+                    try { Invoke-InstallUpdate -Release $script:PendingUpdateRelease } catch {
+                        [System.Windows.MessageBox]::Show($window, "Could not install update automatically: $($_.Exception.Message)", "Update Error", "OK", "Warning") | Out-Null
+                    }
+                }
+            }
+        })
+        $ni.ShowBalloonTip(9000)
+        $cleanup.Start()
+    } catch {}
+}
+
+function Show-UpdateBannerForRelease {
+    param([Parameter(Mandatory)]$Release, [switch]$PushToast)
+    $script:PendingUpdateRelease = $Release
+    $LblUpdateBanner.Text = "✨ MLPocr $($Release.Version) is available (current: v$($script:AppVersion)) — ready to update!"
+    $PanelUpdateBanner.Visibility = [System.Windows.Visibility]::Visible
+    if ($PushToast -and ($script:LastNotifiedVersion -ne $Release.Version)) {
+        $script:LastNotifiedVersion = $Release.Version
+        Save-AppSettings
+        Show-WindowsUpdatePushToast -Release $Release
+    }
+}
+
+$BtnUpdateBannerNow.Add_Click({
+    if ($script:PendingUpdateRelease) {
+        try {
+            Invoke-InstallUpdate -Release $script:PendingUpdateRelease
+        } catch {
+            [System.Windows.MessageBox]::Show($window, "Could not install update: $($_.Exception.Message)", "Update Error", "OK", "Warning") | Out-Null
+        }
+    }
+})
+
+$BtnUpdateBannerDismiss.Add_Click({
+    $PanelUpdateBanner.Visibility = [System.Windows.Visibility]::Collapsed
+})
+
+$BtnUpdateNotify.Add_Click({
+    $script:UpdateNotifyEnabled = -not $script:UpdateNotifyEnabled
+    Update-NotifyMenuUI
+    Save-AppSettings
+    $state = if ($script:UpdateNotifyEnabled) { "enabled" } else { "turned off" }
+    $LblStatus.Text = "Update push notifications $state."
 })
 
 $BtnUpdate.Add_Click({
@@ -1388,7 +1492,10 @@ $BtnUpdate.Add_Click({
         $LblStatus.Text = "Checking GitHub Releases for updates..."
         Pump-UI
         $rel = Get-LatestGitHubRelease
+        $script:LastUpdateCheckUtc = [DateTime]::UtcNow.ToString("o")
+        Save-AppSettings
         if (Test-IsNewerVersion -Current $script:AppVersion -Latest $rel.Version) {
+            Show-UpdateBannerForRelease -Release $rel
             $ans = [System.Windows.MessageBox]::Show(
                 $window,
                 "New version $($rel.Version) is available (current: v$($script:AppVersion)).`n`nDownload and update automatically now?",
@@ -1396,52 +1503,80 @@ $BtnUpdate.Add_Click({
                 "YesNo",
                 "Information"
             )
-            if ($ans -eq "Yes" -and $rel.ZipUrl) {
-                $LblStatus.Text = "Downloading $($rel.Version)..."
-                Pump-UI
-                $tmpZip = Join-Path $env:TEMP "MultiPageOCR-update.zip"
-                $tmpExtract = Join-Path $env:TEMP "MultiPageOCR-update-dir"
-                if (Test-Path $tmpExtract) { Remove-Item $tmpExtract -Recurse -Force }
-                [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-                Invoke-WebRequest -Uri $rel.ZipUrl -OutFile $tmpZip -UseBasicParsing
-                Expand-Archive -Path $tmpZip -DestinationPath $tmpExtract -Force
-                $srcFolder = Get-ChildItem -Path $tmpExtract -Filter "MultiPageOCR.ps1" -Recurse | Select-Object -First 1 | ForEach-Object { $_.Directory.FullName }
-                if (-not $srcFolder) { throw "Downloaded archive did not contain MultiPageOCR.ps1." }
-
-                $targetDir = $PSScriptRoot
-                $escSrc = ($srcFolder -replace "'", "''")
-                $escDst = ($targetDir -replace "'", "''")
-                $updaterCmd = "Start-Sleep -Milliseconds 900; Copy-Item -Path '$escSrc\*' -Destination '$escDst' -Recurse -Force; Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$escDst\MultiPageOCR.ps1`"' -WindowStyle Hidden"
-                Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command $updaterCmd" -WindowStyle Hidden
-                $window.Close()
+            if ($ans -eq "Yes") {
+                Invoke-InstallUpdate -Release $rel
             } else {
                 $LblStatus.Text = "Update available: $($rel.Version)"
             }
         } else {
+            $PanelUpdateBanner.Visibility = [System.Windows.Visibility]::Collapsed
             $LblStatus.Text = "You are on the latest version (v$($script:AppVersion))."
             [System.Windows.MessageBox]::Show($window, "You are already on the latest version (v$($script:AppVersion)).", "Up to Date", "OK", "Information") | Out-Null
         }
     } catch {
-        $LblStatus.Text = "Update check failed: $($_.Exception.Message)"
-        [System.Windows.MessageBox]::Show($window, "Could not check for updates: $($_.Exception.Message)", "Update Error", "OK", "Warning") | Out-Null
+        $LblStatus.Text = "Could not check for updates right now."
+        [System.Windows.MessageBox]::Show($window, "Could not check for updates. Please check your internet connection and try again.", "Update Check Failed", "OK", "Warning") | Out-Null
     }
+})
+
+# Non-blocking, zero-battery startup update check (throttled to max once every 12 hours)
+$window.Add_ContentRendered({
+    if (-not $script:UpdateNotifyEnabled) { return }
+    $shouldCheck = $true
+    if (-not [string]::IsNullOrWhiteSpace($script:LastUpdateCheckUtc)) {
+        try {
+            $lastDt = [DateTime]::Parse($script:LastUpdateCheckUtc, [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::RoundtripKind)
+            if (([DateTime]::UtcNow - $lastDt).TotalHours -lt 12.0) { $shouldCheck = $false }
+        } catch {}
+    }
+    if (-not $shouldCheck) { return }
+
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $wc = New-Object System.Net.WebClient
+        $wc.Headers.Add("Accept", "application/vnd.github+json")
+        $wc.Headers.Add("User-Agent", "MultiPageScreenOCR-Win")
+        $wc.add_DownloadStringCompleted({
+            param($s, $e)
+            try {
+                if ($null -eq $e.Error -and -not $e.Cancelled -and -not [string]::IsNullOrWhiteSpace($e.Result)) {
+                    $resp = $e.Result | ConvertFrom-Json
+                    $zipAsset = $resp.assets | Where-Object { $_.name -match '\.zip$' } | Select-Object -First 1
+                    $rel = @{
+                        Version = [string]$resp.tag_name
+                        Notes   = [string]$resp.body
+                        ZipUrl  = if ($zipAsset) { [string]$zipAsset.browser_download_url } else { $null }
+                        HtmlUrl = [string]$resp.html_url
+                    }
+                    $script:LastUpdateCheckUtc = [DateTime]::UtcNow.ToString("o")
+                    Save-AppSettings
+                    if (-not [string]::IsNullOrWhiteSpace($rel.Version) -and (Test-IsNewerVersion -Current $script:AppVersion -Latest $rel.Version)) {
+                        Show-UpdateBannerForRelease -Release $rel -PushToast
+                    }
+                }
+            } catch {} finally {
+                try { $s.Dispose() } catch {}
+            }
+        })
+        $wc.DownloadStringAsync([Uri]::new("https://api.github.com/repos/rawh00l/multi-page-screen-ocr/releases/latest"))
+    } catch {}
 })
 
 $window.Dispatcher.add_UnhandledException({
     param($sender, $e)
     $e.Handled = $true
-    $msg = if ($e.Exception) { $e.Exception.Message } else { "Unknown UI error" }
+    $rawMsg = if ($e.Exception) { $e.Exception.Message } else { "Unknown UI error" }
+    $friendlyMsg = Format-FriendlyOcrError -RawMessage $rawMsg
     try {
-        $LblStatus.Text = "Recovered from error: $msg"
+        $LblStatus.Text = $friendlyMsg
         if (-not (Test-Path $script:ConfigDir)) { New-Item -ItemType Directory -Path $script:ConfigDir -Force | Out-Null }
         "[$(Get-Date -Format s)] DispatcherUnhandled: $($e.Exception.ToString())" | Add-Content -Path (Join-Path $script:ConfigDir "last-error.log") -Encoding UTF8
     } catch {}
-    [System.Windows.MessageBox]::Show($window, "An unexpected error was safely caught:`n$msg", "Recovered Error", "OK", "Warning") | Out-Null
+    [System.Windows.MessageBox]::Show($window, $friendlyMsg, "Something Went Wrong", "OK", "Warning") | Out-Null
 })
 
 $window.Add_Closed({
     Clear-QueueInternal
-    Unload-HandwritingOrtEngine
 })
 
 [void]$window.ShowDialog()

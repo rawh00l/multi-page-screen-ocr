@@ -82,7 +82,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.example.multipagescreenocr.BuildConfig
 import com.example.multipagescreenocr.capture.FloatingCaptureService
 import com.example.multipagescreenocr.data.CaptureRepository
-import com.example.multipagescreenocr.ocr.HandwritingLang
 import com.example.multipagescreenocr.ocr.VisionProvider
 
 private enum class InfoDialogType { ABOUT, GUIDE, HELP, PRIVACY }
@@ -115,6 +114,11 @@ fun MainScreen(
   var menuExpanded by remember { mutableStateOf(false) }
   var activeDialog by remember { mutableStateOf<InfoDialogType?>(null) }
   var pendingOpenAreaPicker by remember { mutableStateOf(false) }
+  var showOverlayRationale by remember { mutableStateOf(false) }
+
+  LaunchedEffect(Unit) {
+    viewModel.checkForUpdatesOnLaunch(context)
+  }
 
   LaunchedEffect(triggerFromOverlay) {
     if (triggerFromOverlay) {
@@ -173,14 +177,14 @@ fun MainScreen(
     projectionLauncher.launch(mgr.createScreenCaptureIntent())
   }
 
+  val updateNotifPermLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.RequestPermission()
+  ) { }
+
   fun startFloatingCaptureFlow(openAreaPicker: Boolean = false) {
     pendingOpenAreaPicker = openAreaPicker
     if (!Settings.canDrawOverlays(context)) {
-      val intent = Intent(
-        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-        Uri.parse("package:${context.packageName}")
-      )
-      context.startActivity(intent)
+      showOverlayRationale = true
       return
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -202,11 +206,11 @@ fun MainScreen(
           containerColor = Color(0xFF0F172A),
           titleContentColor = Color.White
         ),
-        title = {
+            title = {
           Column {
             Text("MLPocr", fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Text(
-              "v${BuildConfig.VERSION_NAME} • Multi-Page & Handwriting OCR",
+              "v${BuildConfig.VERSION_NAME} • Offline Print & AI Vision OCR",
               color = Color(0xFF94A3B8),
               fontSize = 11.sp
             )
@@ -233,6 +237,22 @@ fun MainScreen(
               DropdownMenuItem(
                 text = { Text("Check for Updates") },
                 onClick = { menuExpanded = false; viewModel.checkForUpdates() }
+              )
+              DropdownMenuItem(
+                text = {
+                  Text(
+                    if (uiState.updateNotificationsEnabled) "Update Notifications: ON ✓" else "Update Notifications: OFF"
+                  )
+                },
+                onClick = {
+                  menuExpanded = false
+                  val turnedOn = viewModel.toggleUpdateNotifications()
+                  if (turnedOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                  ) {
+                    updateNotifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                  }
+                }
               )
               HorizontalDivider()
               DropdownMenuItem(
@@ -266,6 +286,39 @@ fun MainScreen(
         .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+      uiState.bannerUpdateRelease?.let { newRel ->
+        Surface(
+          color = badgeBg,
+          border = BorderStroke(1.dp, Color(0xFF3B82F6)),
+          shape = RoundedCornerShape(10.dp),
+          modifier = Modifier.fillMaxWidth()
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Text(
+              "✨ Update ${newRel.version} available!",
+              color = badgeFg,
+              fontWeight = FontWeight.SemiBold,
+              fontSize = 12.5.sp,
+              modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = { viewModel.dismissUpdateBanner() }) {
+              Text("Later", fontSize = 12.sp, color = textMuted)
+            }
+            Button(
+              onClick = { viewModel.openUpdateDownload(context, newRel.apkDownloadUrl ?: newRel.htmlUrl) },
+              contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+              shape = RoundedCornerShape(8.dp)
+            ) {
+              Text("Update", fontSize = 12.sp)
+            }
+          }
+        }
+      }
+
       // Card 1: Floating Screen Capture + Custom Area Crop
       Card(
         colors = CardDefaults.cardColors(containerColor = cardColor),
@@ -476,10 +529,10 @@ fun MainScreen(
             }
           }
 
-          // OCR Engine Mode: Standard Print vs Pro Handwriting AI (PP-OCRv5 Offline)
+          // OCR Engine Mode: Standard Offline Print vs AI Vision (Gemini/Ollama)
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-              "OCR Engine (100% Free & Offline, Zero API Key)",
+              "OCR Engine",
               fontSize = 12.sp,
               fontWeight = FontWeight.SemiBold,
               color = textMuted
@@ -491,7 +544,7 @@ fun MainScreen(
               OcrEngineMode.entries.forEach { mode ->
                 FilterChip(
                   selected = uiState.ocrMode == mode,
-                  onClick = { viewModel.setOcrMode(context, mode) },
+                  onClick = { viewModel.setOcrMode(mode) },
                   label = { Text(mode.label, fontSize = 11.5.sp) }
                 )
               }
@@ -506,7 +559,7 @@ fun MainScreen(
                 val configured = uiState.visionProvider == VisionProvider.CUSTOM || uiState.visionApiKey.isNotBlank()
                 Text(
                   if (configured) "✓ ${uiState.visionProvider.label} Ready"
-                  else "Needs Free Gemini Key (aistudio.google.com) or Local Ollama",
+                  else "API key needed — tap 'Setup Key' or switch to Offline Print",
                   fontSize = 11.5.sp,
                   color = if (configured) Color(0xFF16A34A) else Color(0xFFD97706),
                   fontWeight = FontWeight.Medium,
@@ -518,63 +571,6 @@ fun MainScreen(
                   contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                   Text("Setup Key", fontSize = 11.5.sp, color = textPrimary)
-                }
-              }
-            }
-
-            if (uiState.ocrMode == OcrEngineMode.PRO_HANDWRITING) {
-              Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-              ) {
-                Text("Script:", fontSize = 12.sp, color = textMuted)
-                HandwritingLang.entries.forEach { lang ->
-                  FilterChip(
-                    selected = uiState.handwritingLang == lang,
-                    onClick = { viewModel.setHandwritingLang(context, lang) },
-                    label = { Text(lang.label.substringBefore(" "), fontSize = 11.5.sp) }
-                  )
-                }
-              }
-
-              if (uiState.isDownloadingPack) {
-                if (uiState.downloadProgress < 0f) {
-                  LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                } else {
-                  LinearProgressIndicator(
-                    progress = { uiState.downloadProgress.coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth()
-                  )
-                }
-              } else if (!uiState.isHandwritingPackReady) {
-                OutlinedButton(
-                  onClick = { viewModel.downloadHandwritingPack(context) },
-                  modifier = Modifier.fillMaxWidth(),
-                  shape = RoundedCornerShape(8.dp)
-                ) {
-                  Text(
-                    "Download ${uiState.handwritingLang.label} Pack (4.6 + ${uiState.handwritingLang.approxSizeMb})",
-                    fontSize = 12.sp,
-                    color = Color(0xFF2563EB),
-                    fontWeight = FontWeight.SemiBold
-                  )
-                }
-              } else {
-                Row(
-                  modifier = Modifier.fillMaxWidth(),
-                  horizontalArrangement = Arrangement.SpaceBetween,
-                  verticalAlignment = Alignment.CenterVertically
-                ) {
-                  Text(
-                    "✓ Offline PP-OCRv5 ${uiState.handwritingLang.label} Ready",
-                    fontSize = 11.5.sp,
-                    color = Color(0xFF16A34A),
-                    fontWeight = FontWeight.Medium
-                  )
-                  TextButton(onClick = { viewModel.removeHandwritingModels(context) }) {
-                    Text("Free Space", fontSize = 11.sp, color = textMuted)
-                  }
                 }
               }
             }
@@ -817,6 +813,57 @@ fun MainScreen(
     )
   }
 
+  if (showOverlayRationale) {
+    AlertDialog(
+      onDismissRequest = { showOverlayRationale = false },
+      containerColor = cardColor,
+      title = { Text("Allow Floating Bubble", fontWeight = FontWeight.Bold, color = textHeading) },
+      text = {
+        Text(
+          "To show the floating Snap/Area bar over your PDF reader or browser, enable 'Display over other apps' for MLPocr on the next screen, then come back and tap Start again.",
+          fontSize = 13.5.sp,
+          color = textPrimary
+        )
+      },
+      confirmButton = {
+        Button(onClick = {
+          showOverlayRationale = false
+          val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:${context.packageName}")
+          )
+          context.startActivity(intent)
+        }) {
+          Text("Open Settings")
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showOverlayRationale = false }) { Text("Cancel") }
+      }
+    )
+  }
+
+  uiState.friendlyAlert?.let { alert ->
+    AlertDialog(
+      onDismissRequest = viewModel::dismissFriendlyAlert,
+      containerColor = cardColor,
+      title = { Text(alert.title, fontWeight = FontWeight.Bold, color = textHeading) },
+      text = { Text(alert.message, fontSize = 13.5.sp, lineHeight = 20.sp, color = textPrimary) },
+      confirmButton = {
+        Button(onClick = { viewModel.handleFriendlyAlertAction(context, alert.primaryAction) }) {
+          Text(alert.primaryLabel)
+        }
+      },
+      dismissButton = {
+        if (alert.secondaryLabel != null && alert.secondaryAction != null) {
+          TextButton(onClick = { viewModel.handleFriendlyAlertAction(context, alert.secondaryAction) }) {
+            Text(alert.secondaryLabel)
+          }
+        }
+      }
+    )
+  }
+
   val upd = uiState.updateState
   if (upd.checking || upd.message != null) {
     AlertDialog(
@@ -857,14 +904,13 @@ fun MainScreen(
 private fun InfoModalDialog(type: InfoDialogType, isDark: Boolean, onDismiss: () -> Unit) {
   val (title, body) = when (type) {
     InfoDialogType.ABOUT -> "About MLPocr" to """
-      MLPocr — Multi-Page Screen, PDF & Handwriting OCR (Android v${BuildConfig.VERSION_NAME})
+      MLPocr — Multi-Page Screen, PDF & AI Vision OCR (Android v${BuildConfig.VERSION_NAME})
 
-      • 100% Offline & Free OCR: Fast Print mode (Google ML Kit) + Pro Handwriting AI mode (PP-OCRv5 Mobile via ONNX Runtime, ~12 MB optional on-demand pack, zero API keys).
-      • Smart Ink Enhancer ('Boost Ink') removes notebook shadows & brightens faded pen strokes.
-      • Auto / Light / Dark Theme synced with Android system mode.
-      • Area Select Overlay lets you crop strictly to your PDF/slide region.
-      • Built-in Multi-Page PDF Renderer & Batch Image Picker.
-      • Lightweight ABI-split release builds (arm64-v8a / armeabi-v7a / x86_64) + GitHub Release Update Checker.
+      • Standard Offline Print OCR: Fast on-device text recognition via Google ML Kit (100% offline, zero API key).
+      • AI Vision Mode: Pro-level handwriting & cursive OCR via Google Gemini (Auto-Latest Live Model) or Local Ollama.
+      • Smart Ink Enhancer ('Boost Ink') brightens faded pen strokes on dark or shadowed photos.
+      • Area Select Overlay + Battery-Safe Floating Capture Bubble over any PDF/browser app.
+      • Lightweight per-ABI release builds (arm64-v8a / armeabi-v7a / x86_64) + Update Push Notifications.
 
       License: MIT License (Open Source)
     """.trimIndent()
@@ -893,10 +939,10 @@ private fun InfoModalDialog(type: InfoDialogType, isDark: Boolean, onDismiss: ()
     """.trimIndent()
 
     InfoDialogType.PRIVACY -> "Privacy Policy & Legal Disclaimer" to """
-      1. Privacy Policy (100% On-Device & Offline OCR):
-      • All OCR processing runs locally on your Android device (ML Kit for fast print; optional PP-OCRv5 ONNX models stored in app storage for handwriting).
-      • Zero screenshots, documents, or extracted text are ever uploaded to any server or third-party AI API.
-      • Network access is used ONLY when you tap 'Download Handwriting Pack' or 'Check for Updates'.
+      1. Privacy Policy (Privacy-First OCR):
+      • Standard (Offline Print) OCR runs 100% on-device using Google ML Kit with zero internet calls.
+      • AI Vision mode sends images ONLY to your configured Gemini API key or your own Local Ollama endpoint.
+      • Zero analytics or telemetry are ever collected. Network access for updates runs only if Update Notifications are enabled or when you tap 'Check for Updates'.
 
       2. User Responsibility & Copyright:
       • Users are solely responsible for ensuring they have permission to capture, OCR, or store any third-party documents, slides, or images.

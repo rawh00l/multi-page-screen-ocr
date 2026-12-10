@@ -1,6 +1,5 @@
 package com.example.multipagescreenocr
 
-import com.example.multipagescreenocr.ocr.HandwritingOcrEngine
 import com.example.multipagescreenocr.ocr.OcrEngineCore
 import com.example.multipagescreenocr.ocr.OcrWordBox
 import com.example.multipagescreenocr.ocr.VisionOcrEngine
@@ -80,37 +79,6 @@ class OcrEngineCoreTest {
     )
     assertEquals("https://ex/arm64.apk", AppUpdater.pickApkUrlForAbis(assets, listOf("arm64-v8a", "armeabi-v7a")))
     assertEquals("https://ex/x86_64.apk", AppUpdater.pickApkUrlForAbis(assets, listOf("x86_64")))
-  }
-
-  @Test
-  fun parseVocabFromMetadata_addsBlankFirstAndSpaceLast() {
-    val vocab = HandwritingOcrEngine.parseVocabFromMetadata("a\nb\nc\n")
-    assertEquals(listOf("blank", "a", "b", "c", " "), vocab)
-  }
-
-  @Test
-  fun ctcGreedyDecode_collapsesRepeatsAndBlanks() {
-    val vocab = HandwritingOcrEngine.parseVocabFromMetadata("h\ni\n")
-    // indices: 0=blank, 1='h', 2='i', 3=' '
-    val logits = arrayOf(
-      floatArrayOf(0.05f, 0.90f, 0.03f, 0.02f), // h
-      floatArrayOf(0.05f, 0.85f, 0.05f, 0.05f), // h (collapsed)
-      floatArrayOf(0.92f, 0.03f, 0.03f, 0.02f), // blank
-      floatArrayOf(0.02f, 0.03f, 0.91f, 0.04f)  // i
-    )
-    val (text, conf) = HandwritingOcrEngine.ctcGreedyDecode(logits, vocab)
-    assertEquals("hi", text)
-    assertTrue(conf > 0.85f)
-  }
-
-  @Test
-  fun orderQuadPoints_ordersClockwiseTopLeftFirst() {
-    val pts = listOf(Pair(100f, 50f), Pair(10f, 10f), Pair(100f, 12f), Pair(12f, 52f))
-    val ordered = HandwritingOcrEngine.orderQuadPoints(pts)
-    assertEquals(Pair(10f, 10f), ordered[0])
-    assertEquals(Pair(100f, 12f), ordered[1])
-    assertEquals(Pair(100f, 50f), ordered[2])
-    assertEquals(Pair(12f, 52f), ordered[3])
   }
 
   @Test

@@ -11,14 +11,13 @@ import androidx.lifecycle.viewModelScope
 import com.example.multipagescreenocr.BuildConfig
 import com.example.multipagescreenocr.data.CaptureRepository
 import com.example.multipagescreenocr.ocr.CapturedPage
-import com.example.multipagescreenocr.ocr.HandwritingLang
-import com.example.multipagescreenocr.ocr.HandwritingOcrEngine
 import com.example.multipagescreenocr.ocr.NormalizedRegion
 import com.example.multipagescreenocr.ocr.OcrEngineCore
 import com.example.multipagescreenocr.ocr.VisionOcrEngine
 import com.example.multipagescreenocr.ocr.VisionProvider
 import com.example.multipagescreenocr.update.AppUpdater
 import com.example.multipagescreenocr.update.ReleaseInfo
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
 
 enum class AppThemeMode(val label: String) {
   AUTO("Auto"),
@@ -35,10 +35,24 @@ enum class AppThemeMode(val label: String) {
 }
 
 enum class OcrEngineMode(val label: String) {
-  STANDARD_PRINT("Standard (Fast Print)"),
-  PRO_HANDWRITING("Handwriting AI (PP-OCRv5)"),
+  STANDARD_PRINT("Standard (Offline Print)"),
   AI_VISION("AI Vision (Gemini/Ollama)")
 }
+
+enum class FriendlyAlertAction {
+  DISMISS,
+  OPEN_VISION_SETUP,
+  SWITCH_TO_OFFLINE
+}
+
+data class FriendlyAlertState(
+  val title: String,
+  val message: String,
+  val primaryLabel: String = "OK",
+  val primaryAction: FriendlyAlertAction = FriendlyAlertAction.DISMISS,
+  val secondaryLabel: String? = null,
+  val secondaryAction: FriendlyAlertAction? = null
+)
 
 data class UpdateDialogState(
   val checking: Boolean = false,
@@ -64,15 +78,14 @@ data class OcrUiState(
   val maxAutoPages: Int = 15,
   val themeMode: AppThemeMode = AppThemeMode.AUTO,
   val ocrMode: OcrEngineMode = OcrEngineMode.STANDARD_PRINT,
-  val handwritingLang: HandwritingLang = HandwritingLang.ENGLISH,
-  val isHandwritingPackReady: Boolean = false,
-  val isDownloadingPack: Boolean = false,
-  val downloadProgress: Float = 0f,
   val visionProvider: VisionProvider = VisionProvider.GEMINI,
   val visionApiKey: String = "",
   val visionEndpoint: String = "http://127.0.0.1:11434/v1/chat/completions",
   val visionModel: String = "llama3.2-vision",
   val showVisionDialog: Boolean = false,
+  val friendlyAlert: FriendlyAlertState? = null,
+  val updateNotificationsEnabled: Boolean = true,
+  val bannerUpdateRelease: ReleaseInfo? = null,
   val updateState: UpdateDialogState = UpdateDialogState()
 )
 
@@ -86,14 +99,6 @@ private data class CoreFlags(
   val appendOutput: Boolean
 )
 
-private data class EnginePrefs(
-  val ocrMode: OcrEngineMode,
-  val handwritingLang: HandwritingLang,
-  val isPackReady: Boolean,
-  val isDownloading: Boolean,
-  val downloadProgress: Float
-)
-
 private data class VisionPrefs(
   val provider: VisionProvider,
   val apiKey: String,
@@ -102,13 +107,24 @@ private data class VisionPrefs(
   val showDialog: Boolean
 )
 
+private data class UpdatePrefs(
+  val notifyEnabled: Boolean,
+  val bannerRelease: ReleaseInfo?,
+  val dialogState: UpdateDialogState,
+  val friendlyAlert: FriendlyAlertState?
+)
+
 class MainScreenViewModel(application: Application) : AndroidViewModel(application) {
 
   private val prefs = application.getSharedPreferences("ocr_prefs", Context.MODE_PRIVATE)
 
-  private val initialLang = runCatching {
-    HandwritingLang.valueOf(prefs.getString("hw_lang", "ENGLISH") ?: "ENGLISH")
-  }.getOrDefault(HandwritingLang.ENGLISH)
+  private val savedKeyInit = prefs.getString("vision_key", "") ?: ""
+  private val rawSavedMode = prefs.getString("ocr_mode", "STANDARD_PRINT") ?: "STANDARD_PRINT"
+  private val initialOcrMode = when (rawSavedMode) {
+    "AI_VISION" -> OcrEngineMode.AI_VISION
+    "PRO_HANDWRITING" -> if (savedKeyInit.isNotBlank()) OcrEngineMode.AI_VISION else OcrEngineMode.STANDARD_PRINT
+    else -> OcrEngineMode.STANDARD_PRINT
+  }
 
   private val _isProcessing = MutableStateFlow(false)
   private val _progressText = MutableStateFlow("")
@@ -127,35 +143,38 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     runCatching { AppThemeMode.valueOf(prefs.getString("theme", "AUTO") ?: "AUTO") }
       .getOrDefault(AppThemeMode.AUTO)
   )
-  private val _ocrMode = MutableStateFlow(
-    runCatching { OcrEngineMode.valueOf(prefs.getString("ocr_mode", "STANDARD_PRINT") ?: "STANDARD_PRINT") }
-      .getOrDefault(OcrEngineMode.STANDARD_PRINT)
-  )
-  private val _handwritingLang = MutableStateFlow(initialLang)
-  private val _isPackReady = MutableStateFlow(HandwritingOcrEngine.isPackInstalled(application, initialLang))
-  private val _isDownloadingPack = MutableStateFlow(false)
-  private val _downloadProgress = MutableStateFlow(0f)
+  private val _ocrMode = MutableStateFlow(initialOcrMode)
 
   private val _visionProvider = MutableStateFlow(
     runCatching { VisionProvider.valueOf(prefs.getString("vision_provider", "GEMINI") ?: "GEMINI") }
       .getOrDefault(VisionProvider.GEMINI)
   )
-  private val _visionApiKey = MutableStateFlow(prefs.getString("vision_key", "") ?: "")
+  private val _visionApiKey = MutableStateFlow(savedKeyInit)
   private val _visionEndpoint = MutableStateFlow(
     prefs.getString("vision_endpoint", "http://127.0.0.1:11434/v1/chat/completions")
       ?: "http://127.0.0.1:11434/v1/chat/completions"
   )
   private val _visionModel = MutableStateFlow(prefs.getString("vision_model", "llama3.2-vision") ?: "llama3.2-vision")
   private val _showVisionDialog = MutableStateFlow(false)
-
+  private val _friendlyAlert = MutableStateFlow<FriendlyAlertState?>(null)
+  private val _updateNotificationsEnabled = MutableStateFlow(prefs.getBoolean("update_notify", true))
+  private val _bannerUpdateRelease = MutableStateFlow<ReleaseInfo?>(null)
   private val _updateState = MutableStateFlow(UpdateDialogState())
   private var idleReleaseJob: Job? = null
+
+  init {
+    // Reclaim any legacy downloaded PP-OCRv5 models automatically from prior builds
+    viewModelScope.launch(Dispatchers.IO) {
+      runCatching {
+        File(application.filesDir, "handwriting_models").takeIf { it.exists() }?.deleteRecursively()
+      }
+    }
+  }
 
   private fun scheduleIdleEngineRelease() {
     idleReleaseJob?.cancel()
     idleReleaseJob = viewModelScope.launch {
       delay(45_000L)
-      HandwritingOcrEngine.releaseIdleSessions()
       OcrEngineCore.releaseIdle()
     }
   }
@@ -163,7 +182,6 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   override fun onCleared() {
     idleReleaseJob?.cancel()
     OcrEngineCore.releaseIdle()
-    kotlinx.coroutines.runBlocking { HandwritingOcrEngine.releaseIdleSessions() }
     super.onCleared()
   }
 
@@ -184,17 +202,10 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private val capturePrefsFlow = combine(
     _autoIntervalMs,
     _maxAutoPages,
-    _themeMode
-  ) { interval, maxP, theme -> Triple(interval, maxP, theme) }
-
-  private val enginePrefsFlow = combine(
-    _ocrMode,
-    _handwritingLang,
-    _isPackReady,
-    _isDownloadingPack,
-    _downloadProgress
-  ) { mode, lang, ready, dl, prog ->
-    EnginePrefs(mode, lang, ready, dl, prog)
+    _themeMode,
+    _ocrMode
+  ) { interval, maxP, theme, mode ->
+    arrayOf<Any>(interval, maxP, theme, mode)
   }
 
   private val visionPrefsFlow = combine(
@@ -207,6 +218,15 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     VisionPrefs(p, k, e, m, s)
   }
 
+  private val updatePrefsFlow = combine(
+    _updateNotificationsEnabled,
+    _bannerUpdateRelease,
+    _updateState,
+    _friendlyAlert
+  ) { notify, banner, upd, alert ->
+    UpdatePrefs(notify, banner, upd, alert)
+  }
+
   val uiState: StateFlow<OcrUiState> = combine(
     listOf(
       CaptureRepository.pages,
@@ -217,9 +237,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       _outputText,
       coreFlagsFlow,
       capturePrefsFlow,
-      enginePrefsFlow,
       visionPrefsFlow,
-      _updateState
+      updatePrefsFlow
     )
   ) { arr ->
     @Suppress("UNCHECKED_CAST")
@@ -231,10 +250,9 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     val out = arr[5] as String
     val flags = arr[6] as CoreFlags
     @Suppress("UNCHECKED_CAST")
-    val cap = arr[7] as Triple<Long, Int, AppThemeMode>
-    val eng = arr[8] as EnginePrefs
-    val vis = arr[9] as VisionPrefs
-    val upd = arr[10] as UpdateDialogState
+    val cap = arr[7] as Array<Any>
+    val vis = arr[8] as VisionPrefs
+    val upd = arr[9] as UpdatePrefs
 
     OcrUiState(
       pages = pages,
@@ -250,20 +268,19 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       skipDuplicates = flags.skipDuplicates,
       autoResetQueue = flags.autoResetQueue,
       appendOutput = flags.appendOutput,
-      autoIntervalMs = cap.first,
-      maxAutoPages = cap.second,
-      themeMode = cap.third,
-      ocrMode = eng.ocrMode,
-      handwritingLang = eng.handwritingLang,
-      isHandwritingPackReady = eng.isPackReady,
-      isDownloadingPack = eng.isDownloading,
-      downloadProgress = eng.downloadProgress,
+      autoIntervalMs = cap[0] as Long,
+      maxAutoPages = cap[1] as Int,
+      themeMode = cap[2] as AppThemeMode,
+      ocrMode = cap[3] as OcrEngineMode,
       visionProvider = vis.provider,
       visionApiKey = vis.apiKey,
       visionEndpoint = vis.endpoint,
       visionModel = vis.model,
       showVisionDialog = vis.showDialog,
-      updateState = upd
+      friendlyAlert = upd.friendlyAlert,
+      updateNotificationsEnabled = upd.notifyEnabled,
+      bannerUpdateRelease = upd.bannerRelease,
+      updateState = upd.dialogState
     )
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OcrUiState())
 
@@ -304,75 +321,76 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     _statusText.value = "AI Vision (${provider.label}) active!"
   }
 
-  fun setOcrMode(context: Context, mode: OcrEngineMode) {
+  fun setOcrMode(mode: OcrEngineMode) {
     _ocrMode.value = mode
     prefs.edit().putString("ocr_mode", mode.name).apply()
-    val installed = HandwritingOcrEngine.isPackInstalled(context, _handwritingLang.value)
-    _isPackReady.value = installed
     when (mode) {
-      OcrEngineMode.PRO_HANDWRITING -> {
-        _statusText.value = if (!installed) {
-          "Tap 'Download Handwriting Pack' (~12 MB) for offline handwritten note OCR."
-        } else {
-          "Handwriting AI (PP-OCRv5 ${_handwritingLang.value.label}) active — 100% offline."
-        }
-      }
       OcrEngineMode.AI_VISION -> {
-        viewModelScope.launch { HandwritingOcrEngine.releaseIdleSessions() }
         if (_visionProvider.value == VisionProvider.GEMINI && _visionApiKey.value.isBlank()) {
-          _showVisionDialog.value = true
-          _statusText.value = "Enter your free Gemini key or Local Ollama endpoint."
+          _statusText.value = "AI Vision selected. Tap 'Setup Key' to add your free Gemini API key or Ollama URL."
         } else {
-          _statusText.value = "AI Vision (${_visionProvider.value.label}) active — pro-level cursive OCR."
+          _statusText.value = "AI Vision (${_visionProvider.value.label}) active — best for handwriting!"
         }
       }
       OcrEngineMode.STANDARD_PRINT -> {
-        viewModelScope.launch { HandwritingOcrEngine.releaseIdleSessions() }
-        _statusText.value = "Standard (ML Kit) engine active."
+        _statusText.value = "Standard (Offline Print) engine active."
       }
     }
   }
 
-  fun setHandwritingLang(context: Context, lang: HandwritingLang) {
-    _handwritingLang.value = lang
-    prefs.edit().putString("hw_lang", lang.name).apply()
-    _isPackReady.value = HandwritingOcrEngine.isPackInstalled(context, lang)
+  fun dismissFriendlyAlert() {
+    _friendlyAlert.value = null
   }
 
-  fun downloadHandwritingPack(context: Context) {
-    if (_isDownloadingPack.value) return
-    val lang = _handwritingLang.value
-    viewModelScope.launch {
-      _isDownloadingPack.value = true
-      _downloadProgress.value = 0f
-      _statusText.value = "Downloading offline PP-OCRv5 Handwriting Pack (${lang.label})..."
-      runCatching {
-        HandwritingOcrEngine.downloadModelPack(context, lang) { step, fraction ->
-          _statusText.value = step
-          _downloadProgress.value = fraction
-        }
-      }.onSuccess {
-        _isPackReady.value = true
-        _ocrMode.value = OcrEngineMode.PRO_HANDWRITING
-        prefs.edit().putString("ocr_mode", OcrEngineMode.PRO_HANDWRITING.name).apply()
-        _statusText.value = "Handwriting AI (${lang.label}) ready! Zero API key, 100% offline."
-      }.onFailure { err ->
-        _isPackReady.value = HandwritingOcrEngine.isPackInstalled(context, lang)
-        _statusText.value = "Model download failed: ${err.message}"
-      }
-      _isDownloadingPack.value = false
-    }
+  fun showAlert(title: String, message: String) {
+    _friendlyAlert.value = FriendlyAlertState(title = title, message = message)
   }
 
-  fun removeHandwritingModels(context: Context) {
-    viewModelScope.launch {
-      HandwritingOcrEngine.deleteAllModels(context)
-      _isPackReady.value = false
-      if (_ocrMode.value == OcrEngineMode.PRO_HANDWRITING) {
+  fun handleFriendlyAlertAction(context: Context, action: FriendlyAlertAction) {
+    _friendlyAlert.value = null
+    when (action) {
+      FriendlyAlertAction.OPEN_VISION_SETUP -> _showVisionDialog.value = true
+      FriendlyAlertAction.SWITCH_TO_OFFLINE -> {
         _ocrMode.value = OcrEngineMode.STANDARD_PRINT
         prefs.edit().putString("ocr_mode", OcrEngineMode.STANDARD_PRINT.name).apply()
+        if (CaptureRepository.pages.value.isNotEmpty()) {
+          runBatchOcr(context)
+        }
       }
-      _statusText.value = "Removed downloaded handwriting models from app storage."
+      FriendlyAlertAction.DISMISS -> Unit
+    }
+  }
+
+  fun toggleUpdateNotifications(): Boolean {
+    val next = !_updateNotificationsEnabled.value
+    _updateNotificationsEnabled.value = next
+    prefs.edit().putBoolean("update_notify", next).apply()
+    _statusText.value = if (next) "Update push notifications enabled." else "Update push notifications turned off."
+    return next
+  }
+
+  fun dismissUpdateBanner() {
+    _bannerUpdateRelease.value = null
+  }
+
+  fun checkForUpdatesOnLaunch(context: Context) {
+    if (!_updateNotificationsEnabled.value) return
+    val nowMs = System.currentTimeMillis()
+    val lastCheckMs = prefs.getLong("last_update_check_ms", 0L)
+    if (nowMs - lastCheckMs < 12L * 60L * 60L * 1000L) return
+
+    viewModelScope.launch {
+      runCatching { AppUpdater.fetchLatestRelease() }.onSuccess { rel ->
+        prefs.edit().putLong("last_update_check_ms", System.currentTimeMillis()).apply()
+        if (AppUpdater.isNewerVersion(BuildConfig.VERSION_NAME, rel.version)) {
+          _bannerUpdateRelease.value = rel
+          val lastNotified = prefs.getString("last_notified_version", "") ?: ""
+          if (rel.version != lastNotified) {
+            prefs.edit().putString("last_notified_version", rel.version).apply()
+            AppUpdater.showUpdateNotification(context, rel)
+          }
+        }
+      }
     }
   }
 
@@ -419,21 +437,24 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       _updateState.value = UpdateDialogState(checking = true, message = "Checking GitHub Releases...")
       runCatching { AppUpdater.fetchLatestRelease() }
         .onSuccess { rel ->
+          prefs.edit().putLong("last_update_check_ms", System.currentTimeMillis()).apply()
           val newer = AppUpdater.isNewerVersion(BuildConfig.VERSION_NAME, rel.version)
           if (newer) {
+            _bannerUpdateRelease.value = rel
             _updateState.value = UpdateDialogState(
               availableRelease = rel,
               message = "New version ${rel.version} is available (current: v${BuildConfig.VERSION_NAME})."
             )
           } else {
+            _bannerUpdateRelease.value = null
             _updateState.value = UpdateDialogState(
               message = "You are on the latest version (v${BuildConfig.VERSION_NAME})."
             )
           }
         }
-        .onFailure { err ->
+        .onFailure {
           _updateState.value = UpdateDialogState(
-            message = "Update check failed: ${err.message}"
+            message = "Could not check for updates right now. Please check your internet connection and try again."
           )
         }
     }
@@ -474,7 +495,9 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         CaptureRepository.addPages(loaded)
         _statusText.value = "✓ Selected ${loaded.size} image(s) — Tap 'OCR Queue & Copy' below!"
       } catch (t: Throwable) {
-        _statusText.value = "Error loading images: ${t.message}"
+        val msg = "Could not open one of the selected images. Try choosing a standard JPG or PNG photo."
+        _statusText.value = msg
+        _friendlyAlert.value = FriendlyAlertState(title = "Could Not Load Image", message = msg)
       } finally {
         _isProcessing.value = false
         _progressText.value = ""
@@ -489,13 +512,17 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       try {
         val pages = OcrEngineCore.renderPdfPages(context, pdfUri, maxPages = 50)
         if (pages.isEmpty()) {
-          _statusText.value = "Could not render pages from this PDF."
+          val msg = "No readable pages were found in this PDF. Make sure the file isn't password-locked or damaged."
+          _statusText.value = msg
+          _friendlyAlert.value = FriendlyAlertState(title = "Could Not Read PDF", message = msg)
           return@launch
         }
         CaptureRepository.addPages(pages)
         runBatchOcrInternal(context)
       } catch (t: Throwable) {
-        _statusText.value = "PDF error: ${t.message}"
+        val msg = "Could not open this PDF file. Check if it is password-protected or corrupted."
+        _statusText.value = msg
+        _friendlyAlert.value = FriendlyAlertState(title = "PDF Error", message = msg)
       } finally {
         _isProcessing.value = false
         _progressText.value = ""
@@ -504,7 +531,14 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   }
 
   fun runBatchOcr(context: Context) {
-    if (CaptureRepository.pages.value.isEmpty() || _isProcessing.value) return
+    if (_isProcessing.value) return
+    if (CaptureRepository.pages.value.isEmpty()) {
+      _friendlyAlert.value = FriendlyAlertState(
+        title = "Queue Empty",
+        message = "Nothing is queued yet! Tap '+ Pick Images', '+ Pick PDF', or start the Floating Capture Bubble first."
+      )
+      return
+    }
     viewModelScope.launch {
       _isProcessing.value = true
       try {
@@ -516,32 +550,48 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     }
   }
 
+  private fun formatFriendlyError(raw: String?): String {
+    val m = raw.orEmpty()
+    return when {
+      m.contains("Enter your free Google", ignoreCase = true) ||
+        m.contains("API_KEY_INVALID", ignoreCase = true) ||
+        m.contains("API key not valid", ignoreCase = true) ->
+        "Your Gemini API key is missing or invalid. Tap 'Setup Key' and paste a valid free key from aistudio.google.com, or switch to Standard (Offline Print)."
+
+      m.contains("401") || m.contains("403") || m.contains("PERMISSION_DENIED", ignoreCase = true) ->
+        "Access denied for your API key (403). Please verify your key in Google AI Studio or generate a new free key."
+
+      m.contains("429") || m.contains("RESOURCE_EXHAUSTED", ignoreCase = true) || m.contains("quota", ignoreCase = true) ->
+        "Free API rate limit reached for a moment. Wait 15-30 seconds and try again, or switch to Offline Print."
+
+      m.contains("503") || m.contains("UNAVAILABLE", ignoreCase = true) ->
+        "Google AI servers are temporarily busy right now. Please try again in a few seconds."
+
+      m.contains("UnknownHost", ignoreCase = true) ||
+        m.contains("ConnectException", ignoreCase = true) ||
+        m.contains("timeout", ignoreCase = true) ||
+        m.contains("Failed to connect", ignoreCase = true) ->
+        "Could not connect to AI Vision. Check your internet connection — or if using Local Ollama from your PC, make sure Ollama is running and use your PC's Wi-Fi IP."
+
+      else -> "Could not extract text right now. Please check your image and try again."
+    }
+  }
+
   private suspend fun runBatchOcrInternal(context: Context) {
     val pages = CaptureRepository.pages.value
     if (pages.isEmpty()) return
 
-    var mode = _ocrMode.value
-    val lang = _handwritingLang.value
-    if (mode == OcrEngineMode.PRO_HANDWRITING && !HandwritingOcrEngine.isPackInstalled(context, lang)) {
-      _isDownloadingPack.value = true
-      _downloadProgress.value = 0f
-      val dlOk = runCatching {
-        HandwritingOcrEngine.downloadModelPack(context, lang) { step, fraction ->
-          _statusText.value = step
-          _downloadProgress.value = fraction
-        }
-      }.isSuccess
-      _isDownloadingPack.value = false
-      _isPackReady.value = dlOk
-      if (!dlOk) {
-        mode = OcrEngineMode.STANDARD_PRINT
-        _statusText.value = "Could not download Handwriting AI pack; falling back to Standard ML Kit..."
-      }
-    }
-
+    val mode = _ocrMode.value
     if (mode == OcrEngineMode.AI_VISION && _visionProvider.value == VisionProvider.GEMINI && _visionApiKey.value.isBlank()) {
-      _showVisionDialog.value = true
-      _statusText.value = "Please enter your free Gemini API key or switch engine."
+      _statusText.value = "API Key needed for AI Vision."
+      _friendlyAlert.value = FriendlyAlertState(
+        title = "API Key Needed for AI Vision",
+        message = "AI Vision needs a free Google Gemini API key (best for handwritten notes) or a Local Ollama server.\n\nNo key is saved yet. What would you like to do?",
+        primaryLabel = "Setup API Key",
+        primaryAction = FriendlyAlertAction.OPEN_VISION_SETUP,
+        secondaryLabel = "Use Offline Print",
+        secondaryAction = FriendlyAlertAction.SWITCH_TO_OFFLINE
+      )
       return
     }
 
@@ -564,47 +614,16 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
               customModel = _visionModel.value
             )
           }.getOrElse { err ->
-            lastOcrError = "AI Vision error: ${err.message}"
+            lastOcrError = formatFriendlyError(err.message)
             ""
           }
         }
-        OcrEngineMode.PRO_HANDWRITING -> {
-          _statusText.value = "Running PP-OCRv5 Handwriting AI on ${pages[i].label} (${i + 1}/${pages.size})..."
-          val src = pages[i].bitmap
-          val target = if (_boostInk.value) OcrEngineCore.enhanceNoteContrast(src) else src
-          try {
-            var hwErr: String? = null
-            val hw = runCatching {
-              HandwritingOcrEngine.recognizeBitmapHandwriting(context, target, lang)
-            }.getOrElse { err ->
-              hwErr = err.message
-              lastOcrError = "Handwriting AI error: ${err.message}"
-              ""
-            }
-            if (hw.isNotBlank()) {
-              hw
-            } else if (lang != HandwritingLang.DEVANAGARI) {
-              // ML Kit is Latin-script only; skip fallback when Devanagari was explicitly chosen
-              runCatching {
-                OcrEngineCore.recognizeBitmapOffline(src, _upscale2x.value, _boostInk.value)
-              }.getOrElse { err ->
-                if (hwErr != null) lastOcrError = "Handwriting AI error: $hwErr"
-                else lastOcrError = "Fallback OCR error: ${err.message}"
-                ""
-              }
-            } else {
-              ""
-            }
-          } finally {
-            if (target !== src) target.recycle()
-          }
-        }
         OcrEngineMode.STANDARD_PRINT -> {
-          _statusText.value = "Running offline ML Kit OCR on ${pages[i].label} (${i + 1}/${pages.size})..."
+          _statusText.value = "Running offline print OCR on ${pages[i].label} (${i + 1}/${pages.size})..."
           runCatching {
             OcrEngineCore.recognizeBitmapOffline(pages[i].bitmap, _upscale2x.value, _boostInk.value)
           }.getOrElse { err ->
-            lastOcrError = "ML Kit OCR error: ${err.message}"
+            lastOcrError = formatFriendlyError(err.message)
             ""
           }
         }
@@ -639,7 +658,26 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       copyToClipboard(context, finalOutput)
       _statusText.value = "Done! Extracted ${pages.size} page(s) & copied to Clipboard."
     } else {
-      _statusText.value = lastOcrError ?: "No text detected on ${pages.size} page(s). Try Handwriting AI or AI Vision!"
+      val errMsg = lastOcrError
+      if (errMsg != null) {
+        _statusText.value = errMsg
+        _friendlyAlert.value = FriendlyAlertState(
+          title = "Could Not Complete OCR",
+          message = errMsg,
+          primaryLabel = if (mode == OcrEngineMode.AI_VISION) "Setup API Key" else "OK",
+          primaryAction = if (mode == OcrEngineMode.AI_VISION) FriendlyAlertAction.OPEN_VISION_SETUP else FriendlyAlertAction.DISMISS,
+          secondaryLabel = if (mode == OcrEngineMode.AI_VISION) "Use Offline Print" else null,
+          secondaryAction = if (mode == OcrEngineMode.AI_VISION) FriendlyAlertAction.SWITCH_TO_OFFLINE else null
+        )
+      } else {
+        val noTextTip = if (mode == OcrEngineMode.AI_VISION) {
+          "No readable text was found in the selected image(s)."
+        } else {
+          "No text found with Offline Print.\n\nTip: For handwritten notes, switch OCR Engine to 'AI Vision (Gemini/Ollama)'."
+        }
+        _statusText.value = "No text detected."
+        _friendlyAlert.value = FriendlyAlertState(title = "No Text Detected", message = noTextTip)
+      }
     }
   }
 
