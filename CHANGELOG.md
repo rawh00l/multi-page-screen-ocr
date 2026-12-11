@@ -2,6 +2,16 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.7.3] - 2026-12-12
+### Added & Improved
+- **Mobile Screen Capture, Dark-Mode OCR & Clipboard Overhaul (`FloatingCaptureService.kt`, `OcrEngineCore.kt`, `MainScreenViewModel.kt`):**
+  - Fixed `ImageReader` buffer rewinding + actual image stride handling, fixed notch/display-cutout `Area` crop coordinate offset, added 1-tap auto-snap when pressing **`OCR (0)`** directly from the floating bar, and scaled floating pill buttons with device density (`dp`).
+  - Added automatic **Dark-Mode background inversion** (`isDarkBackgroundLuminance` + `invertBitmapForLightOcr`) and dynamic smart upscaling (`maxDim = 3600`) before on-device ML Kit OCR so dark-themed apps & small text extract cleanly.
+  - Added Android 10+ window-focus settle delay + Main-thread `ClipboardManager` copy + visible Toast confirmation after OCR completes.
+- **Save Screenshots as PNG or Multi-Page PDF (Android & Windows):**
+  - **Android:** Added **`Save PNGs`** (`Pictures/MLPocr` via `MediaStore`), **`Save PDF`** (multi-page `PdfDocument` exporter), and an auto **`Save PNGs`** checkbox right on the queue card.
+  - **Windows:** Added **`Save PNGs...`** and **`Save PDF...`** buttons (`Export-BitmapsToPdf` multi-page PDF 1.4 writer) alongside automatic `captures/` session PNG saving.
+
 ## [1.7.2] - 2026-12-12
 ### Added & Improved
 - **Math & Matrix Extraction Suite (Web, Windows & Android):**

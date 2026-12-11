@@ -50,6 +50,7 @@ import com.example.multipagescreenocr.ocr.NormalizedRegion
 import com.example.multipagescreenocr.ocr.OcrEngineCore
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 class FloatingCaptureService : Service() {
 
@@ -211,8 +212,10 @@ class FloatingCaptureService : Service() {
     }
   }
 
+  private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
+
   private fun createConfiguredImageReader(workerHandler: Handler): ImageReader {
-    return ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 2).apply {
+    return ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 3).apply {
       setOnImageAvailableListener({ reader ->
         val img = runCatching { reader.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
         val action = pendingFrameAction
@@ -261,17 +264,22 @@ class FloatingCaptureService : Service() {
   private fun imageToBitmap(image: Image): Bitmap {
     val planes = image.planes
     val buffer = planes[0].buffer
-    val pixelStride = planes[0].pixelStride
+    buffer.rewind()
+    val imgW = max(1, image.width)
+    val imgH = max(1, image.height)
+    val pixelStride = max(1, planes[0].pixelStride)
     val rowStride = planes[0].rowStride
-    val rowPadding = rowStride - pixelStride * screenWidth
-    val fullBmp = Bitmap.createBitmap(
-      screenWidth + rowPadding / pixelStride,
-      screenHeight,
-      Bitmap.Config.ARGB_8888
-    )
+    val rowPadding = max(0, rowStride - pixelStride * imgW)
+    val paddedW = imgW + rowPadding / pixelStride
+    val fullBmp = Bitmap.createBitmap(paddedW, imgH, Bitmap.Config.ARGB_8888)
     fullBmp.copyPixelsFromBuffer(buffer)
-    val cropped = Bitmap.createBitmap(fullBmp, 0, 0, screenWidth, screenHeight)
-    if (cropped !== fullBmp) fullBmp.recycle()
+    val cropped = if (paddedW == imgW) {
+      fullBmp
+    } else {
+      val exact = Bitmap.createBitmap(fullBmp, 0, 0, imgW, imgH)
+      fullBmp.recycle()
+      exact
+    }
     return cropped
   }
 
@@ -330,12 +338,12 @@ class FloatingCaptureService : Service() {
 
     val container = LinearLayout(this).apply {
       orientation = LinearLayout.HORIZONTAL
-      setPadding(14, 10, 14, 10)
+      setPadding(dp(8), dp(6), dp(8), dp(6))
       gravity = Gravity.CENTER_VERTICAL
       background = GradientDrawable().apply {
         setColor(Color.parseColor("#EE0F172A"))
-        cornerRadius = 48f
-        setStroke(2, Color.parseColor("#3B82F6"))
+        cornerRadius = dp(24).toFloat()
+        setStroke(dp(1).coerceAtLeast(2), Color.parseColor("#0078D4"))
       }
     }
 
@@ -343,29 +351,38 @@ class FloatingCaptureService : Service() {
       text = "⋮⋮ "
       setTextColor(Color.parseColor("#94A3B8"))
       textSize = 15f
+      setPadding(dp(4), dp(4), dp(4), dp(4))
     }
 
     btnArea = Button(this).apply {
       text = if (CaptureRepository.selectedRegion.value != null) "Area ✓" else "Area"
       textSize = 11.5f
+      minWidth = 0
+      minimumWidth = 0
+      minHeight = 0
+      minimumHeight = 0
       setTextColor(Color.WHITE)
       background = GradientDrawable().apply {
-        setColor(Color.parseColor("#475569"))
-        cornerRadius = 24f
+        setColor(Color.parseColor("#334155"))
+        cornerRadius = dp(16).toFloat()
       }
-      setPadding(18, 6, 18, 6)
+      setPadding(dp(10), dp(5), dp(10), dp(5))
       setOnClickListener { showRegionPickerOverlay() }
     }
 
     val btnSnap = Button(this).apply {
       text = "Snap"
       textSize = 11.5f
+      minWidth = 0
+      minimumWidth = 0
+      minHeight = 0
+      minimumHeight = 0
       setTextColor(Color.WHITE)
       background = GradientDrawable().apply {
-        setColor(Color.parseColor("#2563EB"))
-        cornerRadius = 24f
+        setColor(Color.parseColor("#0078D4"))
+        cornerRadius = dp(16).toFloat()
       }
-      setPadding(20, 6, 20, 6)
+      setPadding(dp(11), dp(5), dp(11), dp(5))
       setOnClickListener { captureCurrentScreen() }
     }
 
@@ -373,40 +390,52 @@ class FloatingCaptureService : Service() {
     btnAuto = Button(this).apply {
       text = "Auto $secLabel"
       textSize = 11.5f
+      minWidth = 0
+      minimumWidth = 0
+      minHeight = 0
+      minimumHeight = 0
       setTextColor(Color.WHITE)
       background = GradientDrawable().apply {
         setColor(Color.parseColor("#0F766E"))
-        cornerRadius = 24f
+        cornerRadius = dp(16).toFloat()
       }
-      setPadding(18, 6, 18, 6)
+      setPadding(dp(10), dp(5), dp(10), dp(5))
       setOnClickListener { toggleAutoCapture() }
     }
 
     btnDone = Button(this).apply {
       text = "OCR (${CaptureRepository.pages.value.size})"
       textSize = 11.5f
+      minWidth = 0
+      minimumWidth = 0
+      minHeight = 0
+      minimumHeight = 0
       setTextColor(Color.WHITE)
       background = GradientDrawable().apply {
         setColor(Color.parseColor("#16A34A"))
-        cornerRadius = 24f
+        cornerRadius = dp(16).toFloat()
       }
-      setPadding(20, 6, 20, 6)
+      setPadding(dp(11), dp(5), dp(11), dp(5))
       setOnClickListener { finishAndRunOcr() }
     }
 
     val btnClose = Button(this).apply {
       text = "✕"
-      textSize = 11.5f
+      textSize = 12f
+      minWidth = 0
+      minimumWidth = 0
+      minHeight = 0
+      minimumHeight = 0
       setTextColor(Color.parseColor("#FCA5A5"))
       setBackgroundColor(Color.TRANSPARENT)
-      setPadding(12, 6, 12, 6)
+      setPadding(dp(8), dp(5), dp(8), dp(5))
       setOnClickListener { stopSelf() }
     }
 
     val spaceLp = LinearLayout.LayoutParams(
       LinearLayout.LayoutParams.WRAP_CONTENT,
       LinearLayout.LayoutParams.WRAP_CONTENT
-    ).apply { marginStart = 8 }
+    ).apply { marginStart = dp(5) }
 
     container.addView(dragHandle)
     container.addView(btnArea)
@@ -450,9 +479,13 @@ class FloatingCaptureService : Service() {
       WindowManager.LayoutParams.MATCH_PARENT,
       WindowManager.LayoutParams.MATCH_PARENT,
       overlayWindowType(),
-      WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+      WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
       PixelFormat.TRANSLUCENT
-    )
+    ).apply {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+      }
+    }
 
     val root = FrameLayout(this)
     var selRect: RectF? = CaptureRepository.selectedRegion.value?.let {
@@ -719,7 +752,7 @@ class FloatingCaptureService : Service() {
         val timeoutRunnable = Runnable {
           if (pendingFrameAction != null) {
             pendingFrameAction = null
-            // Static screen (e.g. Android 14 single-app projection): use latest cached passive snapshot cleanly
+            // Static screen (no surface redraw in progress): use latest cached snapshot cleanly
             val fallback = synchronized(fallbackLock) {
               latestFallbackBitmap?.let { if (!it.isRecycled) it.copy(Bitmap.Config.ARGB_8888, false) else null }
             }
@@ -730,15 +763,26 @@ class FloatingCaptureService : Service() {
           worker.removeCallbacks(timeoutRunnable)
           handler.post { handleCapturedFrame(decoded, fv, silentIfDuplicate, onResult) }
         }
-        worker.postDelayed(timeoutRunnable, 160L)
+        worker.postDelayed(timeoutRunnable, 220L)
       }
-    }, 90L)
+    }, 120L)
   }
 
   private fun finishAndRunOcr() {
     autoRunning = false
     pendingFrameAction = null
     handler.removeCallbacksAndMessages(null)
+    if (CaptureRepository.pages.value.isEmpty()) {
+      // Allow 1-tap instant screen capture + OCR even if user skipped pressing 'Snap' first
+      captureCurrentScreen(silentIfDuplicate = false) {
+        launchMainAndRunOcr()
+      }
+      return
+    }
+    launchMainAndRunOcr()
+  }
+
+  private fun launchMainAndRunOcr() {
     CaptureRepository.requestBatchOcrFromOverlay()
     val launch = Intent(this, MainActivity::class.java).apply {
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)

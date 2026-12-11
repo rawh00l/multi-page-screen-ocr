@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   const THEME_KEY = "mlpocr_theme";
   const root = document.documentElement;
   const themeBtn = document.getElementById("btnTheme");
@@ -99,18 +99,18 @@
     const linkEl = recEl.querySelector("[data-rec-link]");
 
     if (isAndroid && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.7.2 (ARM64)";
+      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.7.3 (ARM64)";
       subEl.textContent =
         "Obsidian Fluent UI, floating capture bubble over any reader app, area crop, ML Kit offline print OCR, and AI Vision (7.7 MB APK).";
       linkEl.href =
-        "https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.2/MultiPageScreenOCR-arm64-v8a.apk";
+        "https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.3/MultiPageScreenOCR-arm64-v8a.apk";
       linkEl.textContent = "Download APK (7.7 MB)";
     } else if (isWin && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for your Windows PC — MLPocr v1.7.2 Desktop";
+      titleEl.textContent = "Recommended for your Windows PC — MLPocr v1.7.3 Desktop";
       subEl.textContent =
         "Obsidian Fluent UI, auto-slide multi-page screen capture, region selection, animated OCR progress, PDF queue, and AI Vision.";
       linkEl.href =
-        "https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.2/Multi-Page-Screen-OCR-win.zip";
+        "https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.3/Multi-Page-Screen-OCR-win.zip";
       linkEl.textContent = "Download Windows ZIP";
     }
   }

@@ -19,7 +19,7 @@ $scriptText = Get-Content -Raw -Path $multiPagePath
 if ($scriptText -match '(?s)\[xml\]\$xaml\s*=\s*@[''"]\r?\n(.*?)\r?\n[''"]@') {
     [xml]$parsedXaml = $Matches[1]
     $wpfWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $parsedXaml))
-    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnMenu") -or -not $wpfWin.FindName("BtnTheme") -or -not $wpfWin.FindName("BtnClearText") -or -not $wpfWin.FindName("BtnLoadPdf") -or -not $wpfWin.FindName("CmbOcrEngine") -or -not $wpfWin.FindName("BtnSetupVision") -or -not $wpfWin.FindName("PanelUpdateBanner") -or -not $wpfWin.FindName("MenuUpdateNotify") -or -not $wpfWin.FindName("ChkBoostInk") -or -not $wpfWin.FindName("ChkIncludeHeaders") -or -not $wpfWin.FindName("ChkMathLatex") -or -not $wpfWin.FindName("PanelQueuePreview") -or -not $wpfWin.FindName("PbOcrProgress")) {
+    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnMenu") -or -not $wpfWin.FindName("BtnTheme") -or -not $wpfWin.FindName("BtnClearText") -or -not $wpfWin.FindName("BtnLoadPdf") -or -not $wpfWin.FindName("CmbOcrEngine") -or -not $wpfWin.FindName("BtnSetupVision") -or -not $wpfWin.FindName("PanelUpdateBanner") -or -not $wpfWin.FindName("MenuUpdateNotify") -or -not $wpfWin.FindName("ChkBoostInk") -or -not $wpfWin.FindName("ChkIncludeHeaders") -or -not $wpfWin.FindName("ChkMathLatex") -or -not $wpfWin.FindName("BtnSaveQueuePng") -or -not $wpfWin.FindName("BtnSaveQueuePdf") -or -not $wpfWin.FindName("PanelQueuePreview") -or -not $wpfWin.FindName("PbOcrProgress")) {
         throw "Missing expected WPF controls."
     }
     $wpfWin.Close()
@@ -219,6 +219,27 @@ if (-not (Test-LikelyMathOrMatrixContent -Text $brokenMatrix)) {
 }
 if (Test-LikelyMathOrMatrixContent -Text "1. Multi page OCR test`n2. Second line output") {
     throw "Test-LikelyMathOrMatrixContent false-triggered on normal text."
+}
+
+# 12. Verify Windows multi-page PDF exporter (Export-BitmapsToPdf)
+$pdfBmp1 = New-Object System.Drawing.Bitmap(200, 120)
+$pdfBmp2 = New-Object System.Drawing.Bitmap(200, 160)
+$pdfTmp = Join-Path $env:TEMP ("mlpocr_test_" + [Guid]::NewGuid().ToString("N") + ".pdf")
+try {
+    Export-BitmapsToPdf -Bitmaps @($pdfBmp1, $pdfBmp2) -OutputPath $pdfTmp
+    if (-not (Test-Path $pdfTmp) -or (Get-Item $pdfTmp).Length -lt 500) {
+        throw "Export-BitmapsToPdf did not create a valid non-empty PDF."
+    }
+    $hdrBytes = New-Object byte[] 4
+    $fsRead = [System.IO.File]::OpenRead($pdfTmp)
+    try { $null = $fsRead.Read($hdrBytes, 0, 4) } finally { $fsRead.Dispose() }
+    if ([System.Text.Encoding]::ASCII.GetString($hdrBytes) -ne "%PDF") {
+        throw "Export-BitmapsToPdf file missing %PDF signature."
+    }
+} finally {
+    $pdfBmp1.Dispose()
+    $pdfBmp2.Dispose()
+    if (Test-Path $pdfTmp) { Remove-Item $pdfTmp -Force }
 }
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

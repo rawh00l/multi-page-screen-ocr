@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.multipagescreenocr.BuildConfig
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 enum class AppThemeMode(val label: String) {
@@ -78,6 +80,7 @@ data class OcrUiState(
   val autoResetQueue: Boolean = true,
   val appendOutput: Boolean = false,
   val mathLatex: Boolean = false,
+  val savePngs: Boolean = false,
   val autoIntervalMs: Long = 2000L,
   val maxAutoPages: Int = 15,
   val themeMode: AppThemeMode = AppThemeMode.AUTO,
@@ -101,7 +104,8 @@ private data class CoreFlags(
   val skipDuplicates: Boolean,
   val autoResetQueue: Boolean,
   val appendOutput: Boolean,
-  val mathLatex: Boolean
+  val mathLatex: Boolean,
+  val savePngs: Boolean
 )
 
 private data class VisionPrefs(
@@ -143,6 +147,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private val _autoResetQueue = MutableStateFlow(true)
   private val _appendOutput = MutableStateFlow(false)
   private val _mathLatex = MutableStateFlow(prefs.getBoolean("math_latex", false))
+  private val _savePngs = MutableStateFlow(prefs.getBoolean("save_pngs", false))
   private val _autoIntervalMs = MutableStateFlow(2000L)
   private val _maxAutoPages = MutableStateFlow(15)
   private val _themeMode = MutableStateFlow(
@@ -192,7 +197,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   }
 
   private val coreFlagsFlow = combine(
-    listOf(_upscale2x, _boostInk, _includePageHeaders, _stripWatermarks, _skipDuplicates, _autoResetQueue, _appendOutput, _mathLatex)
+    listOf(_upscale2x, _boostInk, _includePageHeaders, _stripWatermarks, _skipDuplicates, _autoResetQueue, _appendOutput, _mathLatex, _savePngs)
   ) { arr ->
     CoreFlags(
       upscale2x = arr[0],
@@ -202,7 +207,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       skipDuplicates = arr[4],
       autoResetQueue = arr[5],
       appendOutput = arr[6],
-      mathLatex = arr[7]
+      mathLatex = arr[7],
+      savePngs = arr[8]
     )
   }
 
@@ -276,6 +282,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       autoResetQueue = flags.autoResetQueue,
       appendOutput = flags.appendOutput,
       mathLatex = flags.mathLatex,
+      savePngs = flags.savePngs,
       autoIntervalMs = cap[0] as Long,
       maxAutoPages = cap[1] as Int,
       themeMode = cap[2] as AppThemeMode,
@@ -307,6 +314,10 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     if (enabled && _ocrMode.value == OcrEngineMode.STANDARD_PRINT) {
       setOcrMode(OcrEngineMode.AI_VISION)
     }
+  }
+  fun setSavePngs(enabled: Boolean) {
+    _savePngs.value = enabled
+    prefs.edit().putBoolean("save_pngs", enabled).apply()
   }
   fun setStripWatermarks(enabled: Boolean) { _stripWatermarks.value = enabled }
   fun setSkipDuplicates(enabled: Boolean) { _skipDuplicates.value = enabled }
@@ -461,6 +472,34 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     _outputText.value = ""
     _progressText.value = ""
     _statusText.value = "Session reset. Ready for new pages!"
+  }
+
+  fun saveQueueAsPngs(context: Context) {
+    val pages = CaptureRepository.pages.value
+    if (pages.isEmpty()) return
+    viewModelScope.launch {
+      _statusText.value = "Saving ${pages.size} PNG file(s)..."
+      val count = runCatching { OcrEngineCore.savePagesAsPngToGallery(context, pages) }.getOrDefault(0)
+      val msg = if (count > 0) "Saved $count PNG(s) to Pictures/MLPocr" else "Could not save PNG images."
+      _statusText.value = msg
+      runCatching { Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
+    }
+  }
+
+  fun saveQueueAsPdfToUri(context: Context, uri: Uri) {
+    val pages = CaptureRepository.pages.value
+    if (pages.isEmpty()) return
+    viewModelScope.launch {
+      _statusText.value = "Creating PDF (${pages.size} page(s))..."
+      val ok = runCatching {
+        context.contentResolver.openOutputStream(uri)?.use { os ->
+          OcrEngineCore.savePagesToPdf(pages, os)
+        } ?: false
+      }.getOrDefault(false)
+      val msg = if (ok) "Saved ${pages.size}-page PDF cleanly!" else "Could not create PDF file."
+      _statusText.value = msg
+      runCatching { Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
+    }
   }
 
   fun checkForUpdates() {
@@ -683,13 +722,20 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     _outputText.value = finalOutput
 
     val mathDetected = mode == OcrEngineMode.STANDARD_PRINT && finalOutput.isNotBlank() && OcrEngineCore.looksLikeMathOrMatrix(newCombined)
+    var savedPngCount = 0
+    if (_savePngs.value && pages.isNotEmpty()) {
+      savedPngCount = runCatching { OcrEngineCore.savePagesAsPngToGallery(context, pages) }.getOrDefault(0)
+    }
     if (_autoResetQueue.value && !mathDetected) {
       CaptureRepository.clearPages()
     }
 
     if (finalOutput.isNotBlank()) {
-      copyToClipboard(context, finalOutput)
-      _statusText.value = "Done! Extracted ${pages.size} page(s) & copied to Clipboard."
+      withContext(Dispatchers.Main) {
+        copyToClipboard(context, finalOutput)
+      }
+      val pngNote = if (savedPngCount > 0) " • Saved $savedPngCount PNGs" else ""
+      _statusText.value = "Done! Extracted ${pages.size} page(s) & copied to Clipboard$pngNote."
       if (mathDetected) {
         _friendlyAlert.value = FriendlyAlertState(
           title = "Math / Matrix Detected",
@@ -726,8 +772,11 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
   fun copyToClipboard(context: Context, text: String = _outputText.value) {
     if (text.isBlank()) return
-    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    cm.setPrimaryClip(ClipData.newPlainText("Extracted OCR Text", text))
+    runCatching {
+      val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+      cm.setPrimaryClip(ClipData.newPlainText("Extracted OCR Text", text))
+      Toast.makeText(context, "Copied ${text.length} chars to Clipboard!", Toast.LENGTH_SHORT).show()
+    }
     _statusText.value = "Copied all extracted text to Clipboard!"
   }
 }

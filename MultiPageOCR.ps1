@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.7.2"
+$script:AppVersion = "1.7.3"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $script:PendingUpdateRelease = $null
@@ -447,7 +447,11 @@ function Select-ScreenRegion {
             <CheckBox x:Name="ChkAutoResetQueue" Content="Auto-reset" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
             <CheckBox x:Name="ChkAppendMode" Content="Append" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
           </WrapPanel>
-          <Button x:Name="BtnOpenCaptures" Grid.Column="1" Content="Open captures/" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" VerticalAlignment="Center"/>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="BtnSaveQueuePng" Content="Save PNGs..." Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,0,6,0" ToolTip="Save all queued screenshots as PNG files"/>
+            <Button x:Name="BtnSaveQueuePdf" Content="Save PDF..." Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,0,6,0" ToolTip="Combine all queued screenshots into one multi-page PDF"/>
+            <Button x:Name="BtnOpenCaptures" Content="Open captures/" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12"/>
+          </StackPanel>
         </Grid>
       </StackPanel>
     </Border>
@@ -544,6 +548,8 @@ $ChkStripWatermarks = $window.FindName("ChkStripWatermarks")
 $ChkSavePngs      = $window.FindName("ChkSavePngs")
 $ChkAutoResetQueue = $window.FindName("ChkAutoResetQueue")
 $ChkAppendMode    = $window.FindName("ChkAppendMode")
+$BtnSaveQueuePng  = $window.FindName("BtnSaveQueuePng")
+$BtnSaveQueuePdf  = $window.FindName("BtnSaveQueuePdf")
 $BtnOpenCaptures  = $window.FindName("BtnOpenCaptures")
 $LblStats         = $window.FindName("LblStats")
 $TxtOut           = $window.FindName("TxtOut")
@@ -1436,6 +1442,50 @@ $BtnRunQueue.Add_Click({ Run-OcrOnQueue })
 $BtnClearQueue.Add_Click({
     Clear-QueueInternal
     $LblStatus.Text = "Queue cleared."
+})
+
+$BtnSaveQueuePng.Add_Click({
+    if ($script:Queue.Count -eq 0) {
+        [System.Windows.MessageBox]::Show($window, "Queue is empty! Capture or add screenshots first.", "Nothing to Save", "OK", "Information") | Out-Null
+        return
+    }
+    $fbd = New-Object System.Windows.Forms.FolderBrowserDialog
+    $fbd.Description = "Choose a folder to save $($script:Queue.Count) screenshot(s) as PNG"
+    $capDefault = Join-Path $PSScriptRoot "captures"
+    if (Test-Path $capDefault) { $fbd.SelectedPath = $capDefault }
+    if ($fbd.ShowDialog() -eq "OK") {
+        $subDir = Join-Path $fbd.SelectedPath ("mlpocr-pngs-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+        New-Item -ItemType Directory -Path $subDir -Force | Out-Null
+        for ($i = 0; $i -lt $script:Queue.Count; $i++) {
+            $item = $script:Queue[$i]
+            $safe = ($item.Label -replace "[^a-zA-Z0-9_-]", "_").Trim("_")
+            if ([string]::IsNullOrEmpty($safe)) { $safe = "page" }
+            if ($safe.Length -gt 48) { $safe = $safe.Substring(0, 48) }
+            $item.Bitmap.Save((Join-Path $subDir ("{0:D2}-{1}.png" -f ($i + 1), $safe)), [System.Drawing.Imaging.ImageFormat]::Png)
+        }
+        $LblStatus.Text = "Saved $($script:Queue.Count) PNG(s) to $subDir"
+    }
+    $fbd.Dispose()
+})
+
+$BtnSaveQueuePdf.Add_Click({
+    if ($script:Queue.Count -eq 0) {
+        [System.Windows.MessageBox]::Show($window, "Queue is empty! Capture or add screenshots first.", "Nothing to Save", "OK", "Information") | Out-Null
+        return
+    }
+    $sfd = New-Object System.Windows.Forms.SaveFileDialog
+    $sfd.Filter = "PDF Document (*.pdf)|*.pdf"
+    $sfd.FileName = "mlpocr-captures-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".pdf"
+    if ($sfd.ShowDialog() -eq "OK") {
+        try {
+            $bmps = @($script:Queue | ForEach-Object { $_.Bitmap })
+            Export-BitmapsToPdf -Bitmaps $bmps -OutputPath $sfd.FileName
+            $LblStatus.Text = "Saved $($bmps.Count)-page PDF: $($sfd.FileName)"
+        } catch {
+            [System.Windows.MessageBox]::Show($window, "Could not save PDF: $($_.Exception.Message)", "PDF Export Error", "OK", "Warning") | Out-Null
+        }
+    }
+    $sfd.Dispose()
 })
 
 $BtnOpenCaptures.Add_Click({

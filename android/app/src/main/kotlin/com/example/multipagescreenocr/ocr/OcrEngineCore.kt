@@ -1,5 +1,6 @@
 package com.example.multipagescreenocr.ocr
 
+import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -7,10 +8,13 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
+import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
@@ -19,6 +23,9 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStream
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -209,11 +216,51 @@ object OcrEngineCore {
     return out.joinToString("\n").trim()
   }
 
-  fun upscaleForOcr(bitmap: Bitmap, scale: Float = 2f, maxDim: Int = 3200): Bitmap {
-    val newW = (bitmap.width * scale).toInt()
-    val newH = (bitmap.height * scale).toInt()
-    if (newW <= bitmap.width || newW > maxDim || newH > maxDim) return bitmap
+  fun upscaleForOcr(bitmap: Bitmap, scale: Float = 2f, maxDim: Int = 3600): Bitmap {
+    val maxCurr = max(bitmap.width, bitmap.height)
+    if (maxCurr <= 0 || maxCurr >= maxDim) return bitmap
+    val effectiveScale = min(scale, maxDim.toFloat() / maxCurr.toFloat())
+    if (effectiveScale <= 1.05f) return bitmap
+    val newW = max(1, (bitmap.width * effectiveScale).toInt())
+    val newH = max(1, (bitmap.height * effectiveScale).toInt())
     return Bitmap.createScaledBitmap(bitmap, newW, newH, true)
+  }
+
+  fun isDarkBackgroundLuminance(bitmap: Bitmap): Boolean {
+    val w = max(1, bitmap.width)
+    val h = max(1, bitmap.height)
+    var sumLum = 0L
+    var samples = 0
+    val stepX = max(1, w / 16)
+    val stepY = max(1, h / 16)
+    var y = stepY / 2
+    while (y < h) {
+      var x = stepX / 2
+      while (x < w) {
+        val p = bitmap.getPixel(x, y)
+        val lum = (299 * Color.red(p) + 587 * Color.green(p) + 114 * Color.blue(p)) / 1000
+        sumLum += lum
+        samples++
+        x += stepX
+      }
+      y += stepY
+    }
+    return samples > 0 && (sumLum / samples) < 105L
+  }
+
+  fun invertBitmapForLightOcr(bitmap: Bitmap): Bitmap {
+    val w = bitmap.width
+    val h = bitmap.height
+    val total = w * h
+    val px = IntArray(total)
+    bitmap.getPixels(px, 0, w, 0, 0, w, h)
+    for (i in 0 until total) {
+      val c = px[i]
+      px[i] = (0xFF shl 24) or ((255 - Color.red(c)) shl 16) or ((255 - Color.green(c)) shl 8) or (255 - Color.blue(c))
+    }
+    return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+      setPixels(px, 0, w, 0, 0, w, h)
+    }
   }
 
   fun cropBitmapToRegion(bitmap: Bitmap, region: NormalizedRegion?): Bitmap {
@@ -320,8 +367,9 @@ object OcrEngineCore {
     boostInk: Boolean = false
   ): String =
     withContext(Dispatchers.Default) {
-      val boosted = if (boostInk) enhanceNoteContrast(bitmap) else bitmap
-      val target = if (upscale2x) upscaleForOcr(boosted, maxDim = 2800) else boosted
+      val lightAdapted = if (isDarkBackgroundLuminance(bitmap)) invertBitmapForLightOcr(bitmap) else bitmap
+      val boosted = if (boostInk) enhanceNoteContrast(lightAdapted) else lightAdapted
+      val target = if (upscale2x) upscaleForOcr(boosted, scale = 2f, maxDim = 3600) else boosted
       try {
         val recognizer = getSharedClient()
         val image = InputImage.fromBitmap(target, 0)
@@ -331,7 +379,76 @@ object OcrEngineCore {
         normalizeMathGlitches(rawText)
       } finally {
         if (target !== boosted) target.recycle()
-        if (boosted !== bitmap) boosted.recycle()
+        if (boosted !== lightAdapted) boosted.recycle()
+        if (lightAdapted !== bitmap) lightAdapted.recycle()
+      }
+    }
+
+  suspend fun savePagesAsPngToGallery(context: Context, pages: List<CapturedPage>): Int =
+    withContext(Dispatchers.IO) {
+      if (pages.isEmpty()) return@withContext 0
+      val stamp = System.currentTimeMillis() / 1000L
+      var savedCount = 0
+      pages.forEachIndexed { idx, page ->
+        if (page.bitmap.isRecycled) return@forEachIndexed
+        val safeBase = page.label.replace(Regex("""[^a-zA-Z0-9_-]"""), "_").trim('_').ifEmpty { "capture" }.take(36)
+        val fileName = "MLPocr_${stamp}_${String.format("%02d", idx + 1)}_$safeBase.png"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+          val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/MLPocr")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+          }
+          val resolver = context.contentResolver
+          val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@forEachIndexed
+          try {
+            resolver.openOutputStream(uri)?.use { os ->
+              page.bitmap.compress(Bitmap.CompressFormat.PNG, 100, os)
+            }
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            savedCount++
+          } catch (_: Throwable) {
+            runCatching { resolver.delete(uri, null, null) }
+          }
+        } else {
+          val baseDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: context.filesDir
+          val outDir = File(baseDir, "MLPocr").apply { mkdirs() }
+          runCatching {
+            FileOutputStream(File(outDir, fileName)).use { os ->
+              page.bitmap.compress(Bitmap.CompressFormat.PNG, 100, os)
+            }
+            savedCount++
+          }
+        }
+      }
+      savedCount
+    }
+
+  suspend fun savePagesToPdf(pages: List<CapturedPage>, outputStream: OutputStream): Boolean =
+    withContext(Dispatchers.IO) {
+      val valid = pages.filter { !it.bitmap.isRecycled }
+      if (valid.isEmpty()) return@withContext false
+      val doc = PdfDocument()
+      try {
+        valid.forEachIndexed { idx, page ->
+          val src = page.bitmap
+          val maxW = 1240
+          val scale = if (src.width > maxW) maxW.toFloat() / max(1, src.width).toFloat() else 1f
+          val pageW = max(1, (src.width * scale).toInt())
+          val pageH = max(1, (src.height * scale).toInt())
+          val info = PdfDocument.PageInfo.Builder(pageW, pageH, idx + 1).create()
+          val pdfPage = doc.startPage(info)
+          val destRect = android.graphics.Rect(0, 0, pageW, pageH)
+          pdfPage.canvas.drawBitmap(src, null, destRect, null)
+          doc.finishPage(pdfPage)
+        }
+        doc.writeTo(outputStream)
+        true
+      } finally {
+        doc.close()
       }
     }
 

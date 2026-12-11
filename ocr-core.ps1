@@ -668,6 +668,62 @@ function Convert-PdfToBitmaps {
     return $results
 }
 
+function Export-BitmapsToPdf {
+    param(
+        [Parameter(Mandatory)][System.Drawing.Bitmap[]]$Bitmaps,
+        [Parameter(Mandatory)][string]$OutputPath
+    )
+    if ($Bitmaps.Count -eq 0) { throw "No images provided for PDF export." }
+    $pdfPrinter = [System.Drawing.Printing.PrinterSettings]::InstalledPrinters | Where-Object { $_ -eq "Microsoft Print to PDF" } | Select-Object -First 1
+    if (-not $pdfPrinter) {
+        throw "Windows 'Microsoft Print to PDF' printer is not enabled on this PC."
+    }
+
+    $pd = New-Object System.Drawing.Printing.PrintDocument
+    $pd.PrinterSettings.PrinterName = $pdfPrinter
+    $pd.PrinterSettings.PrintToFile = $true
+    $pd.PrinterSettings.PrintFileName = $OutputPath
+    $pd.PrintController = New-Object System.Drawing.Printing.StandardPrintController
+    $pd.DefaultPageSettings.Margins = New-Object System.Drawing.Printing.Margins(25, 25, 25, 25)
+
+    $state = @{ Index = 0; Pages = $Bitmaps }
+    $pd.add_QueryPageSettings({
+        param($sender, $e)
+        $i = $state.Index
+        if ($i -lt $state.Pages.Count) {
+            $b = $state.Pages[$i]
+            $e.PageSettings.Landscape = ($b.Width -gt $b.Height)
+        }
+    }.GetNewClosure())
+
+    $pd.add_PrintPage({
+        param($sender, $e)
+        $i = $state.Index
+        if ($i -lt $state.Pages.Count) {
+            $bmp = $state.Pages[$i]
+            $bounds = $e.MarginBounds
+            $ratio = [Math]::Min($bounds.Width / [double][Math]::Max(1, $bmp.Width), $bounds.Height / [double][Math]::Max(1, $bmp.Height))
+            $drawW = [Math]::Max(1, [int]($bmp.Width * $ratio))
+            $drawH = [Math]::Max(1, [int]($bmp.Height * $ratio))
+            $drawX = $bounds.Left + [int](($bounds.Width - $drawW) / 2)
+            $drawY = $bounds.Top + [int](($bounds.Height - $drawH) / 2)
+            $e.Graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            $e.Graphics.DrawImage($bmp, $drawX, $drawY, $drawW, $drawH)
+            $state.Index = $i + 1
+            $e.HasMorePages = ($state.Index -lt $state.Pages.Count)
+        } else {
+            $e.HasMorePages = $false
+        }
+    }.GetNewClosure())
+
+    try {
+        $pd.Print()
+    } finally {
+        $pd.Dispose()
+    }
+}
+
+
 function Format-FriendlyOcrError {
     param([string]$RawMessage)
     if ([string]::IsNullOrWhiteSpace($RawMessage)) {

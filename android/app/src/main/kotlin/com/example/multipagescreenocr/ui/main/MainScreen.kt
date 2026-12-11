@@ -124,6 +124,8 @@ fun MainScreen(
   LaunchedEffect(triggerFromOverlay) {
     if (triggerFromOverlay) {
       CaptureRepository.consumeBatchOcrTrigger()
+      // Give MainActivity 160ms to gain window focus after overlay launch so Android 10+ ClipboardManager succeeds
+      kotlinx.coroutines.delay(160L)
       viewModel.runBatchOcr(context)
     }
   }
@@ -149,6 +151,14 @@ fun MainScreen(
           os.write(uiState.outputText.toByteArray(Charsets.UTF_8))
         }
       }
+    }
+  }
+
+  val savePdfLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.CreateDocument("application/pdf")
+  ) { uri ->
+    if (uri != null) {
+      viewModel.saveQueueAsPdfToUri(context, uri)
     }
   }
 
@@ -610,6 +620,9 @@ fun MainScreen(
             Spacer(modifier = Modifier.width(6.dp))
             Checkbox(checked = uiState.mathLatex, onCheckedChange = viewModel::setMathLatex)
             Text("LaTeX Math", fontSize = 12.5.sp, color = textPrimary)
+            Spacer(modifier = Modifier.width(6.dp))
+            Checkbox(checked = uiState.savePngs, onCheckedChange = viewModel::setSavePngs)
+            Text("Save PNGs", fontSize = 12.5.sp, color = textPrimary)
           }
 
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -629,6 +642,29 @@ fun MainScreen(
               shape = RoundedCornerShape(999.dp)
             ) {
               Text("Clear Queue", color = textPrimary)
+            }
+          }
+
+          if (uiState.pages.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+              OutlinedButton(
+                onClick = { viewModel.saveQueueAsPngs(context) },
+                enabled = !uiState.isProcessing,
+                modifier = Modifier.weight(1f),
+                border = BorderStroke(1.dp, borderColor),
+                shape = RoundedCornerShape(999.dp)
+              ) {
+                Text("Save PNGs", color = textPrimary, fontSize = 12.5.sp)
+              }
+              OutlinedButton(
+                onClick = { savePdfLauncher.launch("mlpocr-captures.pdf") },
+                enabled = !uiState.isProcessing,
+                modifier = Modifier.weight(1f),
+                border = BorderStroke(1.dp, borderColor),
+                shape = RoundedCornerShape(999.dp)
+              ) {
+                Text("Save PDF", color = textPrimary, fontSize = 12.5.sp)
+              }
             }
           }
         }
