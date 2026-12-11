@@ -105,8 +105,17 @@ class OcrEngineCoreTest {
   fun buildOcrPrompt_supportsUnicodeAndLatexMathModes() {
     val unicodePrompt = VisionOcrEngine.buildOcrPrompt(MathFormat.UNICODE)
     val latexPrompt = VisionOcrEngine.buildOcrPrompt(MathFormat.LATEX)
-    assertTrue(unicodePrompt.contains("matrices") && unicodePrompt.contains("⎡"))
+    assertTrue(unicodePrompt.contains("matrices") && unicodePrompt.contains("NEVER use LaTeX") && unicodePrompt.contains("⎡"))
     assertTrue(latexPrompt.contains("\\begin{bmatrix}") && latexPrompt.contains("$$"))
+  }
+
+  @Test
+  fun convertLatexMathToUnicode_expandsMatrixAndStripsDollars() {
+    val raw = "If \$A = \\begin{bmatrix} 3 & -4 & 7 \\\\ 0 & -2 & 5 \\\\ 0 & 0 & 6 \\end{bmatrix}\$, value is:\n(B) \$-36\$"
+    val out = VisionOcrEngine.convertLatexMathToUnicode(raw)
+    assertFalse(out.contains("$"))
+    assertFalse(out.contains("\\begin"))
+    assertTrue(out.contains("⎡") && out.contains("⎣") && out.contains("-36"))
   }
 
   @Test

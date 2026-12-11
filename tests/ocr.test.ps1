@@ -205,8 +205,13 @@ if ($mainText -notmatch 'BtnVSave.*IsDefault="True"') {
 # 11. Verify Math prompts, matrix spacing preservation, +- -> ± cleanup, and offline math detection
 $unicodePrompt = Get-VisionOcrPrompt -MathFormat "unicode"
 $latexPrompt = Get-VisionOcrPrompt -MathFormat "latex"
-if ($unicodePrompt -notmatch "matrices" -or $latexPrompt -notmatch "\\begin\{bmatrix\}") {
+if ($unicodePrompt -notmatch "matrices" -or $unicodePrompt -notmatch "NEVER use LaTeX" -or $latexPrompt -notmatch "\\begin\{bmatrix\}") {
     throw "Get-VisionOcrPrompt missing expected matrix / LaTeX instructions."
+}
+$residualLatex = 'If $A = \begin{bmatrix} 3 & -4 & 7 \\ 0 & -2 & 5 \\ 0 & 0 & 6 \end{bmatrix}$, then:' + "`n(B) `$-36`$"
+$convertedMath = Convert-LatexMathToUnicode -Text $residualLatex
+if ($convertedMath -match '\$' -or $convertedMath -match '\\begin' -or $convertedMath -notmatch '-36' -or $convertedMath -notmatch ([char]0x23A1)) {
+    throw "Convert-LatexMathToUnicode failed on matrix/dollar cleanup: [$convertedMath]"
 }
 $matrixSample = ([char]0x23A1) + " x" + ([char]0x00B2) + " - 1    4 " + ([char]0x23A4) + "`nx = +-2"
 $matrixCleaned = Clean-ExtractedText -Text $matrixSample

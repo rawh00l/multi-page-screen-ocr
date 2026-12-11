@@ -2,6 +2,12 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.7.4] - 2026-12-12
+### Fixed & Improved
+- **Strict Pure-Unicode Matrix & Math Output (Web, Windows & Android):**
+  - Updated default AI Vision prompt (`LaTeX Math` unchecked) to explicitly forbid `$` delimiters and `\begin{bmatrix}` syntax, enforcing aligned multi-line `⎡ ... ⎤ / ⎢ ... ⎥ / ⎣ ... ⎦` output directly.
+  - Added automatic `Convert-LatexMathToUnicode` / `convertLatexMathToUnicode` safety post-processing whenever `LaTeX Math` is unchecked, converting any residual `$...$` or `\begin{bmatrix}...\end{bmatrix}` blocks into crisp column-aligned Unicode matrices cleanly.
+
 ## [1.7.3] - 2026-12-12
 ### Added & Improved
 - **Mobile Screen Capture, Dark-Mode OCR & Clipboard Overhaul (`FloatingCaptureService.kt`, `OcrEngineCore.kt`, `MainScreenViewModel.kt`):**

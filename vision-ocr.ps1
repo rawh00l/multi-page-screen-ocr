@@ -132,7 +132,112 @@ function Get-VisionOcrPrompt {
     if ($MathFormat -eq "latex") {
         return 'Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim, preserving line breaks and MCQ options cleanly. Format ALL mathematical expressions, powers, fractions, roots, integrals, and matrices using clean standard LaTeX ($...$ inline and $$...$$ for display equations/matrices with \begin{bmatrix}...\end{bmatrix}, \frac{...}{...}, \pm, etc.) so it can be pasted directly into Microsoft Word, Notion, or Overleaf. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.'
     }
-    return 'Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. For mathematical expressions, use crisp Unicode symbols and superscripts/subscripts (e.g., x², x₁, ±, √, ∫, ∑, ≤, ≥, ≠, ÷, ×, →, θ, π); for matrices and determinants, align rows cleanly using Unicode box brackets (⎡ ... ⎤, ⎢ ... ⎥, ⎣ ... ⎦) or parentheses/bars so the 2D layout matches the image. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.'
+    return 'Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. NEVER use LaTeX syntax, $ dollar signs, \begin{bmatrix}, \frac, or backslash commands — output ONLY pure plain Unicode text (e.g., write x², -36, |A|, ±, √, ∫, ∑, ≤, ≥, ≠, ÷, ×). For matrices and determinants, draw aligned multi-line Unicode box brackets (⎡ ... ⎤ / ⎢ ... ⎥ / ⎣ ... ⎦, or | ... | for determinants) with each row on its own line. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.'
+}
+
+function Convert-LatexMathToUnicode {
+    param([string]$Text)
+    if ([string]::IsNullOrWhiteSpace($Text)) { return "" }
+    $s = $Text
+
+    $formatInlineTokens = {
+        param([string]$expr)
+        $r = $expr
+        $r = [regex]::Replace($r, '\\frac\{([A-Za-z0-9]+)\}\{([A-Za-z0-9]+)\}', '$1/$2')
+        $r = [regex]::Replace($r, '\\frac\{([^{}]+)\}\{([^{}]+)\}', '($1)/($2)')
+        $r = [regex]::Replace($r, '\\sqrt\{([^{}]+)\}', ([char]0x221A + '($1)'))
+        $r = $r -replace '\\pm\b', [char]0x00B1
+        $r = $r -replace '\\mp\b', [char]0x2213
+        $r = $r -replace '\\times\b', [char]0x00D7
+        $r = $r -replace '\\div\b', [char]0x00F7
+        $r = $r -replace '\\cdot\b', [char]0x00B7
+        $r = $r -replace '\\leq?\b', [char]0x2264
+        $r = $r -replace '\\geq?\b', [char]0x2265
+        $r = $r -replace '\\neq?\b', [char]0x2260
+        $r = $r -replace '\\approx\b', [char]0x2248
+        $r = $r -replace '\\rightarrow\b|\\to\b', [char]0x2192
+        $r = $r -replace '\\Rightarrow\b', [char]0x21D2
+        $r = $r -replace '\\infty\b', [char]0x221E
+        $r = $r -replace '\\int\b', [char]0x222B
+        $r = $r -replace '\\sum\b', [char]0x2211
+        $r = $r -replace '\\prod\b', [char]0x220F
+        $r = $r -replace '\\pi\b', [char]0x03C0
+        $r = $r -replace '\\theta\b', [char]0x03B8
+        $r = $r -replace '\\alpha\b', [char]0x03B1
+        $r = $r -replace '\\beta\b', [char]0x03B2
+        $r = $r -replace '\\Delta\b', [char]0x0394
+        $r = $r -replace '\^\{-1\}', ([string][char]0x207B + [char]0x00B9)
+        $r = $r -replace '\^\{?0\}?', [char]0x2070
+        $r = $r -replace '\^\{?1\}?', [char]0x00B9
+        $r = $r -replace '\^\{?2\}?', [char]0x00B2
+        $r = $r -replace '\^\{?3\}?', [char]0x00B3
+        $r = $r -replace '_\{?0\}?', [char]0x2080
+        $r = $r -replace '_\{?1\}?', [char]0x2081
+        $r = $r -replace '_\{?2\}?', [char]0x2082
+        $r = $r -replace '_\{?3\}?', [char]0x2083
+        return $r
+    }
+
+    # 1. Strip balanced $ / $$ math wrappers first so $A = \begin{bmatrix}...\end{bmatrix}$ won't leave orphaned $
+    $s = [regex]::Replace($s, '(?s)\$\$([^$]{1,1200}?)\$\$', '$1')
+    $s = [regex]::Replace($s, '\$([^$\r\n]{1,300}?)\$', '$1')
+    $s = [regex]::Replace($s, '(?s)\$([^$]{1,600}?\\end\{[^}]+\}[^$\r\n]*)\$', '$1')
+
+    # 2. Expand \begin{bmatrix|pmatrix|vmatrix} blocks into aligned multi-line Unicode matrices
+    $matPattern = '(?s)\\begin\{(bmatrix|pmatrix|vmatrix|Bmatrix|matrix)\}(.*?)\\end\{\1\}'
+    while ($s -match $matPattern) {
+        $m = [regex]::Match($s, $matPattern)
+        $kind = $m.Groups[1].Value
+        $body = $m.Groups[2].Value
+        $rawRows = @($body -split '\\\\' | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
+        $parsedRows = New-Object System.Collections.Generic.List[string[]]
+        $colCount = 0
+        foreach ($rr in $rawRows) {
+            $cells = @($rr -split '&' | ForEach-Object { (& $formatInlineTokens $_.Trim()).Trim() })
+            if ($cells.Count -gt $colCount) { $colCount = $cells.Count }
+            $parsedRows.Add([string[]]$cells)
+        }
+        $widths = New-Object int[] $colCount
+        foreach ($cells in $parsedRows) {
+            for ($c = 0; $c -lt $cells.Count; $c++) {
+                if ($cells[$c].Length -gt $widths[$c]) { $widths[$c] = $cells[$c].Length }
+            }
+        }
+        $lineStart = $s.LastIndexOf("`n", [Math]::Max(0, $m.Index - 1))
+        $colOffset = if ($lineStart -ge 0) { $m.Index - $lineStart - 1 } else { $m.Index }
+        $indent = ' ' * [Math]::Max(0, [Math]::Min(24, $colOffset))
+
+        $renderedLines = New-Object System.Collections.Generic.List[string]
+        $rowTotal = $parsedRows.Count
+        for ($r = 0; $r -lt $rowTotal; $r++) {
+            $cells = $parsedRows[$r]
+            $padded = @()
+            for ($c = 0; $c -lt $colCount; $c++) {
+                $val = if ($c -lt $cells.Count) { $cells[$c] } else { '' }
+                $padded += $val.PadLeft($widths[$c])
+            }
+            $inner = $padded -join '  '
+            $lBracket = '['; $rBracket = ']'
+            if ($kind -eq 'vmatrix') { $lBracket = '|'; $rBracket = '|' }
+            elseif ($kind -eq 'pmatrix') {
+                if ($rowTotal -eq 1) { $lBracket = '('; $rBracket = ')' }
+                elseif ($r -eq 0) { $lBracket = [string][char]0x239B; $rBracket = [string][char]0x239E }
+                elseif ($r -eq ($rowTotal - 1)) { $lBracket = [string][char]0x239D; $rBracket = [string][char]0x23A0 }
+                else { $lBracket = [string][char]0x239C; $rBracket = [string][char]0x239F }
+            } elseif ($rowTotal -gt 1) {
+                if ($r -eq 0) { $lBracket = [string][char]0x23A1; $rBracket = [string][char]0x23A4 }
+                elseif ($r -eq ($rowTotal - 1)) { $lBracket = [string][char]0x23A3; $rBracket = [string][char]0x23A6 }
+                else { $lBracket = [string][char]0x23A2; $rBracket = [string][char]0x23A5 }
+            }
+            $prefix = if ($r -eq 0) { '' } else { $indent }
+            $renderedLines.Add("$prefix$lBracket $inner $rBracket")
+        }
+        $rep = ($renderedLines -join "`n")
+        $s = $s.Substring(0, $m.Index) + $rep + $s.Substring($m.Index + $m.Length)
+    }
+
+    $s = & $formatInlineTokens $s
+    return $s.Trim()
 }
 
 # Optional AI Vision OCR helper (Google Gemini or Local Ollama / OpenAI-compatible)
@@ -201,7 +306,9 @@ function Invoke-VisionOcrOnBitmap {
             try {
                 $resp = Invoke-RestMethod -Uri $url -Method Post -ContentType "application/json" -Body $body -TimeoutSec 28
                 $script:_CachedVisionModel = $m
-                return (Get-GeminiResponseText -Resp $resp)
+                $rawText = Get-GeminiResponseText -Resp $resp
+                if ($MathFormat -ne "latex") { return (Convert-LatexMathToUnicode -Text $rawText) }
+                return $rawText
             } catch {
                 $lastErr = Read-HttpErrorMessage -Exception $_.Exception
                 if ($m -eq $script:_CachedVisionModel) { $script:_CachedVisionModel = "" }
@@ -212,7 +319,9 @@ function Invoke-VisionOcrOnBitmap {
                 try {
                     $vUrl = Get-GeminiVisionUrl -ApiKey $ApiKey -Model $vm -UseVertexExpress
                     $resp = Invoke-RestMethod -Uri $vUrl -Method Post -ContentType "application/json" -Body $body -TimeoutSec 28
-                    return (Get-GeminiResponseText -Resp $resp)
+                    $rawText = Get-GeminiResponseText -Resp $resp
+                    if ($MathFormat -ne "latex") { return (Convert-LatexMathToUnicode -Text $rawText) }
+                    return $rawText
                 } catch {
                     $lastErr = Read-HttpErrorMessage -Exception $_.Exception
                 }
@@ -237,7 +346,9 @@ function Invoke-VisionOcrOnBitmap {
     } | ConvertTo-Json -Depth 8 -Compress
     try {
         $resp = Invoke-RestMethod -Uri $ep -Method Post -Headers $headers -Body $body -TimeoutSec 60
-        return ([string]$resp.choices[0].message.content).Trim()
+        $rawText = ([string]$resp.choices[0].message.content).Trim()
+        if ($MathFormat -ne "latex") { return (Convert-LatexMathToUnicode -Text $rawText) }
+        return $rawText
     } catch {
         throw "Vision API failed: $(Read-HttpErrorMessage -Exception $_.Exception)"
     }

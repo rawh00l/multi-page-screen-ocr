@@ -25,13 +25,98 @@ enum class MathFormat {
 object VisionOcrEngine {
 
   private const val OCR_PROMPT_UNICODE =
-    "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. For mathematical expressions, use crisp Unicode symbols and superscripts/subscripts (e.g., x², x₁, ±, √, ∫, ∑, ≤, ≥, ≠, ÷, ×, →, θ, π); for matrices and determinants, align rows cleanly using Unicode box brackets (⎡ ... ⎤, ⎢ ... ⎥, ⎣ ... ⎦) or parentheses/bars so the 2D layout matches the image. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences."
+    "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. NEVER use LaTeX syntax, $ dollar signs, \\begin{bmatrix}, \\frac, or backslash commands — output ONLY pure plain Unicode text (e.g., write x², -36, |A|, ±, √, ∫, ∑, ≤, ≥, ≠, ÷, ×). For matrices and determinants, draw aligned multi-line Unicode box brackets (⎡ ... ⎤ / ⎢ ... ⎥ / ⎣ ... ⎦, or | ... | for determinants) with each row on its own line. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences."
 
   private const val OCR_PROMPT_LATEX =
     "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim, preserving line breaks and MCQ options cleanly. Format ALL mathematical expressions, powers, fractions, roots, integrals, and matrices using clean standard LaTeX (\$...\$ inline and \$\$...\$\$ for display equations/matrices with \\begin{bmatrix}...\\end{bmatrix}, \\frac{...}{...}, \\pm, etc.) so it can be pasted directly into Microsoft Word, Notion, or Overleaf. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences."
 
   fun buildOcrPrompt(mathFormat: MathFormat = MathFormat.UNICODE): String {
     return if (mathFormat == MathFormat.LATEX) OCR_PROMPT_LATEX else OCR_PROMPT_UNICODE
+  }
+
+  private fun formatInlineTokens(expr: String): String {
+    return expr
+      .replace(Regex("""\\frac\{([A-Za-z0-9]+)\}\{([A-Za-z0-9]+)\}"""), "$1/$2")
+      .replace(Regex("""\\frac\{([^{}]+)\}\{([^{}]+)\}"""), "($1)/($2)")
+      .replace(Regex("""\\sqrt\{([^{}]+)\}"""), "√($1)")
+      .replace(Regex("""\\pm\b"""), "±")
+      .replace(Regex("""\\mp\b"""), "∓")
+      .replace(Regex("""\\times\b"""), "×")
+      .replace(Regex("""\\div\b"""), "÷")
+      .replace(Regex("""\\cdot\b"""), "·")
+      .replace(Regex("""\\leq?\b"""), "≤")
+      .replace(Regex("""\\geq?\b"""), "≥")
+      .replace(Regex("""\\neq?\b"""), "≠")
+      .replace(Regex("""\\approx\b"""), "≈")
+      .replace(Regex("""\\rightarrow\b|\\to\b"""), "→")
+      .replace(Regex("""\\Rightarrow\b"""), "⇒")
+      .replace(Regex("""\\infty\b"""), "∞")
+      .replace(Regex("""\\int\b"""), "∫")
+      .replace(Regex("""\\sum\b"""), "∑")
+      .replace(Regex("""\\prod\b"""), "∏")
+      .replace(Regex("""\\pi\b"""), "π")
+      .replace(Regex("""\\theta\b"""), "θ")
+      .replace(Regex("""\\alpha\b"""), "α")
+      .replace(Regex("""\\beta\b"""), "β")
+      .replace(Regex("""\\Delta\b"""), "Δ")
+      .replace(Regex("""\^\{-1\}"""), "⁻¹")
+      .replace(Regex("""\^\{?0\}?"""), "⁰")
+      .replace(Regex("""\^\{?1\}?"""), "¹")
+      .replace(Regex("""\^\{?2\}?"""), "²")
+      .replace(Regex("""\^\{?3\}?"""), "³")
+      .replace(Regex("""_\{?0\}?"""), "₀")
+      .replace(Regex("""_\{?1\}?"""), "₁")
+      .replace(Regex("""_\{?2\}?"""), "₂")
+      .replace(Regex("""_\{?3\}?"""), "₃")
+  }
+
+  fun convertLatexMathToUnicode(text: String): String {
+    var s = text
+    if (s.isBlank()) return ""
+    s = s
+      .replace(Regex("""\$\$([^$]{1,1200}?)\$\$""", RegexOption.DOT_MATCHES_ALL), "$1")
+      .replace(Regex("""\$([^$\r\n]{1,300}?)\$"""), "$1")
+      .replace(Regex("""\$([^$]{1,600}?\\end\{[^}]+\}[^$\r\n]*)\$""", RegexOption.DOT_MATCHES_ALL), "$1")
+    val matRe = Regex("""\\begin\{(bmatrix|pmatrix|vmatrix|Bmatrix|matrix)\}([\s\S]*?)\\end\{\1\}""")
+    var guard = 0
+    while (guard++ < 12) {
+      val m = matRe.find(s) ?: break
+      val kind = m.groupValues[1]
+      val rawRows = m.groupValues[2].split("""\\""").map { it.trim() }.filter { it.isNotEmpty() }
+      val parsedRows = rawRows.map { rr -> rr.split("&").map { formatInlineTokens(it.trim()).trim() } }
+      val colCount = parsedRows.maxOfOrNull { it.size } ?: 0
+      val widths = IntArray(colCount)
+      for (cells in parsedRows) {
+        for (c in cells.indices) {
+          if (cells[c].length > widths[c]) widths[c] = cells[c].length
+        }
+      }
+      val lineStart = s.lastIndexOf('\n', startIndex = max(0, m.range.first - 1))
+      val colOffset = if (lineStart >= 0) m.range.first - lineStart - 1 else m.range.first
+      val indent = " ".repeat(colOffset.coerceIn(0, 24))
+      val rowTotal = parsedRows.size
+      val rendered = parsedRows.mapIndexed { r, cells ->
+        val inner = (0 until colCount).joinToString("  ") { c ->
+          val v = cells.getOrNull(c).orEmpty()
+          v.padStart(widths[c])
+        }
+        val (lb, rb) = when {
+          kind == "vmatrix" -> "|" to "|"
+          kind == "pmatrix" && rowTotal == 1 -> "(" to ")"
+          kind == "pmatrix" && r == 0 -> "⎛" to "⎞"
+          kind == "pmatrix" && r == rowTotal - 1 -> "⎝" to "⎠"
+          kind == "pmatrix" -> "⎜" to "⎟"
+          rowTotal > 1 && r == 0 -> "⎡" to "⎤"
+          rowTotal > 1 && r == rowTotal - 1 -> "⎣" to "⎦"
+          rowTotal > 1 -> "⎢" to "⎥"
+          else -> "[" to "]"
+        }
+        "${if (r == 0) "" else indent}$lb $inner $rb"
+      }
+      s = s.substring(0, m.range.first) + rendered.joinToString("\n") + s.substring(m.range.last + 1)
+    }
+    s = formatInlineTokens(s)
+    return s.trim()
   }
 
   @Volatile
@@ -234,7 +319,8 @@ object VisionOcrEngine {
           }
         }
         if (lastError != null) throw lastError
-        extractGeminiResponseText(raw)
+        val rawText = extractGeminiResponseText(raw)
+        if (mathFormat == MathFormat.LATEX) rawText else convertLatexMathToUnicode(rawText)
       }
 
       VisionProvider.CUSTOM -> {
@@ -262,11 +348,12 @@ object VisionOcrEngine {
         val bearer = apiKey.trim().takeIf { it.isNotEmpty() }
         val raw = postJson(endpoint, payload.toString(), bearer)
         val root = JSONObject(raw)
-        root.getJSONArray("choices")
+        val msgText = root.getJSONArray("choices")
           .getJSONObject(0)
           .getJSONObject("message")
           .optString("content", "")
           .trim()
+        if (mathFormat == MathFormat.LATEX) msgText else convertLatexMathToUnicode(msgText)
       }
     }
   }

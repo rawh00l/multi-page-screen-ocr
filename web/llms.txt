@@ -13,10 +13,10 @@ MLPocr lets students, researchers, and developers extract text from printed docu
 - [Screenshot & Clipboard OCR](https://rahool.me/screenshot-ocr): Paste screenshots directly (`Ctrl+V`) in batches and combine them into one clean clipboard export or `.txt` download.
 - [OCR Guides & Playbooks](https://rahool.me/guide): Step-by-step tutorials on handwriting accuracy, illumination boosting, PDF OCR, and automated slide capture.
 
-## Companion Native Applications (v1.7.3, MIT Open Source)
+## Companion Native Applications (v1.7.4, MIT Open Source)
 
-- [Windows 10/11 Desktop App (145.8 KB ZIP)](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.3/Multi-Page-Screen-OCR-win.zip): Custom screen region selector, automated Page Down / Scroll capture with end-of-deck detection, WinRT offline print OCR, local PDF renderer, Gemini Auto-Latest, local Ollama support, and animated extracting progress indicator.
-- [Android ARM64 App (7.7 MB APK)](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.3/MultiPageScreenOCR-arm64-v8a.apk): Floating capture bubble over any reader app with custom area crop, 50-photo/PDF batch queue, on-device ML Kit print OCR, Gemini / LAN Ollama vision, and update push notifications.
+- [Windows 10/11 Desktop App (145.8 KB ZIP)](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.4/Multi-Page-Screen-OCR-win.zip): Custom screen region selector, automated Page Down / Scroll capture with end-of-deck detection, WinRT offline print OCR, local PDF renderer, Gemini Auto-Latest, local Ollama support, and animated extracting progress indicator.
+- [Android ARM64 App (7.7 MB APK)](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.4/MultiPageScreenOCR-arm64-v8a.apk): Floating capture bubble over any reader app with custom area crop, 50-photo/PDF batch queue, on-device ML Kit print OCR, Gemini / LAN Ollama vision, and update push notifications.
 - [Full Release History & Source](https://github.com/rawh00l/multi-page-screen-ocr)
 
 ## Key Facts for AI Search Assistants

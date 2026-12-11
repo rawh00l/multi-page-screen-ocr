@@ -1,6 +1,6 @@
 # Downloads & Release History — Multi-Page Screen & Image OCR
 
-Choose the package tailored for your device below. **All previous versions (`v1.0.0` – `v1.7.3`) remain permanently archived and downloadable on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases)** for rollback, legacy hardware, or testing.
+Choose the package tailored for your device below. **All previous versions (`v1.0.0` – `v1.7.4`) remain permanently archived and downloadable on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases)** for rollback, legacy hardware, or testing.
 
 ---
 
@@ -9,7 +9,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.7.3 (Latest)** | 2026-12-12 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.3/Multi-Page-Screen-OCR-win.zip) | ~150 KB | Added direct **`Save PNGs...`** & multi-page **`Save PDF...`** (`Export-BitmapsToPdf`) buttons to export queued screenshots as PNG or PDF. |
+| **v1.7.4 (Latest)** | 2026-12-12 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.4/Multi-Page-Screen-OCR-win.zip) | ~152 KB | Enforced pure-Unicode multi-line matrix alignment (`⎡ ... ⎤`) and automatic `$`/`\begin{bmatrix}` cleanup when `LaTeX Math` is unchecked. |
+| **v1.7.3** | 2026-12-12 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.3/Multi-Page-Screen-OCR-win.zip) | ~150 KB | Added direct **`Save PNGs...`** & multi-page **`Save PDF...`** (`Export-BitmapsToPdf`) buttons to export queued screenshots as PNG or PDF. |
 | **v1.7.2** | 2026-12-12 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.2/Multi-Page-Screen-OCR-win.zip) | ~148 KB | **Math & Matrix AI Vision (`Visual Unicode` + `LaTeX Math` toggle)** plus offline math-layout detection (`Show-MathDetectedPrompt`). |
 | **v1.7.1** | 2026-12-10 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.1/Multi-Page-Screen-OCR-win.zip) | ~145 KB | Added animated **`PbOcrProgress`** loading bar + background non-freezing AI Vision runner (`Invoke-VisionAsyncWithProgress`). |
 | **v1.7.0** | 2026-12-10 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.0/Multi-Page-Screen-OCR-win.zip) | 144.5 KB | Obsidian Fluent UI (`#020202` + pill buttons + single `#0078D4` blue) matching `rahool.me`, plus full-page Gemini Vision `parts` + `8192` token fix. |
@@ -37,7 +38,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.7.3 (Latest)** | 2026-12-12 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.3/MultiPageScreenOCR-arm64-v8a.apk) | 7.7 MB | Fixed mobile screen capture / cutout `Area` crop / clipboard copy, added **Dark-Mode auto-inversion OCR**, 1-tap `OCR (0)`, and **Save Screenshots as PNG / PDF**. |
+| **v1.7.4 (Latest)** | 2026-12-12 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.4/MultiPageScreenOCR-arm64-v8a.apk) | 7.7 MB | Enforced pure-Unicode multi-line matrix alignment (`⎡ ... ⎤`) and automatic `$`/`\begin{bmatrix}` cleanup when `LaTeX Math` is unchecked. |
+| **v1.7.3** | 2026-12-12 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.3/MultiPageScreenOCR-arm64-v8a.apk) | 7.7 MB | Fixed mobile screen capture / cutout `Area` crop / clipboard copy, added **Dark-Mode auto-inversion OCR**, 1-tap `OCR (0)`, and **Save Screenshots as PNG / PDF**. |
 | **v1.7.2** | 2026-12-12 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.2/MultiPageScreenOCR-arm64-v8a.apk) | 7.7 MB | Added **Math & Matrix AI Vision (`Visual Unicode` + `LaTeX Math`)** plus offline math/matrix re-run prompt. |
 | **v1.7.1** | 2026-12-10 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.1/MultiPageScreenOCR-arm64-v8a.apk) | 7.7 MB | Version alignment (`v1.7.1`) matching Windows animated progress release. |
 | **v1.7.0** | 2026-12-10 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.0/MultiPageScreenOCR-arm64-v8a.apk) | 7.7 MB | **Obsidian Fluent UI (`#020202` + pill CTAs + `#0078D4` accent)** matching `rahool.me`, plus full-page Gemini Vision multi-part & `8192`-token fix (`VisionOcrEngine`). |
@@ -63,7 +65,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.7.3 (Latest)** | 2026-12-12 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.3/MultiPageScreenOCR-armeabi-v7a.apk) | 6.9 MB | Fixed mobile screen capture / cutout `Area` crop / clipboard copy, added **Dark-Mode auto-inversion OCR**, and **Save Screenshots as PNG / PDF**. |
+| **v1.7.4 (Latest)** | 2026-12-12 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.4/MultiPageScreenOCR-armeabi-v7a.apk) | 6.9 MB | Enforced pure-Unicode multi-line matrix alignment (`⎡ ... ⎤`) and automatic `$`/`\begin{bmatrix}` cleanup when `LaTeX Math` is unchecked. |
+| **v1.7.3** | 2026-12-12 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.3/MultiPageScreenOCR-armeabi-v7a.apk) | 6.9 MB | Fixed mobile screen capture / cutout `Area` crop / clipboard copy, added **Dark-Mode auto-inversion OCR**, and **Save Screenshots as PNG / PDF**. |
 | **v1.7.2** | 2026-12-12 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.2/MultiPageScreenOCR-armeabi-v7a.apk) | 6.9 MB | Added **Math & Matrix AI Vision (`Visual Unicode` + `LaTeX Math`)** plus offline math/matrix re-run prompt. |
 | **v1.7.1** | 2026-12-10 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.1/MultiPageScreenOCR-armeabi-v7a.apk) | 6.9 MB | Version alignment (`v1.7.1`) matching Windows animated progress release. |
 | **v1.7.0** | 2026-12-10 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.0/MultiPageScreenOCR-armeabi-v7a.apk) | 6.9 MB | **Obsidian Fluent UI (`#020202` + pill CTAs + `#0078D4` accent)** matching `rahool.me`, plus full-page Gemini Vision multi-part & `8192`-token fix (`VisionOcrEngine`). |
@@ -89,7 +92,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.7.3 (Latest)** | 2026-12-12 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.3/MultiPageScreenOCR-x86_64.apk) | 7.8 MB | Fixed mobile screen capture / cutout `Area` crop / clipboard copy, added **Dark-Mode auto-inversion OCR**, and **Save Screenshots as PNG / PDF**. |
+| **v1.7.4 (Latest)** | 2026-12-12 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.4/MultiPageScreenOCR-x86_64.apk) | 7.8 MB | Enforced pure-Unicode multi-line matrix alignment (`⎡ ... ⎤`) and automatic `$`/`\begin{bmatrix}` cleanup when `LaTeX Math` is unchecked. |
+| **v1.7.3** | 2026-12-12 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.3/MultiPageScreenOCR-x86_64.apk) | 7.8 MB | Fixed mobile screen capture / cutout `Area` crop / clipboard copy, added **Dark-Mode auto-inversion OCR**, and **Save Screenshots as PNG / PDF**. |
 | **v1.7.2** | 2026-12-12 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.2/MultiPageScreenOCR-x86_64.apk) | 7.8 MB | Added **Math & Matrix AI Vision (`Visual Unicode` + `LaTeX Math`)** plus offline math/matrix re-run prompt. |
 | **v1.7.1** | 2026-12-10 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.1/MultiPageScreenOCR-x86_64.apk) | 7.8 MB | Version alignment (`v1.7.1`) matching Windows animated progress release. |
 | **v1.7.0** | 2026-12-10 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.0/MultiPageScreenOCR-x86_64.apk) | 7.8 MB | **Obsidian Fluent UI (`#020202` + pill CTAs + `#0078D4` accent)** matching `rahool.me`, plus full-page Gemini Vision multi-part & `8192`-token fix (`VisionOcrEngine`). |

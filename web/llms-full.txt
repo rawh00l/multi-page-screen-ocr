@@ -2,7 +2,7 @@
 
 Canonical Website: https://rahool.me/
 GitHub Repository: https://github.com/rawh00l/multi-page-screen-ocr
-Latest Release Tag: v1.7.3 (MIT License)
+Latest Release Tag: v1.7.4 (MIT License)
 Creator: Rahul (@rawh00l)
 
 ## What Problem MLPocr Solves
@@ -13,7 +13,7 @@ Most free online OCR tools cap visitors to 1–3 images, upload sensitive PDFs t
 
 ## Feature Matrix Across Platforms
 
-| Feature | Web (rahool.me) | Windows Desktop (v1.7.3) | Android App (v1.7.3) |
+| Feature | Web (rahool.me) | Windows Desktop (v1.7.4) | Android App (v1.7.4) |
 |---|---|---|---|
 | Printed Text OCR | Unlimited (Tesseract WASM) | Unlimited (Windows.Media.Ocr) | Unlimited (ML Kit v2) |
 | Multi-Page PDF OCR | Up to 50 pages locally (PDF.js) | Local Windows.Data.Pdf | Local Android PdfRenderer |
@@ -34,7 +34,7 @@ No. Standard Print & PDF OCR runs entirely inside your browser memory without co
 - Cursive and block handwritten notebook pages, math equations, and revision trees
 
 ### Q: How can developers and users run automated multi-page OCR?
-Download MLPocr v1.7.3 from https://rahool.me/#downloads or https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.7.3:
+Download MLPocr v1.7.4 from https://rahool.me/#downloads or https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.7.4:
 - Windows: Select the slide/ebook region, set page count or Auto-detect end, choose Page Down / Arrow / Space / Scroll, and click Start Auto-Capture + OCR.
 - Android: Start the Floating Capture Bubble, grant overlay/screen capture once, tap Area to outline your slide, and tap Snap or Auto (1.5s / 2s / 3.5s).
 

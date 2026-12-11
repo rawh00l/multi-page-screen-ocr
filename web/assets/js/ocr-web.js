@@ -1,9 +1,91 @@
 (function () {
   const OCR_PROMPT_UNICODE =
-    "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. For mathematical expressions, use crisp Unicode symbols and superscripts/subscripts (e.g., x², x₁, ±, √, ∫, ∑, ≤, ≥, ≠, ÷, ×, →, θ, π); for matrices and determinants, align rows cleanly using Unicode box brackets (⎡ ... ⎤, ⎢ ... ⎥, ⎣ ... ⎦) or parentheses/bars so the 2D layout matches the image. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.";
+    "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. NEVER use LaTeX syntax, $ dollar signs, \\begin{bmatrix}, \\frac, or backslash commands — output ONLY pure plain Unicode text (e.g., write x², -36, |A|, ±, √, ∫, ∑, ≤, ≥, ≠, ÷, ×). For matrices and determinants, draw aligned multi-line Unicode box brackets (⎡ ... ⎤ / ⎢ ... ⎥ / ⎣ ... ⎦, or | ... | for determinants) with each row on its own line. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.";
 
   const OCR_PROMPT_LATEX =
     "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim, preserving line breaks and MCQ options cleanly. Format ALL mathematical expressions, powers, fractions, roots, integrals, and matrices using clean standard LaTeX ($...$ inline and $$...$$ for display equations/matrices with \\begin{bmatrix}...\\end{bmatrix}, \\frac{...}{...}, \\pm, etc.) so it can be pasted directly into Microsoft Word, Notion, or Overleaf. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.";
+
+  function convertLatexMathToUnicode(text) {
+    let s = String(text || "");
+    if (!s.trim()) return "";
+    const formatInline = (expr) =>
+      String(expr || "")
+        .replace(/\\frac\{([A-Za-z0-9]+)\}\{([A-Za-z0-9]+)\}/g, "$1/$2")
+        .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "($1)/($2)")
+        .replace(/\\sqrt\{([^{}]+)\}/g, "√($1)")
+        .replace(/\\pm\b/g, "±")
+        .replace(/\\mp\b/g, "∓")
+        .replace(/\\times\b/g, "×")
+        .replace(/\\div\b/g, "÷")
+        .replace(/\\cdot\b/g, "·")
+        .replace(/\\leq?\b/g, "≤")
+        .replace(/\\geq?\b/g, "≥")
+        .replace(/\\neq?\b/g, "≠")
+        .replace(/\\approx\b/g, "≈")
+        .replace(/\\rightarrow\b|\\to\b/g, "→")
+        .replace(/\\Rightarrow\b/g, "⇒")
+        .replace(/\\infty\b/g, "∞")
+        .replace(/\\int\b/g, "∫")
+        .replace(/\\sum\b/g, "∑")
+        .replace(/\\prod\b/g, "∏")
+        .replace(/\\pi\b/g, "π")
+        .replace(/\\theta\b/g, "θ")
+        .replace(/\\alpha\b/g, "α")
+        .replace(/\\beta\b/g, "β")
+        .replace(/\\Delta\b/g, "Δ")
+        .replace(/\^\{-1\}/g, "⁻¹")
+        .replace(/\^\{?0\}?/g, "⁰")
+        .replace(/\^\{?1\}?/g, "¹")
+        .replace(/\^\{?2\}?/g, "²")
+        .replace(/\^\{?3\}?/g, "³")
+        .replace(/_\{?0\}?/g, "₀")
+        .replace(/_\{?1\}?/g, "₁")
+        .replace(/_\{?2\}?/g, "₂")
+        .replace(/_\{?3\}?/g, "₃");
+
+    s = s
+      .replace(/\$\$([^$]{1,1200}?)\$\$/g, "$1")
+      .replace(/\$([^$\r\n]{1,300}?)\$/g, "$1")
+      .replace(/\$([^$]{1,600}?\\end\{[^}]+\}[^$\r\n]*)\$/g, "$1");
+
+    const matRe = /\\begin\{(bmatrix|pmatrix|vmatrix|Bmatrix|matrix)\}([\s\S]*?)\\end\{\1\}/;
+    let guard = 0;
+    while (matRe.test(s) && guard++ < 12) {
+      const m = matRe.exec(s);
+      const kind = m[1];
+      const rawRows = m[2].split(/\\\\/).map((r) => r.trim()).filter(Boolean);
+      const parsedRows = rawRows.map((rr) => rr.split("&").map((c) => formatInline(c.trim()).trim()));
+      const colCount = parsedRows.reduce((mx, r) => Math.max(mx, r.length), 0);
+      const widths = Array(colCount).fill(0);
+      for (const cells of parsedRows) {
+        for (let c = 0; c < cells.length; c++) widths[c] = Math.max(widths[c], cells[c].length);
+      }
+      const lineStart = s.lastIndexOf("\n", Math.max(0, m.index - 1));
+      const colOffset = lineStart >= 0 ? m.index - lineStart - 1 : m.index;
+      const indent = " ".repeat(Math.max(0, Math.min(24, colOffset)));
+      const rowTotal = parsedRows.length;
+      const rendered = parsedRows.map((cells, r) => {
+        const inner = Array.from({ length: colCount }, (_, c) => (cells[c] || "").padStart(widths[c])).join("  ");
+        let lb = "[", rb = "]";
+        if (kind === "vmatrix") { lb = "|"; rb = "|"; }
+        else if (kind === "pmatrix") {
+          if (rowTotal === 1) { lb = "("; rb = ")"; }
+          else if (r === 0) { lb = "⎛"; rb = "⎞"; }
+          else if (r === rowTotal - 1) { lb = "⎝"; rb = "⎠"; }
+          else { lb = "⎜"; rb = "⎟"; }
+        } else if (rowTotal > 1) {
+          if (r === 0) { lb = "⎡"; rb = "⎤"; }
+          else if (r === rowTotal - 1) { lb = "⎣"; rb = "⎦"; }
+          else { lb = "⎢"; rb = "⎥"; }
+        }
+        return `${r === 0 ? "" : indent}${lb} ${inner} ${rb}`;
+      });
+      s = s.slice(0, m.index) + rendered.join("\n") + s.slice(m.index + m[0].length);
+    }
+
+    s = formatInline(s);
+    return s.trim();
+  }
 
   function getSelectedMathFormat() {
     return elChkMathLatex && elChkMathLatex.checked ? "latex" : "unicode";
@@ -679,7 +761,11 @@ function extractGeminiTextLocal(data) {
         if (resp.ok) {
           const data = await resp.json();
           tabCachedModels = [model, ...list.filter((m) => m !== model)];
-          return { ok: true, text: extractGeminiTextLocal(data) };
+          const rawOut = extractGeminiTextLocal(data);
+          return {
+            ok: true,
+            text: mathFormat === "latex" ? rawOut : convertLatexMathToUnicode(rawOut),
+          };
         }
         if (resp.status === 401 || resp.status === 403) {
           throw new Error(
@@ -743,7 +829,9 @@ function extractGeminiTextLocal(data) {
       err.code = data.code || (resp.status === 429 ? "QUOTA_EXCEEDED" : "");
       throw err;
     }
-    return String(data.text || "").trim();
+    return getSelectedMathFormat() === "latex"
+      ? String(data.text || "").trim()
+      : convertLatexMathToUnicode(String(data.text || ""));
   }
 
   async function runVisionForItem(dataUrl) {
