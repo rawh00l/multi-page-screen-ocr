@@ -35,7 +35,7 @@
       "@context": "https://schema.org",
       "@graph": [
         {
-          "@type": "WebApplication",
+          "@type": ["WebApplication", "SoftwareApplication"],
           "name": "MLPocr",
           "alternateName": "Multi-Page Screen & Image OCR Extractor",
           "url": "https://rahool.me/",
@@ -47,11 +47,11 @@
           "isAccessibleForFree": true,
           "featureList": [
             "Unlimited client-side image to text extraction",
-            "Local multi-page PDF text extraction up to 50 pages",
-            "AI Vision cursive handwriting to text transcription",
+            "Offline batch PDF text extraction in browser with zero upload",
+            "Free cursive handwriting to LaTeX math and Unicode matrix OCR",
             "Instant Ctrl+V clipboard screenshot batch queue",
-            "Volatile browser-tab-only user API key support",
-            "Companion Windows Desktop and Android Floating Capture apps"
+            "BYOK Gemini API key in volatile tab memory or Local Ollama",
+            "Auto-capture scrolling presentation slides and save screenshots as PNG/PDF"
           ],
           "author": {
             "@type": "Person",
@@ -174,9 +174,12 @@
         <div>
           <div class="hero-kicker">
             <img src="/assets/favicon.svg" alt="" width="18" height="18" />
-            <span>MLPocr Suite</span>
+            <span>MLPocr Suite • BYOK Gemini &amp; Local Ollama</span>
           </div>
-          <h1 class="hero-title">READ EVERY PAGE.</h1>
+          <h1 class="hero-title">
+            READ EVERY PAGE.
+            <span class="hero-title-sub">Free Image to Text, Offline Batch PDF, Handwriting &amp; LaTeX Math OCR</span>
+          </h1>
         </div>
 
         <div class="hero-lead-box">
