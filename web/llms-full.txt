@@ -40,12 +40,12 @@ Download MLPocr v1.7.1 from https://rahool.me/#downloads or https://github.com/r
 
 ## Direct Pages
 - https://rahool.me/
-- https://rahool.me/image-to-text.html
-- https://rahool.me/handwriting-to-text.html
-- https://rahool.me/pdf-text-extractor.html
-- https://rahool.me/screenshot-ocr.html
-- https://rahool.me/guide.html
-- https://rahool.me/about.html
-- https://rahool.me/contact.html
-- https://rahool.me/privacy.html
-- https://rahool.me/terms.html
+- https://rahool.me/image-to-text
+- https://rahool.me/handwriting-to-text
+- https://rahool.me/pdf-text-extractor
+- https://rahool.me/screenshot-ocr
+- https://rahool.me/guide
+- https://rahool.me/about
+- https://rahool.me/contact
+- https://rahool.me/privacy
+- https://rahool.me/terms
