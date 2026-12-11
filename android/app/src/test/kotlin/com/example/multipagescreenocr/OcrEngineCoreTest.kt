@@ -1,5 +1,6 @@
 package com.example.multipagescreenocr
 
+import com.example.multipagescreenocr.ocr.MathFormat
 import com.example.multipagescreenocr.ocr.OcrEngineCore
 import com.example.multipagescreenocr.ocr.OcrWordBox
 import com.example.multipagescreenocr.ocr.VisionOcrEngine
@@ -98,5 +99,28 @@ class OcrEngineCoreTest {
     assertEquals("gemini-flash-latest", ranked[1])
     assertEquals("gemini-4.2-flash", ranked[2])
     assertFalse(ranked.any { it.contains("tts") || it.contains("lyria") || it.contains("nano-banana") })
+  }
+
+  @Test
+  fun buildOcrPrompt_supportsUnicodeAndLatexMathModes() {
+    val unicodePrompt = VisionOcrEngine.buildOcrPrompt(MathFormat.UNICODE)
+    val latexPrompt = VisionOcrEngine.buildOcrPrompt(MathFormat.LATEX)
+    assertTrue(unicodePrompt.contains("matrices") && unicodePrompt.contains("⎡"))
+    assertTrue(latexPrompt.contains("\\begin{bmatrix}") && latexPrompt.contains("$$"))
+  }
+
+  @Test
+  fun cleanExtractedText_preservesMatrixAlignmentAndNormalizesPlusMinus() {
+    val matrix = "⎡ x² - 1    4 ⎤\nx = +-2"
+    val cleaned = OcrEngineCore.cleanExtractedText(matrix)
+    assertTrue(cleaned.contains("    4 ⎤"))
+    assertTrue(cleaned.contains("±2"))
+  }
+
+  @Test
+  fun looksLikeMathOrMatrix_detectsBrokenMatricesWithoutFalsePositives() {
+    val brokenMatrix = "For what value of x does the matrix equality [\nx2 - 1  4\n0  x+2\n] hold?\n(C) x = +-2"
+    assertTrue(OcrEngineCore.looksLikeMathOrMatrix(brokenMatrix))
+    assertFalse(OcrEngineCore.looksLikeMathOrMatrix("1. Multi page OCR test\n2. Second line output"))
   }
 }

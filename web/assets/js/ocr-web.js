@@ -1,6 +1,56 @@
 (function () {
-  const OCR_PROMPT =
-    "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.";
+  const OCR_PROMPT_UNICODE =
+    "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. For mathematical expressions, use crisp Unicode symbols and superscripts/subscripts (e.g., x², x₁, ±, √, ∫, ∑, ≤, ≥, ≠, ÷, ×, →, θ, π); for matrices and determinants, align rows cleanly using Unicode box brackets (⎡ ... ⎤, ⎢ ... ⎥, ⎣ ... ⎦) or parentheses/bars so the 2D layout matches the image. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.";
+
+  const OCR_PROMPT_LATEX =
+    "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim, preserving line breaks and MCQ options cleanly. Format ALL mathematical expressions, powers, fractions, roots, integrals, and matrices using clean standard LaTeX ($...$ inline and $$...$$ for display equations/matrices with \\begin{bmatrix}...\\end{bmatrix}, \\frac{...}{...}, \\pm, etc.) so it can be pasted directly into Microsoft Word, Notion, or Overleaf. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.";
+
+  function getSelectedMathFormat() {
+    return elChkMathLatex && elChkMathLatex.checked ? "latex" : "unicode";
+  }
+
+  function getOcrPrompt(mathFormat) {
+    return mathFormat === "latex" ? OCR_PROMPT_LATEX : OCR_PROMPT_UNICODE;
+  }
+
+  function normalizeMathGlitches(text) {
+    return String(text || "").replace(/(^|[\s=(,])\+\-(\s*(?:\d|[a-zA-Z(]))/g, "$1±$2");
+  }
+
+  function cleanExtractedText(text) {
+    if (!text || !String(text).trim()) return "";
+    const lines = normalizeMathGlitches(text).split(/\r?\n/);
+    const out = [];
+    let blankRun = 0;
+    for (const raw of lines) {
+      const keepSpacing = /[⎡⎢⎣⎤⎥⎦]|\\begin\{/.test(raw);
+      const t = keepSpacing ? raw.replace(/[ \t]+$/g, "") : raw.replace(/[ \t]{2,}/g, " ").trim();
+      if (!t.trim()) {
+        blankRun++;
+        if (blankRun <= 1 && out.length > 0) out.push("");
+      } else {
+        blankRun = 0;
+        out.push(t);
+      }
+    }
+    return out.join("\n").trim();
+  }
+
+  function looksLikeMathOrMatrix(text) {
+    const src = String(text || "");
+    if (!src.trim()) return false;
+    if (/[∫∑∏√±≤≥≠∞∂∇]/.test(src)) return true;
+    if (/(^|[\s=])\+\-\s*[0-9a-zA-Z(]/.test(src)) return true;
+    const lines = src.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const hasSplitBracket = lines.some((l) => {
+      const opens = (l.match(/\[/g) || []).length;
+      const closes = (l.match(/\]/g) || []).length;
+      return opens !== closes;
+    });
+    const shortMathRows = lines.filter((l) => /^[0-9a-zA-Z+\-*/=^()\[\]|\s]{1,18}$/.test(l) && /\d/.test(l)).length;
+    const mathKeyword = /\b(matrix|determinant|integral|derivative|equation|evaluate|value of x)\b/i.test(src);
+    return (hasSplitBracket && (mathKeyword || shortMathRows >= 1)) || (mathKeyword && shortMathRows >= 2);
+  }
 
   // Strictly confined to this single browser tab's JavaScript memory.
   // Never written to localStorage, sessionStorage, IndexedDB, cookies, or our server.
@@ -46,6 +96,7 @@
   const elChkBoostInk = document.getElementById("chkBoostInk");
   const elChkUpscale = document.getElementById("chkUpscale");
   const elChkPageLabels = document.getElementById("chkPageLabels");
+  const elChkMathLatex = document.getElementById("chkMathLatex");
 
   const elBtnRunOcr = document.getElementById("btnRunOcr");
   const elProgressWrap = document.getElementById("progressWrap");
@@ -139,7 +190,7 @@
     if (elEngineHint) {
       elEngineHint.textContent =
         state.engine === "vision"
-          ? "AI Vision transcribes cursive handwriting, notebook diagrams, and mixed notes."
+          ? "AI Vision transcribes cursive handwriting, math matrices, equations, and mixed notes."
           : "Standard runs locally in your browser — unlimited PDF and printed text with zero uploads.";
     }
     if (elToggleByok) {
@@ -156,6 +207,13 @@
 
   elEngineStd.addEventListener("click", () => setEngine("standard"));
   elEngineVision.addEventListener("click", () => setEngine("vision"));
+  if (elChkMathLatex) {
+    elChkMathLatex.addEventListener("change", () => {
+      if (elChkMathLatex.checked && state.engine === "standard") {
+        setEngine("vision");
+      }
+    });
+  }
 
   elBtnSaveKey.addEventListener("click", () => {
     const k = (elByokInput.value || "").trim();
@@ -543,7 +601,7 @@
       outputMime: "image/png",
     });
     const result = await tesseractWorker.recognize(processedUrl);
-    return (result?.data?.text || "").trim();
+    return normalizeMathGlitches((result?.data?.text || "").trim());
   }
 
   function rankModelsLocal(rawNames) {
@@ -590,10 +648,11 @@ function extractGeminiTextLocal(data) {
       tabCachedModels.length > 0 ? tabCachedModels : ["gemini-flash-lite-latest", "gemini-flash-latest"];
 
     const base64 = jpegDataUrl.replace(/^data:[^;]+;base64,/, "");
+    const mathFormat = getSelectedMathFormat();
     const contents = [
       {
         parts: [
-          { text: OCR_PROMPT },
+          { text: getOcrPrompt(mathFormat) },
           { inline_data: { mime_type: "image/jpeg", data: base64 } },
         ],
       },
@@ -665,7 +724,11 @@ function extractGeminiTextLocal(data) {
     const resp = await fetch("/api/ocr", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ imageBase64: base64, mimeType: "image/jpeg" }),
+      body: JSON.stringify({
+        imageBase64: base64,
+        mimeType: "image/jpeg",
+        mathFormat: getSelectedMathFormat(),
+      }),
     });
 
     const data = await resp.json().catch(() => ({}));
@@ -792,13 +855,13 @@ function extractGeminiTextLocal(data) {
       } else if (chunks.length === 0) {
         showFriendlyAlert(
           state.engine === "standard"
-            ? "No readable printed text found. For handwritten notebook notes, switch engine to AI Vision!"
+            ? "No readable printed text found. For handwritten notes or math equations, switch engine to AI Vision!"
             : "No readable text found in the uploaded image(s).",
           "warn",
           state.engine === "standard"
             ? [
                 {
-                  label: "Try AI Vision (Handwriting)",
+                  label: "Try AI Vision",
                   primary: true,
                   onClick: () => {
                     setEngine("vision");
@@ -807,6 +870,32 @@ function extractGeminiTextLocal(data) {
                 },
               ]
             : []
+        );
+      } else if (state.engine === "standard" && looksLikeMathOrMatrix(elOutput.value)) {
+        showFriendlyAlert(
+          "Math equation or matrix layout detected! Offline Print splits 2D matrices/superscripts — switch to AI Vision for exact Visual Unicode or LaTeX output.",
+          "warn",
+          [
+            {
+              label: "Re-run with AI Vision (Visual Math)",
+              primary: true,
+              onClick: () => {
+                if (elChkMathLatex) elChkMathLatex.checked = false;
+                setEngine("vision");
+                clearAlert();
+                elBtnRunOcr.click();
+              },
+            },
+            {
+              label: "Use LaTeX & Re-run (Word / Notion)",
+              onClick: () => {
+                if (elChkMathLatex) elChkMathLatex.checked = true;
+                setEngine("vision");
+                clearAlert();
+                elBtnRunOcr.click();
+              },
+            },
+          ]
         );
       }
     } finally {
@@ -817,11 +906,7 @@ function extractGeminiTextLocal(data) {
   });
 
   elBtnCleanText.addEventListener("click", () => {
-    const cleaned = (elOutput.value || "")
-      .replace(/[ \t]+\n/g, "\n")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim();
-    elOutput.value = cleaned;
+    elOutput.value = cleanExtractedText(elOutput.value || "");
     updateOutputStats();
   });
 

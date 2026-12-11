@@ -1,4 +1,4 @@
-$script:_CachedVisionKey = ""
+﻿$script:_CachedVisionKey = ""
 $script:_CachedVisionModel = ""
 $script:_CachedVisionModelsList = @()
 
@@ -127,6 +127,14 @@ function Get-GeminiResponseText {
     return ([string]$Resp.candidates[0].content.parts[0].text).Trim()
 }
 
+function Get-VisionOcrPrompt {
+    param([string]$MathFormat = "unicode")
+    if ($MathFormat -eq "latex") {
+        return 'Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim, preserving line breaks and MCQ options cleanly. Format ALL mathematical expressions, powers, fractions, roots, integrals, and matrices using clean standard LaTeX ($...$ inline and $$...$$ for display equations/matrices with \begin{bmatrix}...\end{bmatrix}, \frac{...}{...}, \pm, etc.) so it can be pasted directly into Microsoft Word, Notion, or Overleaf. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.'
+    }
+    return 'Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. For mathematical expressions, use crisp Unicode symbols and superscripts/subscripts (e.g., x², x₁, ±, √, ∫, ∑, ≤, ≥, ≠, ÷, ×, →, θ, π); for matrices and determinants, align rows cleanly using Unicode box brackets (⎡ ... ⎤, ⎢ ... ⎥, ⎣ ... ⎦) or parentheses/bars so the 2D layout matches the image. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.'
+}
+
 # Optional AI Vision OCR helper (Google Gemini or Local Ollama / OpenAI-compatible)
 function Invoke-VisionOcrOnBitmap {
     param(
@@ -134,7 +142,8 @@ function Invoke-VisionOcrOnBitmap {
         [string]$Provider = "Gemini",
         [string]$ApiKey = "",
         [string]$CustomEndpoint = "http://localhost:11434/v1/chat/completions",
-        [string]$CustomModel = "llama3.2-vision"
+        [string]$CustomModel = "llama3.2-vision",
+        [string]$MathFormat = "unicode"
     )
     $w = $Bitmap.Width
     $h = $Bitmap.Height
@@ -165,7 +174,7 @@ function Invoke-VisionOcrOnBitmap {
     }
 
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $prompt = "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences."
+    $prompt = Get-VisionOcrPrompt -MathFormat $MathFormat
 
     if ($Provider -eq "Gemini") {
         if ([string]::IsNullOrWhiteSpace($ApiKey)) {

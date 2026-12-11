@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.7.1"
+$script:AppVersion = "1.7.2"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $script:PendingUpdateRelease = $null
@@ -29,6 +29,7 @@ $script:ThemeMode = "Auto"
 $script:SavedEngineMode = "Standard"
 $script:SavedBoostInk = $false
 $script:SavedIncludeHeaders = $false
+$script:SavedMathLatex = $false
 $script:VisionProvider = "Gemini"
 $script:VisionApiKey = ""
 $script:VisionEndpoint = "http://localhost:11434/v1/chat/completions"
@@ -51,6 +52,7 @@ if (Test-Path $script:ConfigPath) {
         }
         if ($null -ne $cfg.boostInk) { $script:SavedBoostInk = [bool]$cfg.boostInk }
         if ($null -ne $cfg.includeHeaders) { $script:SavedIncludeHeaders = [bool]$cfg.includeHeaders }
+        if ($null -ne $cfg.mathLatex) { $script:SavedMathLatex = [bool]$cfg.mathLatex }
         if (-not [string]::IsNullOrWhiteSpace($cfg.visionEndpoint)) { $script:VisionEndpoint = [string]$cfg.visionEndpoint }
         if (-not [string]::IsNullOrWhiteSpace($cfg.visionModel)) { $script:VisionModel = [string]$cfg.visionModel }
         if ($null -ne $cfg.updateNotify) { $script:UpdateNotifyEnabled = [bool]$cfg.updateNotify }
@@ -67,6 +69,7 @@ function Save-AppSettings {
             engine              = $script:SavedEngineMode
             boostInk            = $script:SavedBoostInk
             includeHeaders      = $script:SavedIncludeHeaders
+            mathLatex           = $script:SavedMathLatex
             visionProvider      = $script:VisionProvider
             visionKey           = $script:VisionApiKey
             visionEndpoint      = $script:VisionEndpoint
@@ -438,6 +441,7 @@ function Select-ScreenRegion {
           <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
             <CheckBox x:Name="ChkBoostInk" Content="Boost faded ink" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
             <CheckBox x:Name="ChkIncludeHeaders" Content="Include page labels" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
+            <CheckBox x:Name="ChkMathLatex" Content="LaTeX Math (Word/Notion)" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center" ToolTip="Format math equations and matrices as standard LaTeX in AI Vision"/>
             <CheckBox x:Name="ChkStripWatermarks" Content="Strip headers (3+)" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
             <CheckBox x:Name="ChkSavePngs" Content="Save PNGs" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
             <CheckBox x:Name="ChkAutoResetQueue" Content="Auto-reset" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
@@ -529,6 +533,7 @@ $CmbOcrEngine     = $window.FindName("CmbOcrEngine")
 $BtnSetupVision   = $window.FindName("BtnSetupVision")
 $ChkBoostInk      = $window.FindName("ChkBoostInk")
 $ChkIncludeHeaders = $window.FindName("ChkIncludeHeaders")
+$ChkMathLatex     = $window.FindName("ChkMathLatex")
 $PanelQueuePreview = $window.FindName("PanelQueuePreview")
 $LblSelectedBanner = $window.FindName("LblSelectedBanner")
 $PnlThumbnails     = $window.FindName("PnlThumbnails")
@@ -833,6 +838,7 @@ function Invoke-VisionAsyncWithProgress {
         [string]$ApiKey,
         [string]$CustomEndpoint,
         [string]$CustomModel,
+        [string]$MathFormat = "unicode",
         [string]$StatusPrefix
     )
     $visionFile = Join-Path $PSScriptRoot "vision-ocr.ps1"
@@ -840,14 +846,14 @@ function Invoke-VisionAsyncWithProgress {
     $ps = [PowerShell]::Create()
     try {
         [void]$ps.AddScript({
-            param($VisionPath, $Bmp, $Prov, $Key, $Ep, $Model)
+            param($VisionPath, $Bmp, $Prov, $Key, $Ep, $Model, $MathFmt)
             try {
                 . $VisionPath
-                return (Invoke-VisionOcrOnBitmap -Bitmap $Bmp -Provider $Prov -ApiKey $Key -CustomEndpoint $Ep -CustomModel $Model)
+                return (Invoke-VisionOcrOnBitmap -Bitmap $Bmp -Provider $Prov -ApiKey $Key -CustomEndpoint $Ep -CustomModel $Model -MathFormat $MathFmt)
             } finally {
                 if ($Bmp) { $Bmp.Dispose() }
             }
-        }).AddArgument($visionFile).AddArgument($bmpClone).AddArgument($Provider).AddArgument($ApiKey).AddArgument($CustomEndpoint).AddArgument($CustomModel)
+        }).AddArgument($visionFile).AddArgument($bmpClone).AddArgument($Provider).AddArgument($ApiKey).AddArgument($CustomEndpoint).AddArgument($CustomModel).AddArgument($MathFormat)
 
         $handle = $ps.BeginInvoke()
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -1009,7 +1015,49 @@ function Show-AiVisionConfigDialog {
 $CmbOcrEngine.SelectedIndex = if ($script:SavedEngineMode -eq "Vision") { 1 } else { 0 }
 $ChkBoostInk.IsChecked = $script:SavedBoostInk
 $ChkIncludeHeaders.IsChecked = $script:SavedIncludeHeaders
+$ChkMathLatex.IsChecked = $script:SavedMathLatex
 Update-VisionStatusUI
+
+function Show-MathDetectedPrompt {
+    $isDark = Resolve-IsDarkTheme
+    $bgHex = if ($isDark) { "#020202" } else { "#F6F8FB" }
+    $fgHex = if ($isDark) { "#FFFFFF" } else { "#111419" }
+    $footBgHex = if ($isDark) { "#121622" } else { "#FFFFFF" }
+    $borderHex = if ($isDark) { "#273046" } else { "#D9E1EC" }
+    [xml]$mx = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Math / Matrix Layout Detected"
+        Width="520" SizeToContent="Height" WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="$bgHex" Foreground="$fgHex" FontFamily="Segoe UI Variable, Segoe UI">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <StackPanel Grid.Row="0" Margin="20,18,20,14">
+      <TextBlock Text="Exact Math / Matrix Extraction Available" FontWeight="Bold" FontSize="15" Margin="0,0,0,8"/>
+      <TextBlock Text="Offline Print OCR cannot read 2D matrix brackets, fractions, or raised powers cleanly. AI Vision can transcribe the exact equation in Visual Unicode or LaTeX (for MS Word / Notion / Overleaf)." TextWrapping="Wrap" FontSize="13" LineHeight="19"/>
+    </StackPanel>
+    <Border Grid.Row="1" Background="$footBgHex" BorderBrush="$borderHex" BorderThickness="0,1,0,0" Padding="18,12">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button x:Name="BtnMathKeep" Content="Keep Offline Text" Padding="12,7" Margin="0,0,8,0" IsCancel="True" Cursor="Hand"/>
+        <Button x:Name="BtnMathLatex" Content="Re-run LaTeX" Padding="13,7" Margin="0,0,8,0" Cursor="Hand"/>
+        <Button x:Name="BtnMathVision" Content="Re-run Visual Math" Padding="15,7" Background="#0078D4" Foreground="White" FontWeight="SemiBold" BorderThickness="0" IsDefault="True" Cursor="Hand"/>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>
+"@
+    $md = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $mx))
+    if ($window -and $window.IsVisible) { $md.Owner = $window }
+    $script:_mathChoice = "Keep"
+    $md.FindName("BtnMathVision").Add_Click({ $script:_mathChoice = "Vision"; $md.Close() })
+    $md.FindName("BtnMathLatex").Add_Click({ $script:_mathChoice = "Latex"; $md.Close() })
+    $md.FindName("BtnMathKeep").Add_Click({ $script:_mathChoice = "Keep"; $md.Close() })
+    [void]$md.ShowDialog()
+    return $script:_mathChoice
+}
 
 function Set-ClipboardSafe {
     param([string]$Text)
@@ -1068,6 +1116,7 @@ function Run-OcrOnQueue {
         }
 
         $boost = [bool]$ChkBoostInk.IsChecked
+        $mathFormat = if ($ChkMathLatex.IsChecked) { "latex" } else { "unicode" }
         for ($i = 0; $i -lt $total; $i++) {
             $item = $script:Queue[$i]
             $pct = [Math]::Round(($i / [double][Math]::Max(1, $total)) * 100)
@@ -1087,7 +1136,7 @@ function Run-OcrOnQueue {
                 } catch {}
             }
             if ($useVision) {
-                $text = Invoke-VisionAsyncWithProgress -Bitmap $item.Bitmap -Provider $script:VisionProvider -ApiKey $script:VisionApiKey -CustomEndpoint $script:VisionEndpoint -CustomModel $script:VisionModel -StatusPrefix $prefix
+                $text = Invoke-VisionAsyncWithProgress -Bitmap $item.Bitmap -Provider $script:VisionProvider -ApiKey $script:VisionApiKey -CustomEndpoint $script:VisionEndpoint -CustomModel $script:VisionModel -MathFormat $mathFormat -StatusPrefix $prefix
             } else {
                 $text = Invoke-OcrOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
                 Set-ExtractingProgressState -Active:$true -Indeterminate:$false -Percent:([Math]::Round((($i + 1) / [double]$total) * 100))
@@ -1128,19 +1177,33 @@ function Run-OcrOnQueue {
         }
         Update-OutputStats
 
-        if ($ChkAutoResetQueue.IsChecked) {
-            Clear-QueueInternal
-        }
-
         if (-not [string]::IsNullOrWhiteSpace($TxtOut.Text)) {
             $copied = Set-ClipboardSafe -Text $TxtOut.Text
             $extra = if ($sessionDir) { " PNGs saved in captures/." } else { "" }
             $clipNote = if ($copied) { "copied ALL text to Clipboard." } else { "extracted text ready (click Copy All Text)." }
             $LblStatus.Text = "Done! Extracted $total page(s) and $clipNote$extra"
+            if (-not $useVision -and (Test-LikelyMathOrMatrixContent -Text $newText)) {
+                Set-ExtractingProgressState -Active:$false
+                $mathAction = Show-MathDetectedPrompt
+                if ($mathAction -eq "Vision" -or $mathAction -eq "Latex") {
+                    $ChkMathLatex.IsChecked = ($mathAction -eq "Latex")
+                    $script:SavedMathLatex = [bool]$ChkMathLatex.IsChecked
+                    $CmbOcrEngine.SelectedIndex = 1
+                    $script:SavedEngineMode = "Vision"
+                    Save-AppSettings
+                    Update-VisionStatusUI
+                    Run-OcrOnQueue
+                    return
+                }
+            }
         } else {
-            $hint = if ($useVision) { "No readable text was found in this image." } else { "No text found with Offline Print. Tip: For handwritten notes, choose 'AI Vision (Gemini / Ollama)'!" }
+            $hint = if ($useVision) { "No readable text was found in this image." } else { "No text found with Offline Print. Tip: For handwritten notes or math equations, choose 'AI Vision (Gemini / Ollama)'!" }
             $LblStatus.Text = $hint
             [System.Windows.MessageBox]::Show($window, $hint, "No Text Detected", "OK", "Information") | Out-Null
+        }
+
+        if ($ChkAutoResetQueue.IsChecked) {
+            Clear-QueueInternal
         }
     } catch {
         $rawErr = $_.Exception.Message
@@ -1343,6 +1406,20 @@ $ChkBoostInk.Add_Checked({ $script:SavedBoostInk = $true; Save-AppSettings })
 $ChkBoostInk.Add_Unchecked({ $script:SavedBoostInk = $false; Save-AppSettings })
 $ChkIncludeHeaders.Add_Checked({ $script:SavedIncludeHeaders = $true; Save-AppSettings })
 $ChkIncludeHeaders.Add_Unchecked({ $script:SavedIncludeHeaders = $false; Save-AppSettings })
+$ChkMathLatex.Add_Checked({
+    $script:SavedMathLatex = $true
+    if ($CmbOcrEngine.SelectedIndex -ne 1) {
+        $CmbOcrEngine.SelectedIndex = 1
+        $script:SavedEngineMode = "Vision"
+        Update-VisionStatusUI
+        $LblStatus.Text = "LaTeX Math enabled — switched to AI Vision."
+    }
+    Save-AppSettings
+})
+$ChkMathLatex.Add_Unchecked({
+    $script:SavedMathLatex = $false
+    Save-AppSettings
+})
 
 $BtnSetupVision.Add_Click({
     if (Show-AiVisionConfigDialog) {

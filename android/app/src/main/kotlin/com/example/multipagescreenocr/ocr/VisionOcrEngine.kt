@@ -17,10 +17,22 @@ enum class VisionProvider(val label: String) {
   CUSTOM("Local Ollama / OpenAI-Compatible")
 }
 
+enum class MathFormat {
+  UNICODE,
+  LATEX
+}
+
 object VisionOcrEngine {
 
-  private const val OCR_PROMPT =
-    "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences."
+  private const val OCR_PROMPT_UNICODE =
+    "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. For mathematical expressions, use crisp Unicode symbols and superscripts/subscripts (e.g., x², x₁, ±, √, ∫, ∑, ≤, ≥, ≠, ÷, ×, →, θ, π); for matrices and determinants, align rows cleanly using Unicode box brackets (⎡ ... ⎤, ⎢ ... ⎥, ⎣ ... ⎦) or parentheses/bars so the 2D layout matches the image. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences."
+
+  private const val OCR_PROMPT_LATEX =
+    "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim, preserving line breaks and MCQ options cleanly. Format ALL mathematical expressions, powers, fractions, roots, integrals, and matrices using clean standard LaTeX (\$...\$ inline and \$\$...\$\$ for display equations/matrices with \\begin{bmatrix}...\\end{bmatrix}, \\frac{...}{...}, \\pm, etc.) so it can be pasted directly into Microsoft Word, Notion, or Overleaf. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences."
+
+  fun buildOcrPrompt(mathFormat: MathFormat = MathFormat.UNICODE): String {
+    return if (mathFormat == MathFormat.LATEX) OCR_PROMPT_LATEX else OCR_PROMPT_UNICODE
+  }
 
   @Volatile
   private var cachedKey: String = ""
@@ -159,9 +171,11 @@ object VisionOcrEngine {
     provider: VisionProvider,
     apiKey: String,
     customEndpoint: String,
-    customModel: String
+    customModel: String,
+    mathFormat: MathFormat = MathFormat.UNICODE
   ): String = withContext(Dispatchers.IO) {
     val b64 = bitmapToJpegBase64(bitmap)
+    val prompt = buildOcrPrompt(mathFormat)
     when (provider) {
       VisionProvider.GEMINI -> {
         val key = apiKey.trim()
@@ -174,7 +188,7 @@ object VisionOcrEngine {
               JSONObject().put(
                 "parts",
                 JSONArray()
-                  .put(JSONObject().put("text", OCR_PROMPT))
+                  .put(JSONObject().put("text", prompt))
                   .put(
                     JSONObject().put(
                       "inline_data",
@@ -236,7 +250,7 @@ object VisionOcrEngine {
                 .put(
                   "content",
                   JSONArray()
-                    .put(JSONObject().put("type", "text").put("text", OCR_PROMPT))
+                    .put(JSONObject().put("type", "text").put("text", prompt))
                     .put(
                       JSONObject()
                         .put("type", "image_url")

@@ -607,6 +607,9 @@ fun MainScreen(
             Spacer(modifier = Modifier.width(6.dp))
             Checkbox(checked = uiState.appendOutput, onCheckedChange = viewModel::setAppendOutput)
             Text("Append", fontSize = 12.5.sp, color = textPrimary)
+            Spacer(modifier = Modifier.width(6.dp))
+            Checkbox(checked = uiState.mathLatex, onCheckedChange = viewModel::setMathLatex)
+            Text("LaTeX Math", fontSize = 12.5.sp, color = textPrimary)
           }
 
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

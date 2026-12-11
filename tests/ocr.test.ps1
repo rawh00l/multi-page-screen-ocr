@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 $rootDir = Split-Path -Parent $PSScriptRoot
 $multiPagePath = Join-Path $rootDir "MultiPageOCR.ps1"
@@ -19,7 +19,7 @@ $scriptText = Get-Content -Raw -Path $multiPagePath
 if ($scriptText -match '(?s)\[xml\]\$xaml\s*=\s*@[''"]\r?\n(.*?)\r?\n[''"]@') {
     [xml]$parsedXaml = $Matches[1]
     $wpfWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $parsedXaml))
-    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnMenu") -or -not $wpfWin.FindName("BtnTheme") -or -not $wpfWin.FindName("BtnClearText") -or -not $wpfWin.FindName("BtnLoadPdf") -or -not $wpfWin.FindName("CmbOcrEngine") -or -not $wpfWin.FindName("BtnSetupVision") -or -not $wpfWin.FindName("PanelUpdateBanner") -or -not $wpfWin.FindName("MenuUpdateNotify") -or -not $wpfWin.FindName("ChkBoostInk") -or -not $wpfWin.FindName("ChkIncludeHeaders") -or -not $wpfWin.FindName("PanelQueuePreview") -or -not $wpfWin.FindName("PbOcrProgress")) {
+    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnMenu") -or -not $wpfWin.FindName("BtnTheme") -or -not $wpfWin.FindName("BtnClearText") -or -not $wpfWin.FindName("BtnLoadPdf") -or -not $wpfWin.FindName("CmbOcrEngine") -or -not $wpfWin.FindName("BtnSetupVision") -or -not $wpfWin.FindName("PanelUpdateBanner") -or -not $wpfWin.FindName("MenuUpdateNotify") -or -not $wpfWin.FindName("ChkBoostInk") -or -not $wpfWin.FindName("ChkIncludeHeaders") -or -not $wpfWin.FindName("ChkMathLatex") -or -not $wpfWin.FindName("PanelQueuePreview") -or -not $wpfWin.FindName("PbOcrProgress")) {
         throw "Missing expected WPF controls."
     }
     $wpfWin.Close()
@@ -200,6 +200,25 @@ if (($ranked -join ",") -match "tts|lyria|antigravity") {
 }
 if ($mainText -notmatch 'BtnVSave.*IsDefault="True"') {
     throw "AI Vision dialog Save button should be inside pinned footer with IsDefault=True."
+}
+
+# 11. Verify Math prompts, matrix spacing preservation, +- -> ± cleanup, and offline math detection
+$unicodePrompt = Get-VisionOcrPrompt -MathFormat "unicode"
+$latexPrompt = Get-VisionOcrPrompt -MathFormat "latex"
+if ($unicodePrompt -notmatch "matrices" -or $latexPrompt -notmatch "\\begin\{bmatrix\}") {
+    throw "Get-VisionOcrPrompt missing expected matrix / LaTeX instructions."
+}
+$matrixSample = ([char]0x23A1) + " x" + ([char]0x00B2) + " - 1    4 " + ([char]0x23A4) + "`nx = +-2"
+$matrixCleaned = Clean-ExtractedText -Text $matrixSample
+if ($matrixCleaned -notmatch "    4 " -or $matrixCleaned -notmatch ([char]0x00B1 + "2")) {
+    throw "Clean-ExtractedText altered matrix spacing or failed +- normalization: [$matrixCleaned]"
+}
+$brokenMatrix = "For what value of x does the matrix equality [`nx2 - 1  4`n0  x+2`n] hold?`n(C) x = +-2"
+if (-not (Test-LikelyMathOrMatrixContent -Text $brokenMatrix)) {
+    throw "Test-LikelyMathOrMatrixContent failed to detect broken matrix sample."
+}
+if (Test-LikelyMathOrMatrixContent -Text "1. Multi page OCR test`n2. Second line output") {
+    throw "Test-LikelyMathOrMatrixContent false-triggered on normal text."
 }
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

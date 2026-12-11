@@ -2,6 +2,13 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.7.2] - 2026-12-12
+### Added & Improved
+- **Math & Matrix Extraction Suite (Web, Windows & Android):**
+  - Upgraded **AI Vision** prompts across all three platforms (`ocr.js`, `ocr-web.js`, `vision-ocr.ps1`, `VisionOcrEngine.kt`) to preserve 2D matrices, determinants, fractions, roots, integrals, and raised powers using crisp **Visual Unicode** alignment (`⎡ ... ⎤`, `x²`, `±`, `∫`, `√`) by default.
+  - Added optional **`LaTeX Math`** toggle (`$...$` / `$$...$$` with `\begin{bmatrix}...\end{bmatrix}`, `\frac`, `\pm`) across Web, Windows (`ChkMathLatex`), and Android (`LaTeX Math` checkbox) for direct pasting into MS Word, Notion, ChatGPT, and Overleaf.
+  - Added zero-bloat **Offline Math Detection & Safe Cleanup**: protects aligned Unicode box-bracket spacing, normalizes `+-` globs to `±`, and pops a 1-click **"Math / Matrix Detected → Re-run with AI Vision / LaTeX"** prompt when Standard Offline Print OCR runs on mathematical images.
+
 ## [1.7.1] - 2026-12-10
 ### Added & Improved
 - **Smooth Extracting Progress Animation (Windows — `MultiPageOCR.ps1`):**

@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -17,7 +17,7 @@
   <meta property="og:url" content="https://rahool.me/screenshot-ocr" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.7.1" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.7.2" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -144,6 +144,7 @@
                 <label><input id="chkBoostInk" type="checkbox" checked /> Boost faded ink</label>
                 <label><input id="chkUpscale" type="checkbox" checked /> 2x Upscale (Print)</label>
                 <label><input id="chkPageLabels" type="checkbox" /> Include filenames</label>
+                <label title="Output math equations &amp; matrices as LaTeX ($...$ / \begin{bmatrix}) for MS Word, Notion &amp; Overleaf"><input id="chkMathLatex" type="checkbox" /> LaTeX Math (AI Vision)</label>
               </div>
               <button id="btnRunOcr" type="button" class="btn btn-primary">Extract &amp; Copy Text</button>
               <div id="progressWrap" class="progress-wrap">
@@ -173,7 +174,7 @@
       <article class="glass-editorial" style="margin-top: 38px;">
         <h2>Need Automatic Multi-Page Screen Capture Without Pressing Ctrl+V?</h2>
         <p style="margin-bottom: 16px;">
-          For long lecture slide decks or protected browser readers, download <a href="/#downloads">MLPocr v1.7.1 for Windows or Android</a>. On Windows, select any screen region once and let MLPocr automatically press Page Down, Arrow, or Scroll until the final page while stripping repeated headers. On Android, keep the Floating Capture Bubble hovering over any study app with custom Area Crop.
+          For long lecture slide decks or protected browser readers, download <a href="/#downloads">MLPocr v1.7.2 for Windows or Android</a>. On Windows, select any screen region once and let MLPocr automatically press Page Down, Arrow, or Scroll until the final page while stripping repeated headers. On Android, keep the Floating Capture Bubble hovering over any study app with custom Area Crop.
         </p>
         <h3>Frequently Asked Questions</h3>
         <p><strong>How do I paste multiple screenshots into MLPocr without saving files?</strong><br />Take any screenshot with Win+Shift+S, PrintScreen, or Cmd+Shift+4, click anywhere on the MLPocr screenshot page, and press Ctrl+V to stack each snip into the extraction queue.</p>
@@ -198,7 +199,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script defer>window.addEventListener("DOMContentLoaded",function(){if(window.pdfjsLib)window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";});</script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="/assets/js/site.js?v=1.7.1" defer></script>
-  <script src="/assets/js/ocr-web.js?v=1.7.1" defer></script>
+  <script src="/assets/js/site.js?v=1.7.2" defer></script>
+  <script src="/assets/js/ocr-web.js?v=1.7.2" defer></script>
 </body>
 </html>

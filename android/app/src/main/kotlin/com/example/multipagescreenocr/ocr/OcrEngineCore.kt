@@ -166,13 +166,39 @@ object OcrEngineCore {
     return sb.toString().trim()
   }
 
+  fun normalizeMathGlitches(text: String): String {
+    if (text.isEmpty()) return ""
+    return text.replace(Regex("""(^|[\s=(,])\+\-(\s*(?:\d|[a-zA-Z(]))"""), "$1±$2")
+  }
+
+  fun looksLikeMathOrMatrix(text: String): Boolean {
+    if (text.isBlank()) return false
+    if (Regex("[∫∑∏√±≤≥≠∞∂∇]").containsMatchIn(text)) return true
+    if (Regex("""(^|[\s=])\+\-\s*[0-9a-zA-Z(]""").containsMatchIn(text)) return true
+    val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+    var hasSplitBracket = false
+    var shortMathRows = 0
+    for (l in lines) {
+      val opens = l.count { it == '[' }
+      val closes = l.count { it == ']' }
+      if (opens != closes) hasSplitBracket = true
+      if (Regex("""^[0-9a-zA-Z+\-*/=^()\[\]|\s]{1,18}$""").matches(l) && l.any { it.isDigit() }) {
+        shortMathRows++
+      }
+    }
+    val mathKeyword = Regex("""\b(matrix|determinant|integral|derivative|equation|evaluate|value of x)\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)
+    return (hasSplitBracket && (mathKeyword || shortMathRows >= 1)) || (mathKeyword && shortMathRows >= 2)
+  }
+
   fun cleanExtractedText(text: String): String {
     if (text.isBlank()) return ""
+    val normalized = normalizeMathGlitches(text)
     val out = mutableListOf<String>()
     var blankRun = 0
-    for (raw in text.lines()) {
-      val t = raw.trim().replace(Regex("""[ \t]{2,}"""), " ")
-      if (t.isEmpty()) {
+    for (raw in normalized.lines()) {
+      val keepSpacing = raw.any { it in "⎡⎢⎣⎤⎥⎦" } || raw.contains("\\begin{")
+      val t = if (keepSpacing) raw.trimEnd() else raw.trim().replace(Regex("""[ \t]{2,}"""), " ")
+      if (t.isBlank()) {
         blankRun++
         if (blankRun <= 1 && out.isNotEmpty()) out.add("")
       } else {
@@ -301,7 +327,8 @@ object OcrEngineCore {
         val image = InputImage.fromBitmap(target, 0)
         val result = recognizer.process(image).await()
         val words = mlKitTextToWordBoxes(result)
-        if (words.isNotEmpty()) reconstructLayoutByCoordinates(words) else result.text
+        val rawText = if (words.isNotEmpty()) reconstructLayoutByCoordinates(words) else result.text
+        normalizeMathGlitches(rawText)
       } finally {
         if (target !== boosted) target.recycle()
         if (boosted !== bitmap) boosted.recycle()

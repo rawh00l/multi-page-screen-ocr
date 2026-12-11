@@ -200,7 +200,7 @@ function Invoke-OcrOnBitmap {
         $softBmp = Await-WinRT -WinRtTask ($decoder.GetSoftwareBitmapAsync()) -ResultType ([Windows.Graphics.Imaging.SoftwareBitmap])
         $ocrResult = Await-WinRT -WinRtTask ($OcrEngine.RecognizeAsync($softBmp)) -ResultType ([Windows.Media.Ocr.OcrResult])
 
-        return (Format-OcrResultByLayout -OcrResult $ocrResult)
+        return (Normalize-MathGlitches -Text (Format-OcrResultByLayout -OcrResult $ocrResult))
     } finally {
         if ($softBmp) { try { $softBmp.Dispose() } catch {} }
         $ms.Dispose()
@@ -249,15 +249,41 @@ function Remove-RepeatedWatermarks {
     return ,([string[]]$cleaned)
 }
 
+function Normalize-MathGlitches {
+    param([string]$Text)
+    if ([string]::IsNullOrEmpty($Text)) { return "" }
+    return ([regex]::Replace($Text, '(^|[\s=(,])\+\-(\s*(?:\d|[a-zA-Z(]))', '$1' + [char]0x00B1 + '$2'))
+}
+
+function Test-LikelyMathOrMatrixContent {
+    param([string]$Text)
+    if ([string]::IsNullOrWhiteSpace($Text)) { return $false }
+    if ($Text -match '[\u222B\u2211\u220F\u221A\u00B1\u2264\u2265\u2260\u221E\u2202\u2207]') { return $true }
+    if ($Text -match '(^|[\s=])\+\-\s*[0-9a-zA-Z(]') { return $true }
+    $lines = @($Text -split "\r?\n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" })
+    $hasSplitBracket = $false
+    $shortMathRows = 0
+    foreach ($l in $lines) {
+        $opens = ([regex]::Matches($l, '\[')).Count
+        $closes = ([regex]::Matches($l, '\]')).Count
+        if ($opens -ne $closes) { $hasSplitBracket = $true }
+        if ($l -match '^[0-9a-zA-Z+\-*/=^()\[\]|\s]{1,18}$' -and $l -match '\d') { $shortMathRows++ }
+    }
+    $mathKeyword = ($Text -match '(?i)\b(matrix|determinant|integral|derivative|equation|evaluate|value of x)\b')
+    return (($hasSplitBracket -and ($mathKeyword -or $shortMathRows -ge 1)) -or ($mathKeyword -and $shortMathRows -ge 2))
+}
+
 function Clean-ExtractedText {
     param([string]$Text)
     if ([string]::IsNullOrWhiteSpace($Text)) { return "" }
-    $lines = $Text -split "\r?\n"
+    $normalized = Normalize-MathGlitches -Text $Text
+    $lines = $normalized -split "\r?\n"
     $out = New-Object System.Collections.Generic.List[string]
     $blankRun = 0
     foreach ($raw in $lines) {
-        $t = ($raw -replace "[ \t]{2,}", " ").Trim()
-        if ($t -eq "") {
+        $keepSpacing = ($raw -match '[\u23A1\u23A2\u23A3\u23A4\u23A5\u23A6]|\\begin\{')
+        $t = if ($keepSpacing) { $raw.TrimEnd() } else { ($raw -replace "[ \t]{2,}", " ").Trim() }
+        if ([string]::IsNullOrWhiteSpace($t)) {
             $blankRun++
             if ($blankRun -le 1 -and $out.Count -gt 0) { $out.Add("") }
         } else {

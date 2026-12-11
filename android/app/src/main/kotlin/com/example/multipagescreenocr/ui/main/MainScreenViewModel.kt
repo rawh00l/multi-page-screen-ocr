@@ -12,6 +12,7 @@ import com.example.multipagescreenocr.BuildConfig
 import com.example.multipagescreenocr.data.CaptureRepository
 import com.example.multipagescreenocr.ocr.CapturedPage
 import com.example.multipagescreenocr.ocr.NormalizedRegion
+import com.example.multipagescreenocr.ocr.MathFormat
 import com.example.multipagescreenocr.ocr.OcrEngineCore
 import com.example.multipagescreenocr.ocr.VisionOcrEngine
 import com.example.multipagescreenocr.ocr.VisionProvider
@@ -42,7 +43,9 @@ enum class OcrEngineMode(val label: String) {
 enum class FriendlyAlertAction {
   DISMISS,
   OPEN_VISION_SETUP,
-  SWITCH_TO_OFFLINE
+  SWITCH_TO_OFFLINE,
+  SWITCH_TO_VISION,
+  SWITCH_TO_VISION_LATEX
 }
 
 data class FriendlyAlertState(
@@ -74,6 +77,7 @@ data class OcrUiState(
   val skipDuplicates: Boolean = true,
   val autoResetQueue: Boolean = true,
   val appendOutput: Boolean = false,
+  val mathLatex: Boolean = false,
   val autoIntervalMs: Long = 2000L,
   val maxAutoPages: Int = 15,
   val themeMode: AppThemeMode = AppThemeMode.AUTO,
@@ -96,7 +100,8 @@ private data class CoreFlags(
   val stripWatermarks: Boolean,
   val skipDuplicates: Boolean,
   val autoResetQueue: Boolean,
-  val appendOutput: Boolean
+  val appendOutput: Boolean,
+  val mathLatex: Boolean
 )
 
 private data class VisionPrefs(
@@ -137,6 +142,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private val _skipDuplicates = MutableStateFlow(true)
   private val _autoResetQueue = MutableStateFlow(true)
   private val _appendOutput = MutableStateFlow(false)
+  private val _mathLatex = MutableStateFlow(prefs.getBoolean("math_latex", false))
   private val _autoIntervalMs = MutableStateFlow(2000L)
   private val _maxAutoPages = MutableStateFlow(15)
   private val _themeMode = MutableStateFlow(
@@ -186,7 +192,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   }
 
   private val coreFlagsFlow = combine(
-    listOf(_upscale2x, _boostInk, _includePageHeaders, _stripWatermarks, _skipDuplicates, _autoResetQueue, _appendOutput)
+    listOf(_upscale2x, _boostInk, _includePageHeaders, _stripWatermarks, _skipDuplicates, _autoResetQueue, _appendOutput, _mathLatex)
   ) { arr ->
     CoreFlags(
       upscale2x = arr[0],
@@ -195,7 +201,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       stripWatermarks = arr[3],
       skipDuplicates = arr[4],
       autoResetQueue = arr[5],
-      appendOutput = arr[6]
+      appendOutput = arr[6],
+      mathLatex = arr[7]
     )
   }
 
@@ -268,6 +275,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       skipDuplicates = flags.skipDuplicates,
       autoResetQueue = flags.autoResetQueue,
       appendOutput = flags.appendOutput,
+      mathLatex = flags.mathLatex,
       autoIntervalMs = cap[0] as Long,
       maxAutoPages = cap[1] as Int,
       themeMode = cap[2] as AppThemeMode,
@@ -292,6 +300,13 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   fun setIncludePageHeaders(enabled: Boolean) {
     _includePageHeaders.value = enabled
     prefs.edit().putBoolean("include_headers", enabled).apply()
+  }
+  fun setMathLatex(enabled: Boolean) {
+    _mathLatex.value = enabled
+    prefs.edit().putBoolean("math_latex", enabled).apply()
+    if (enabled && _ocrMode.value == OcrEngineMode.STANDARD_PRINT) {
+      setOcrMode(OcrEngineMode.AI_VISION)
+    }
   }
   fun setStripWatermarks(enabled: Boolean) { _stripWatermarks.value = enabled }
   fun setSkipDuplicates(enabled: Boolean) { _skipDuplicates.value = enabled }
@@ -353,6 +368,22 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       FriendlyAlertAction.SWITCH_TO_OFFLINE -> {
         _ocrMode.value = OcrEngineMode.STANDARD_PRINT
         prefs.edit().putString("ocr_mode", OcrEngineMode.STANDARD_PRINT.name).apply()
+        if (CaptureRepository.pages.value.isNotEmpty()) {
+          runBatchOcr(context)
+        }
+      }
+      FriendlyAlertAction.SWITCH_TO_VISION -> {
+        _mathLatex.value = false
+        prefs.edit().putBoolean("math_latex", false).apply()
+        setOcrMode(OcrEngineMode.AI_VISION)
+        if (CaptureRepository.pages.value.isNotEmpty()) {
+          runBatchOcr(context)
+        }
+      }
+      FriendlyAlertAction.SWITCH_TO_VISION_LATEX -> {
+        _mathLatex.value = true
+        prefs.edit().putBoolean("math_latex", true).apply()
+        setOcrMode(OcrEngineMode.AI_VISION)
         if (CaptureRepository.pages.value.isNotEmpty()) {
           runBatchOcr(context)
         }
@@ -611,7 +642,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
               provider = _visionProvider.value,
               apiKey = _visionApiKey.value,
               customEndpoint = _visionEndpoint.value,
-              customModel = _visionModel.value
+              customModel = _visionModel.value,
+              mathFormat = if (_mathLatex.value) MathFormat.LATEX else MathFormat.UNICODE
             )
           }.getOrElse { err ->
             lastOcrError = formatFriendlyError(err.message)
@@ -650,13 +682,24 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     }
     _outputText.value = finalOutput
 
-    if (_autoResetQueue.value) {
+    val mathDetected = mode == OcrEngineMode.STANDARD_PRINT && finalOutput.isNotBlank() && OcrEngineCore.looksLikeMathOrMatrix(newCombined)
+    if (_autoResetQueue.value && !mathDetected) {
       CaptureRepository.clearPages()
     }
 
     if (finalOutput.isNotBlank()) {
       copyToClipboard(context, finalOutput)
       _statusText.value = "Done! Extracted ${pages.size} page(s) & copied to Clipboard."
+      if (mathDetected) {
+        _friendlyAlert.value = FriendlyAlertState(
+          title = "Math / Matrix Detected",
+          message = "Offline Print cannot preserve 2D matrices, fractions, or raised powers cleanly. Re-run this queue with AI Vision for exact Visual Unicode or LaTeX output?",
+          primaryLabel = "Re-run AI Vision",
+          primaryAction = FriendlyAlertAction.SWITCH_TO_VISION,
+          secondaryLabel = "LaTeX Mode",
+          secondaryAction = FriendlyAlertAction.SWITCH_TO_VISION_LATEX
+        )
+      }
     } else {
       val errMsg = lastOcrError
       if (errMsg != null) {

@@ -5,8 +5,15 @@
  * GEMINI_API_KEY secret (never sent to or readable by the browser).
  */
 
-const OCR_PROMPT =
-  "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.";
+const OCR_PROMPT_UNICODE =
+  "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. For mathematical expressions, use crisp Unicode symbols and superscripts/subscripts (e.g., x², x₁, ±, √, ∫, ∑, ≤, ≥, ≠, ÷, ×, →, θ, π); for matrices and determinants, align rows cleanly using Unicode box brackets (⎡ ... ⎤, ⎢ ... ⎥, ⎣ ... ⎦) or parentheses/bars so the 2D layout matches the image. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.";
+
+const OCR_PROMPT_LATEX =
+  "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim, preserving line breaks and MCQ options cleanly. Format ALL mathematical expressions, powers, fractions, roots, integrals, and matrices using clean standard LaTeX ($...$ inline and $$...$$ for display equations/matrices with \\begin{bmatrix}...\\end{bmatrix}, \\frac{...}{...}, \\pm, etc.) so it can be pasted directly into Microsoft Word, Notion, or Overleaf. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.";
+
+export function getOcrPrompt(mathFormat = "unicode") {
+  return mathFormat === "latex" ? OCR_PROMPT_LATEX : OCR_PROMPT_UNICODE;
+}
 
 const ALLOWED_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_BASE64_CHARS = 9_500_000;
@@ -208,6 +215,7 @@ export async function onRequestPost(context) {
 
   const imageBase64 = String(body?.imageBase64 || "").replace(/^data:[^;]+;base64,/, "").trim();
   const mimeType = String(body?.mimeType || "image/jpeg").trim().toLowerCase();
+  const mathFormat = body?.mathFormat === "latex" ? "latex" : "unicode";
 
   if (!imageBase64 || !ALLOWED_MIMES.has(mimeType)) {
     return jsonResponse({ error: "Please upload a valid PNG, JPG, or WebP image." }, 400);
@@ -256,7 +264,7 @@ export async function onRequestPost(context) {
   const baseContents = [
     {
       parts: [
-        { text: OCR_PROMPT },
+        { text: getOcrPrompt(mathFormat) },
         { inline_data: { mime_type: mimeType, data: imageBase64 } },
       ],
     },
