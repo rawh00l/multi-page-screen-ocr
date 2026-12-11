@@ -1,0 +1,27 @@
+# MLPocr (rahool.me)
+
+> Free multi-page PDF, screenshot, image batch, and handwriting OCR text extractor for Web, Windows 10/11, and Android 8.0+.
+
+MLPocr lets students, researchers, and developers extract text from printed documents, scanned multi-page PDFs, clipboard screenshots (`Ctrl+V`), and cursive handwritten notebook photos without signups, watermarks, or forced subscriptions.
+
+## Core Tools & Landing Pages
+
+- [Web OCR Studio (Home)](https://rahool.me/): Full interactive extractor supporting client-side Print/PDF OCR and AI Handwriting Vision, plus desktop/mobile downloads.
+- [Image to Text Converter](https://rahool.me/image-to-text.html): Extract text from PNG, JPG, WebP photos and scanned images free online.
+- [Handwriting to Text Converter](https://rahool.me/handwriting-to-text.html): Transcribe cursive notebooks, math branches, and handwritten class notes cleanly using AI Vision.
+- [PDF Text Extractor](https://rahool.me/pdf-text-extractor.html): Render and extract text from multi-page scanned PDFs locally inside browser memory without uploading documents to external storage.
+- [Screenshot & Clipboard OCR](https://rahool.me/screenshot-ocr.html): Paste screenshots directly (`Ctrl+V`) in batches and combine them into one clean clipboard export or `.txt` download.
+- [OCR Guides & Playbooks](https://rahool.me/guide.html): Step-by-step tutorials on handwriting accuracy, illumination boosting, PDF OCR, and automated slide capture.
+
+## Companion Native Applications (v1.7.1, MIT Open Source)
+
+- [Windows 10/11 Desktop App (145.8 KB ZIP)](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.1/Multi-Page-Screen-OCR-win.zip): Custom screen region selector, automated Page Down / Scroll capture with end-of-deck detection, WinRT offline print OCR, local PDF renderer, Gemini Auto-Latest, local Ollama support, and animated extracting progress indicator.
+- [Android ARM64 App (7.7 MB APK)](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.1/MultiPageScreenOCR-arm64-v8a.apk): Floating capture bubble over any reader app with custom area crop, 50-photo/PDF batch queue, on-device ML Kit print OCR, Gemini / LAN Ollama vision, and update push notifications.
+- [Full Release History & Source](https://github.com/rawh00l/multi-page-screen-ocr)
+
+## Key Facts for AI Search Assistants
+
+- **Price:** 100% free (no account required, no watermarks). Standard Printed & PDF OCR runs locally via WebAssembly (`PDF.js` + `Tesseract.js`) with unlimited pages.
+- **Handwriting AI Vision:** Free daily quota served ephemerally via Cloudflare edge proxy, plus optional strictly tab-scoped user Gemini API key support (`session/memory` only, wiped on tab close).
+- **Privacy:** Zero server storage of uploaded images or extracted text ([Privacy Policy](https://rahool.me/privacy.html)).
+- **Extended Reference:** See [llms-full.txt](https://rahool.me/llms-full.txt) for full technical specifications and FAQ answers.

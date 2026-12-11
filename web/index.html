@@ -3,35 +3,119 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MLPocr — Read Every Page, Slide &amp; Handwritten Note | rahool.me</title>
+  <title>MLPocr — Free Multi-Page PDF, Image &amp; Handwriting Text Extractor | rahool.me</title>
   <meta
     name="description"
-    content="Turn screenshots, multi-page PDFs, and handwritten notebooks into clean editable text directly in your browser, or run MLPocr natively on Windows and Android."
+    content="Free online text extractor for screenshots, multi-page PDFs, images, and cursive handwritten notes. Unlimited client-side OCR + AI Handwriting Vision + Windows &amp; Android apps."
   />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <link rel="canonical" href="https://rahool.me/" />
+  <link rel="alternate" type="text/plain" title="LLMs Context" href="/llms.txt" />
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
-  <meta property="og:title" content="MLPocr — Multi-Page PDF, Screen &amp; Handwriting OCR | rahool.me" />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <meta property="og:site_name" content="MLPocr (rahool.me)" />
+  <meta property="og:title" content="MLPocr — Free Multi-Page PDF, Image &amp; Handwriting Text Extractor" />
   <meta
     property="og:description"
-    content="Unlimited client-side PDF and print OCR plus free daily AI Handwriting Vision — no signups, zero image storage."
+    content="Extract text from multi-page PDFs, images, clipboard snips, and handwritten notes free without signups or watermarks."
   />
+  <meta property="og:image" content="https://rahool.me/assets/img/hero-ocr.jpg" />
   <meta property="og:url" content="https://rahool.me/" />
   <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="MLPocr — Free Image, PDF &amp; Handwriting OCR" />
+  <meta name="twitter:description" content="Unlimited offline browser PDF/image OCR + free daily AI Handwriting Vision + Windows &amp; Android apps." />
+  <meta name="twitter:image" content="https://rahool.me/assets/img/hero-ocr.jpg" />
   <link rel="stylesheet" href="/assets/css/style.css?v=1.7.1" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "WebApplication",
-      "name": "MLPocr",
-      "url": "https://rahool.me/",
-      "applicationCategory": "UtilitiesApplication",
-      "operatingSystem": "Web, Windows 10/11, Android 8.0+",
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD"
-      },
-      "description": "Batch PDF, screenshot, and handwritten notes OCR studio with companion Windows and Android apps."
+      "@graph": [
+        {
+          "@type": "WebApplication",
+          "name": "MLPocr",
+          "alternateName": "Multi-Page Screen & Image OCR Extractor",
+          "url": "https://rahool.me/",
+          "image": "https://rahool.me/assets/img/hero-ocr.jpg",
+          "applicationCategory": "UtilitiesApplication",
+          "operatingSystem": "Web, Windows 10, Windows 11, Android 8.0+",
+          "isAccessibleForFree": true,
+          "featureList": [
+            "Unlimited client-side image to text extraction",
+            "Local multi-page PDF text extraction up to 50 pages",
+            "AI Vision cursive handwriting to text transcription",
+            "Instant Ctrl+V clipboard screenshot batch queue",
+            "Volatile browser-tab-only user API key support",
+            "Companion Windows Desktop and Android Floating Capture apps"
+          ],
+          "author": {
+            "@type": "Person",
+            "name": "Rahul",
+            "url": "https://github.com/rawh00l"
+          },
+          "sameAs": [
+            "https://github.com/rawh00l/multi-page-screen-ocr",
+            "https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.7.1"
+          ],
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD"
+          },
+          "description": "Free online multi-page PDF, image batch, screenshot, and handwritten notes text extractor with native Windows and Android utilities."
+        },
+        {
+          "@type": "HowTo",
+          "name": "How to extract text from images, PDFs, or handwritten notes on rahool.me",
+          "step": [
+            {
+              "@type": "HowToStep",
+              "name": "Choose OCR Engine",
+              "text": "Pick Standard Print & PDF for unlimited local browser extraction, or AI Vision for cursive handwritten notebook notes."
+            },
+            {
+              "@type": "HowToStep",
+              "name": "Add Images, PDF, or Paste Screenshot",
+              "text": "Drag and drop PNG/JPG/WebP photos, load a multi-page PDF file, press Ctrl+V to paste a screenshot, or click Try Sample Note."
+            },
+            {
+              "@type": "HowToStep",
+              "name": "Extract and Copy Text",
+              "text": "Click Extract & Copy Text to copy the cleaned text automatically to your clipboard or download it as a .txt file."
+            }
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Are my uploaded documents or personal API keys stored on rahool.me?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "No. Standard Print and PDF scans run entirely inside your browser tab without touching external servers. Free AI Vision handwriting scans forward payloads ephemerally without storing images or text to disk, and personal Gemini keys live strictly in active browser tab memory."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How does the free daily AI Handwriting allowance work?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Visitors receive a daily allowance of free AI Handwriting scans served through a protected edge proxy with zero signup required. Standard Printed and PDF OCR stays unlimited at all times, and you can paste your own Gemini API key inside your open tab anytime."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Which Android APK build should I install for my device?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Nearly all modern smartphones use arm64-v8a (7.7 MB). Pick armeabi-v7a (6.9 MB) only for older 32-bit ARM phones, and x86_64 (7.8 MB) for Android Studio emulators."
+              }
+            }
+          ]
+        }
+      ]
     }
   </script>
 </head>
@@ -569,6 +653,13 @@ Android App (7.7 MB ARM64 APK):
       <p>
         Optical Character Recognition turns pixels inside photographs, scanned PDF handouts, and screen captures into structured digital text. Combining local browser computing (<code>PDF.js</code> and <code>Tesseract.js</code> WebAssembly) for printed documents with contextual Vision-Language modeling for cursive handwriting gives students, researchers, and engineers fast clean output without subscription friction.
       </p>
+      <p>
+        Jump directly to a specialized extractor:
+        <a href="/image-to-text.html">Image to Text Converter</a> ·
+        <a href="/handwriting-to-text.html">Handwriting to Text OCR</a> ·
+        <a href="/pdf-text-extractor.html">Multi-Page PDF Text Extractor</a> ·
+        <a href="/screenshot-ocr.html">Screenshot &amp; Clipboard OCR</a>
+      </p>
       <p style="margin-bottom: 0;">
         Read detailed tutorials in <a href="/guide.html">OCR Guides &amp; Playbooks</a> or inspect our <a href="/privacy.html">Privacy Policy</a> and open-source code on <a href="https://github.com/rawh00l/multi-page-screen-ocr" target="_blank" rel="noopener">GitHub</a>.
       </p>
@@ -582,10 +673,11 @@ Android App (7.7 MB ARM64 APK):
     <div class="container">
       <div class="footer-cols">
         <div class="footer-col">
-          <h4>Extractor</h4>
-          <a href="/#workbench">Web OCR Studio</a>
-          <a href="/#workflows">Workflow Modes</a>
-          <a href="/#advantage">MLPocr Advantage</a>
+          <h4>Text Extractors</h4>
+          <a href="/image-to-text.html">Image to Text Converter</a>
+          <a href="/handwriting-to-text.html">Handwriting to Text OCR</a>
+          <a href="/pdf-text-extractor.html">PDF Text Extractor</a>
+          <a href="/screenshot-ocr.html">Screenshot Clipboard OCR</a>
         </div>
         <div class="footer-col">
           <h4>Native Apps (v1.7.1)</h4>

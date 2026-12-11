@@ -851,6 +851,10 @@ function extractGeminiTextLocal(data) {
     URL.revokeObjectURL(url);
   });
 
+  const defaultEngine = document.getElementById("workbench")?.getAttribute("data-default-engine");
+  if (defaultEngine === "vision") {
+    setEngine("vision");
+  }
   updateQueueUi();
   refreshHealth();
 })();
