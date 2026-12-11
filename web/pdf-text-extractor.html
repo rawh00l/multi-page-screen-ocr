@@ -37,6 +37,27 @@
           "operatingSystem": "Web, Windows, Android",
           "isAccessibleForFree": true,
           "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Does MLPocr upload my PDF files to a server?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "No. Standard PDF extraction renders every page locally in your browser via PDF.js and WebAssembly Tesseract OCR with zero server file uploads."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How many PDF pages can I extract in one batch?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "You can queue up to 50 PDF pages per batch online for free, or extract unlimited multi-page decks locally using the Windows and Android apps."
+              }
+            }
+          ]
         }
       ]
     }
@@ -154,9 +175,12 @@
         <p>
           Scanned exam papers, textbook chapters, and non-selectable government PDFs store raster images inside each page instead of selectable fonts. MLPocr decodes every PDF page inside your device's browser memory with <code>PDF.js</code>, cleans dark scanner margins using Boost Ink, and extracts editable text with optional page dividers and instant `.txt` export.
         </p>
-        <p style="margin-bottom: 0;">
+        <p style="margin-bottom: 16px;">
           Working with protected web-only PDFs that cannot be downloaded? Install <a href="/#downloads">MLPocr for Windows or Android</a> to auto-capture scrolling pages directly from your screen.
         </p>
+        <h3>Frequently Asked Questions</h3>
+        <p><strong>Does MLPocr upload my PDF files to a server?</strong><br />No. Standard PDF extraction renders every page locally in your browser via PDF.js and WebAssembly Tesseract OCR with zero server file uploads.</p>
+        <p style="margin-bottom: 0;"><strong>How many PDF pages can I extract in one batch?</strong><br />You can queue up to 50 PDF pages per batch online for free, or extract unlimited multi-page decks locally using the Windows and Android apps.</p>
       </article>
     </div>
   </section>

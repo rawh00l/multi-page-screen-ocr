@@ -9,7 +9,9 @@
     content="Free online text extractor for screenshots, multi-page PDFs, images, and cursive handwritten notes. Unlimited client-side OCR + AI Handwriting Vision + Windows &amp; Android apps."
   />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="theme-color" content="#020202" />
   <link rel="canonical" href="https://rahool.me/" />
+  <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="alternate" type="text/plain" title="LLMs Context" href="/llms.txt" />
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
@@ -40,6 +42,8 @@
           "image": "https://rahool.me/assets/img/hero-ocr.jpg",
           "applicationCategory": "UtilitiesApplication",
           "operatingSystem": "Web, Windows 10, Windows 11, Android 8.0+",
+          "softwareVersion": "1.7.1",
+          "downloadUrl": "https://github.com/rawh00l/multi-page-screen-ocr/releases/latest",
           "isAccessibleForFree": true,
           "featureList": [
             "Unlimited client-side image to text extraction",
@@ -53,6 +57,17 @@
             "@type": "Person",
             "name": "Rahul",
             "url": "https://github.com/rawh00l"
+          },
+          "publisher": {
+            "@type": "Organization",
+            "name": "MLPocr (rahool.me)",
+            "url": "https://rahool.me/",
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "contactType": "customer support",
+              "email": "support@rahool.me",
+              "url": "https://rahool.me/contact"
+            }
           },
           "sameAs": [
             "https://github.com/rawh00l/multi-page-screen-ocr",
@@ -147,6 +162,8 @@
         <img
           src="/assets/img/hero-ocr.jpg"
           alt="Handwritten math notebook scanned through a translucent viewfinder beam into structured digital text"
+          fetchpriority="high"
+          decoding="async"
         />
         <a href="#downloads" class="hero-frame-pill">
           MLPocr v1.7.1 for Windows &amp; Android is live &nbsp;›

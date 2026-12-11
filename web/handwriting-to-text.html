@@ -37,6 +37,27 @@
           "operatingSystem": "Web, Windows, Android",
           "isAccessibleForFree": true,
           "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Can MLPocr read cursive handwriting and math notes accurately?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. AI Vision mode interprets full handwritten words, numbered bullet lists, and math expressions in context instead of chopping cursive letters apart like classical OCR."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Are my handwritten notebook photos stored on rahool.me?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "No. Images sent through AI Vision are processed ephemerally over HTTPS and never saved, logged, or sold."
+              }
+            }
+          ]
         }
       ]
     }
@@ -154,9 +175,12 @@
         <p>
           Legacy OCR engines try to slice each word into rigid printed rectangles. Connected cursive strokes, slanted ruled paper, and colored pen annotations cause characters to break apart. MLPocr pairs fast browser resizing with Gemini Vision transcription that reads complete phrases, numbering, and line breaks verbatim without cutting pages short.
         </p>
-        <p style="margin-bottom: 0;">
+        <p style="margin-bottom: 16px;">
           Want unlimited offline runs with local Ollama? Install the free <a href="/#downloads">MLPocr Windows or Android app</a>, or read <a href="/guide">Handwriting OCR Tips</a>.
         </p>
+        <h3>Frequently Asked Questions</h3>
+        <p><strong>Can MLPocr read cursive handwriting and math notes accurately?</strong><br />Yes. AI Vision mode interprets full handwritten words, numbered bullet lists, and math expressions in context instead of chopping cursive letters apart like classical OCR.</p>
+        <p style="margin-bottom: 0;"><strong>Are my handwritten notebook photos stored on rahool.me?</strong><br />No. Images sent through AI Vision are processed ephemerally over HTTPS and never saved, logged, or sold.</p>
       </article>
     </div>
   </section>

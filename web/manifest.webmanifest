@@ -1,0 +1,35 @@
+{
+  "name": "MLPocr — Multi-Page PDF, Image & Handwriting OCR",
+  "short_name": "MLPocr",
+  "description": "Free online multi-page PDF, image batch, screenshot, and handwritten notebook text extractor.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#020202",
+  "theme_color": "#020202",
+  "icons": [
+    {
+      "src": "/assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Handwriting to Text",
+      "short_name": "Handwriting",
+      "url": "/handwriting-to-text"
+    },
+    {
+      "name": "Image to Text",
+      "short_name": "Images",
+      "url": "/image-to-text"
+    },
+    {
+      "name": "PDF Text Extractor",
+      "short_name": "PDF OCR",
+      "url": "/pdf-text-extractor"
+    }
+  ]
+}

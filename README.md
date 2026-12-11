@@ -13,7 +13,9 @@
 
 Extract text from **multi-page slides, scrolling web documents, local PDFs, image batches, and handwritten notebook scans** — 100% free, zero API keys, zero telemetry, with coordinate-aligned output auto-copied straight to your Clipboard.
 
-[Web App (`rahool.me`)](https://rahool.me) • [Downloads & Release History](DOWNLOADS.md) • [All GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases) • [Privacy Policy](PRIVACY.md) • [Terms of Service](TERMS.md) • [Changelog](CHANGELOG.md) • [User Guide](GUIDE.md)
+🌐 **Use Instantly Online (`rahool.me`):** [MLPocr Web Studio](https://rahool.me) • [Handwriting to Text](https://rahool.me/handwriting-to-text) • [Image to Text](https://rahool.me/image-to-text) • [PDF Text Extractor](https://rahool.me/pdf-text-extractor) • [Screenshot OCR](https://rahool.me/screenshot-ocr)
+
+[Web App (`rahool.me`)](https://rahool.me) • [Downloads & Release History](DOWNLOADS.md) • [All GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases) • [Privacy Policy](PRIVACY.md) • [Terms of Service](TERMS.md) • [Changelog](CHANGELOG.md) • [User Guide](GUIDE.md) • [Support (`support@rahool.me`)](https://rahool.me/contact)
 
 </div>
 
