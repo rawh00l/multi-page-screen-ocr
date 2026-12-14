@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
   <meta name="google-adsense-account" content="ca-pub-8466864843013706" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8466864843013706" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.7.5" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.8.0d" />
 </head>
 <body>
   <header class="site-header">
@@ -37,11 +37,25 @@
   <main class="container page-section">
     <article class="card prose">
       <h1>OCR Guides, Handwriting Tips &amp; Workflow Playbooks</h1>
+      <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: -6px;">Last updated: December 14, 2026 • Covers MLPocr Web, Windows &amp; Android v1.8.0</p>
       <p>
         Whether you are digitizing university lecture notes, copying formulas from a textbook PDF, or capturing 40 slides during an online workshop, using the right preprocessing and OCR engine makes a dramatic difference in accuracy.
       </p>
 
-      <h2>1. How to Extract Clean Text from Handwritten Notebook Photos</h2>
+      <nav class="toc-box" aria-label="Guide contents">
+        <h2>In This Guide</h2>
+        <div class="toc-links">
+          <a href="#handwriting">1. Handwritten Notebook Photos</a>
+          <a href="#pdf">2. Offline Multi-Page PDFs</a>
+          <a href="#native-apps">3. Web vs. Windows &amp; Android Apps</a>
+          <a href="#byok">4. API Key Safety (Tab-Scoped)</a>
+          <a href="#multilingual">5. 50+ Scripts &amp; Ctrl+V Clips</a>
+          <a href="#tables">6. Tables to Excel / Sheets / CSV</a>
+          <a href="#cheatsheet">7. Feature &amp; Shortcut Cheat Sheet</a>
+        </div>
+      </nav>
+
+      <h2 id="handwriting">1. How to Extract Clean Text from Handwritten Notebook Photos</h2>
       <p>
         Standard optical character recognition works by matching sharp grid glyphs against printed fonts (Arial, Times New Roman, etc.). Cursive handwriting connects letters unpredictably and tilts across ruled lines, which is why classical OCR often turns handwritten words into random punctuation or single characters.
       </p>
@@ -51,7 +65,7 @@
         <li><strong>Mind Orientation:</strong> Avoid tilted 45-degree desk angles; shoot directly above the notebook so line breaks stay crisp.</li>
       </ul>
 
-      <h2>2. Batch-Converting Multi-Page PDFs Without Uploading Sensitive Files</h2>
+      <h2 id="pdf">2. Batch-Converting Multi-Page PDFs Without Uploading Sensitive Files</h2>
       <p>
         Scanned PDFs (like question banks, receipts, or non-selectable lecture handouts) store flat images instead of text layers. Traditional cloud converters force you to upload an entire 50 MB PDF to a third-party server before extracting anything.
       </p>
@@ -59,7 +73,7 @@
         In MLPocr's <strong>Standard (Offline Print &amp; PDF)</strong> engine, PDF pages are rendered directly inside your own device's memory using client-side <code>PDF.js</code> on web, <code>Windows.Data.Pdf</code> on Windows, and <code>PdfRenderer</code> on Android. Only pixels stay in RAM while text is extracted — making it fast, unlimited, and genuinely private.
       </p>
 
-      <h2>3. Web Editor vs. Native Desktop &amp; Android Apps</h2>
+      <h2 id="native-apps">3. Web Editor vs. Native Desktop &amp; Android Apps</h2>
       <p>
         Use the <a href="/">rahool.me Web Tool</a> whenever you need quick text extraction from clipboard screenshots (<code>Ctrl+V</code>), PDFs, or occasional handwriting photos without installing anything.
       </p>
@@ -72,17 +86,17 @@
         <li><strong>Local Ollama AI Support:</strong> Run private multimodal vision models like <code>llama3.2-vision</code> on your own PC/LAN with zero cloud API calls.</li>
       </ul>
 
-      <h2>4. Keeping Your Optional API Key 100% Safe</h2>
+      <h2 id="byok">4. Keeping Your Optional API Key 100% Safe</h2>
       <p>
         When using your own Google AI Studio Gemini key on <strong>rahool.me</strong>, MLPocr intentionally avoids <code>localStorage</code> and server storage. Your key lives strictly inside an ephemeral JavaScript variable in that single open browser tab, calls Google directly, and disappears permanently when the tab closes.
       </p>
 
-      <h2>5. Multilingual Handwriting (Hindi, Tamil &amp; 50+ Scripts) &amp; Ctrl+C / Ctrl+V Clips</h2>
+      <h2 id="multilingual">5. Multilingual Handwriting (Hindi, Tamil &amp; 50+ Scripts) &amp; Ctrl+C / Ctrl+V Clips</h2>
       <p>
         Writing to text conversion isn't limited to English. Switch to <strong>AI Vision</strong> on the <a href="/handwriting-to-text">Handwriting to Text Converter</a> to scan cursive notebooks in Hindi, Tamil, Bengali, Telugu, Arabic, or bilingual mixed scripts verbatim without translation. For quick screen snips, copy any area on your screen with <code>Ctrl+C</code> / <code>Win+Shift+S</code> and press <code>Ctrl+V</code> directly inside the <a href="/screenshot-ocr">Screenshot OCR workbench</a>.
       </p>
 
-      <h2>6. Extracting Tables to Excel, Google Sheets &amp; CSV (Table Mode)</h2>
+      <h2 id="tables">6. Extracting Tables to Excel, Google Sheets &amp; CSV (Table Mode)</h2>
       <p>
         Standard plain-text OCR merges table columns into jumbled single lines. Use <strong>Table Mode (Excel/CSV)</strong> to extract marksheets, invoices, timetables, and price lists cleanly:
       </p>
@@ -93,11 +107,11 @@
         <li>Click <strong>Copy for Excel</strong> to paste straight into Excel or Google Sheets columns, or click <strong>Save .csv</strong> for a UTF-8 BOM CSV file that preserves Hindi/Tamil and math symbols cleanly in Excel.</li>
       </ol>
 
-      <h2>7. Complete Feature Cheat Sheet (What Every Toggle Does)</h2>
+      <h2 id="cheatsheet">7. Complete Feature Cheat Sheet (What Every Toggle Does)</h2>
       <ul>
         <li><strong>LaTeX Math (AI Vision):</strong> Leaves formulas unchecked for pure Unicode (<code>x² ± √a</code>, <code>⎡ 3  -4 ⎤</code>), or check it for <code>$...$</code> / <code>\begin{bmatrix}</code> output ready for Notion, MS Word, or Overleaf.</li>
         <li><strong>Boost faded ink &amp; shadows:</strong> Brightens paper shadows &amp; faint handwriting before OCR. On Android, dark-mode screens auto-invert automatically for offline ML Kit OCR.</li>
-        <li><strong>Save PNGs / Save PDF:</strong> Save queued captures directly as PNG files or combine them into a multi-page PDF locally (no server uploads).</li>
+        <li><strong>Save PNGs / Save PDF (Windows &amp; Android Apps):</strong> Save queued captures directly as PNG files or combine them into a multi-page PDF locally inside the desktop and Android apps; web exports text as clean <code>.txt</code> or <code>.csv</code>.</li>
         <li><strong>Keyboard Shortcuts (Web &amp; Windows):</strong> <code>Ctrl+V</code> pastes screenshots, <code>Ctrl+Enter</code> starts OCR on the current queue, and <code>F1</code> opens the full guide on Windows.</li>
       </ul>
 
@@ -130,6 +144,6 @@
       </div>
     </div>
   </footer>
-  <script src="/assets/js/site.js?v=1.7.5" defer></script>
+  <script src="/assets/js/site.js?v=1.8.0d" defer></script>
 </body>
 </html>

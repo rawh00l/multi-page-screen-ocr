@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
   <meta name="google-adsense-account" content="ca-pub-8466864843013706" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8466864843013706" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.7.5f" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.8.0d" />
 </head>
 <body>
   <header class="site-header">
@@ -70,8 +70,14 @@
       <h2>Quick Message Composer</h2>
       <p>Compose a structured bug report or feedback note to open in your email client or copy cleanly:</p>
       <div style="display: grid; gap: 10px; max-width: 640px;">
-        <input id="contactSubject" type="text" class="input" placeholder="Topic (e.g., Handwriting OCR feedback / APK question)" />
-        <textarea id="contactBody" class="output-area" style="min-height: 120px;" placeholder="Describe your device/browser and what happened..."></textarea>
+        <div>
+          <label class="fb-label" for="contactSubject">Topic</label>
+          <input id="contactSubject" type="text" class="input" placeholder="e.g., Handwriting OCR feedback / APK question" />
+        </div>
+        <div>
+          <label class="fb-label" for="contactBody">Message &amp; Device Details</label>
+          <textarea id="contactBody" class="output-area" style="min-height: 120px;" placeholder="Describe your device/browser and what happened..."></textarea>
+        </div>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
           <button id="btnSendContactMail" type="button" class="btn btn-primary">Open in Email App</button>
           <a href="https://github.com/rawh00l/multi-page-screen-ocr/issues/new" target="_blank" rel="noopener" class="btn">Submit on GitHub Instead</a>
@@ -93,7 +99,7 @@
       </div>
     </div>
   </footer>
-  <script src="/assets/js/site.js?v=1.7.5f" defer></script>
+  <script src="/assets/js/site.js?v=1.8.0d" defer></script>
   <script defer>
     window.addEventListener("DOMContentLoaded", function () {
       const copyBtn = document.getElementById("btnCopyEmail");

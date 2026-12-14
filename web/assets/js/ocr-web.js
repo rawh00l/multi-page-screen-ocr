@@ -201,6 +201,9 @@
     lastSnapshots: [], // [{ name, dataUrl }] preserved after queue runs for Side-by-Side Compare
     compareIdx: 0,
     isProcessing: false,
+    extractedCurrentQueue: false,
+    hadStandardQueue: false,
+    visionUploadConfirmed: false,
     dailyLimit: 5,
     remainingFree: null,
     freeAiConfigured: false,
@@ -302,6 +305,17 @@
     if (elBtnCopyExcel) elBtnCopyExcel.classList.toggle("btn-primary", isTable);
 
     // Calm Single-Target Highlighting (strictly 1 next primary button at a time)
+    if (state.extractedCurrentQueue && out.length > 0 && !state.isProcessing) {
+      if (isTable) {
+        if (elBtnCopyExcel) elBtnCopyExcel.classList.add("next-step-focus");
+        if (elNextStepCue) elNextStepCue.textContent = "Done! Table ready → Click Copy for Excel or Save .csv";
+      } else {
+        if (elBtnCopyOutput) elBtnCopyOutput.classList.add("next-step-focus");
+        if (elNextStepCue) elNextStepCue.textContent = "Done! Copied to clipboard → Paste anywhere or Save .txt";
+      }
+      return;
+    }
+
     if (count > 0 && state.engine === "vision" && !tabScopedGeminiKey && state.freeAiConfigured && state.remainingFree === 0) {
       if (elToggleByok) elToggleByok.classList.add("next-step-focus");
       if (elNextStepCue) elNextStepCue.textContent = "Step 2/3 → Daily quota used: paste your own Gemini key or switch to Offline Print";
@@ -334,6 +348,7 @@
   function setOutputFormat(fmt) {
     const cleanFmt = fmt === "table" ? "table" : fmt === "latex" ? "latex" : "unicode";
     state.outputFormat = cleanFmt;
+    state.extractedCurrentQueue = false;
     elFormatBtns.forEach((b) => b.classList.toggle("selected", b.getAttribute("data-format") === cleanFmt));
     if (elChkTableMode) elChkTableMode.checked = cleanFmt === "table";
     if (elChkMathLatex) elChkMathLatex.checked = cleanFmt === "latex";
@@ -429,14 +444,22 @@
     }
   }
 
-  function setEngine(mode) {
+  function setEngine(mode, opts = {}) {
+    const prevEngine = state.engine;
     state.engine = mode === "vision" ? "vision" : "standard";
+    state.extractedCurrentQueue = false;
+    if (prevEngine === "standard" && state.engine === "vision" && state.queue.length > 0 && !opts.confirmedCloudUpload) {
+      state.hadStandardQueue = true;
+      state.visionUploadConfirmed = false;
+    } else if (opts.confirmedCloudUpload || state.engine === "standard") {
+      state.visionUploadConfirmed = Boolean(opts.confirmedCloudUpload);
+    }
     elEngineStd.classList.toggle("selected", state.engine === "standard");
     elEngineVision.classList.toggle("selected", state.engine === "vision");
     if (elEngineHint) {
       elEngineHint.textContent =
         state.engine === "vision"
-          ? "AI Vision transcribes cursive handwriting, math matrices, equations, and mixed notes."
+          ? "AI Vision uploads images over HTTPS to Google Gemini (not stored on disk) for cursive notes, matrices & equations."
           : "Standard runs locally in your browser — unlimited PDF and printed text with zero uploads.";
     }
     if (elToggleByok) {
@@ -449,6 +472,31 @@
       elByokBar.style.display = state.engine === "vision" ? "flex" : "none";
     }
     clearAlert();
+    if (state.engine === "vision" && state.queue.length > 0 && state.hadStandardQueue && !state.visionUploadConfirmed) {
+      showFriendlyAlert(
+        "You queued files while in local Standard mode. AI Vision sends queued images over HTTPS to Google Gemini (not stored by MLPocr). Confirm before extracting or clear the queue.",
+        "warn",
+        [
+          {
+            label: "Confirm AI Vision Upload",
+            primary: true,
+            onClick: () => {
+              state.visionUploadConfirmed = true;
+              clearAlert();
+              updateGuidedFlow();
+            },
+          },
+          {
+            label: "Keep Local (Standard)",
+            onClick: () => setEngine("standard"),
+          },
+          {
+            label: "Clear Queue",
+            onClick: () => elBtnClearQueue.click(),
+          },
+        ]
+      );
+    }
     updateCompareView();
     updateGuidedFlow();
   }
@@ -523,6 +571,14 @@
 
   function updateQueueUi() {
     const count = state.queue.length;
+    state.extractedCurrentQueue = false;
+    if (count === 0) {
+      state.hadStandardQueue = false;
+      state.visionUploadConfirmed = false;
+    } else if (state.engine === "standard") {
+      state.hadStandardQueue = true;
+      state.visionUploadConfirmed = false;
+    }
     elQueueBadge.textContent = `Queued: ${count}`;
     elSelectionBanner.classList.toggle("has-items", count > 0);
     if (count === 0) {
@@ -1074,6 +1130,29 @@ function extractGeminiTextLocal(data) {
       return;
     }
 
+    if (state.engine === "vision" && state.hadStandardQueue && !state.visionUploadConfirmed) {
+      showFriendlyAlert(
+        "Confirm before uploading: queued image(s) were added in local Standard mode. AI Vision sends them over HTTPS to Google Gemini (not stored on disk).",
+        "warn",
+        [
+          {
+            label: "Confirm & Extract with AI Vision",
+            primary: true,
+            onClick: () => {
+              state.visionUploadConfirmed = true;
+              clearAlert();
+              elBtnRunOcr.click();
+            },
+          },
+          {
+            label: "Switch Back to Local Standard",
+            onClick: () => setEngine("standard"),
+          },
+        ]
+      );
+      return;
+    }
+
     state.lastSnapshots = state.queue.map((q) => ({ name: q.name, dataUrl: q.dataUrl }));
     state.compareIdx = 0;
     updateCompareView();
@@ -1114,6 +1193,9 @@ function extractGeminiTextLocal(data) {
       if (chunks.length > 0) {
         elOutput.value = chunks.join("\n\n");
         updateOutputStats();
+        if (!firstErr) {
+          state.extractedCurrentQueue = true;
+        }
         try {
           await navigator.clipboard.writeText(elOutput.value);
         } catch {
@@ -1173,7 +1255,7 @@ function extractGeminiTextLocal(data) {
               primary: true,
               onClick: () => {
                 setOutputFormat("unicode");
-                setEngine("vision");
+                setEngine("vision", { confirmedCloudUpload: true });
                 clearAlert();
                 elBtnRunOcr.click();
               },
@@ -1182,7 +1264,7 @@ function extractGeminiTextLocal(data) {
               label: "Use LaTeX & Re-run (Word / Notion)",
               onClick: () => {
                 setOutputFormat("latex");
-                setEngine("vision");
+                setEngine("vision", { confirmedCloudUpload: true });
                 clearAlert();
                 elBtnRunOcr.click();
               },

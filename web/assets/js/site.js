@@ -3,6 +3,43 @@
   const root = document.documentElement;
   const themeBtn = document.getElementById("btnTheme");
 
+  // Keep top navigation active highlight synchronized with page path & hash
+  const navLinks = Array.from(document.querySelectorAll(".nav-links a"));
+  function syncActiveNav() {
+    if (!navLinks.length) return;
+    const path = (window.location.pathname || "/").replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+    const hash = window.location.hash || "";
+    let matched = false;
+    navLinks.forEach((a) => {
+      let active = false;
+      try {
+        const u = new URL(a.href, window.location.origin);
+        const linkPath = u.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+        if (hash && u.hash === hash && linkPath === path) {
+          active = true;
+        } else if (!hash && !u.hash && linkPath === path) {
+          active = true;
+        }
+      } catch {}
+      if (active) matched = true;
+      a.classList.toggle("active", active);
+    });
+    if (!matched && path === "/") {
+      const homeLink = navLinks.find((a) => {
+        try {
+          const u = new URL(a.href, window.location.origin);
+          return (u.pathname === "/" || u.pathname === "/index.html") && !u.hash;
+        } catch {
+          return false;
+        }
+      });
+      if (homeLink) homeLink.classList.add("active");
+    }
+  }
+  syncActiveNav();
+  window.addEventListener("hashchange", syncActiveNav);
+  navLinks.forEach((a) => a.addEventListener("click", () => setTimeout(syncActiveNav, 20)));
+
   function resolveTheme(pref) {
     if (pref === "light" || pref === "dark") return pref;
     return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches
@@ -131,7 +168,7 @@
     const filterBtns = Array.from(document.querySelectorAll("[data-fb-filter]"));
     const ideaBtns = Array.from(document.querySelectorAll("[data-fb-idea]"));
 
-    let selectedRating = 5;
+    let selectedRating = 0;
     let activeFilter = "All";
     let allItems = [];
     const votedLocal = new Set(JSON.parse(localStorage.getItem("mlpocr_fb_votes") || "[]"));
@@ -140,14 +177,17 @@
       if (!starsWrap) return;
       starsWrap.querySelectorAll(".star-btn").forEach((b) => {
         const s = Number(b.getAttribute("data-star"));
-        b.classList.toggle("active", s <= val);
+        const on = s <= val;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-pressed", String(on));
       });
     }
 
     if (starsWrap) {
       starsWrap.querySelectorAll(".star-btn").forEach((b) => {
         b.addEventListener("click", () => {
-          selectedRating = Number(b.getAttribute("data-star")) || 5;
+          const clicked = Number(b.getAttribute("data-star")) || 0;
+          selectedRating = selectedRating === clicked ? 0 : clicked;
           paintStars(selectedRating);
         });
       });
@@ -302,6 +342,11 @@
     fbForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const message = (msgEl?.value || "").trim();
+      const category = catEl ? catEl.value : "Feature Request";
+      if (category === "Review" && selectedRating < 1) {
+        if (statusEl) statusEl.textContent = "Please choose a 1–5 star rating for a Review (or switch Category to Feature Request).";
+        return;
+      }
       if (message.length < 8) {
         if (statusEl) statusEl.textContent = "Please write at least 8 characters.";
         return;
@@ -314,9 +359,9 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action: "submit",
-            category: catEl ? catEl.value : "Feature Request",
+            category,
             platform: platEl ? platEl.value : "Web (rahool.me)",
-            rating: selectedRating,
+            rating: selectedRating >= 1 ? selectedRating : null,
             name: nameEl ? nameEl.value.trim() : "",
             website: hpEl ? hpEl.value : "",
             message,
@@ -328,6 +373,8 @@
           updateStats(data.stats);
           renderFeed();
           if (msgEl) msgEl.value = "";
+          selectedRating = 0;
+          paintStars(0);
           if (statusEl) statusEl.textContent = "Thank you! Your review / feature request is live.";
         } else {
           if (statusEl) statusEl.textContent = data.error || "Could not submit feedback.";
