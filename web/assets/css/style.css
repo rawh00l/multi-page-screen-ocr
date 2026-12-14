@@ -951,6 +951,149 @@ html[data-theme="light"] .compare-col-highlight {
 .glass-editorial h2 { margin-top: 0; font-size: 1.45rem; font-weight: 700; }
 .glass-editorial p, .glass-editorial li { color: var(--text-secondary); font-size: 0.94rem; }
 
+/* Reviews & Feature Feedback Board */
+.feedback-band {
+  padding: 96px 0;
+  border-top: 1px solid var(--border);
+}
+.feedback-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 20px;
+  margin-top: 28px;
+  align-items: start;
+}
+.feedback-panel {
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 24px;
+}
+.feedback-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.feedback-chip {
+  background: var(--glass-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.78rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+.feedback-chip:hover {
+  border-color: var(--brand);
+  color: var(--text);
+}
+.star-picker {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.star-btn {
+  background: transparent;
+  border: none;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--text-muted);
+  padding: 2px 3px;
+}
+.star-btn.active {
+  color: #f59e0b;
+}
+.feedback-field {
+  width: 100%;
+  background: rgba(128, 138, 156, 0.08);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+.feedback-field:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: -1px;
+}
+.feedback-feed-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  max-height: 460px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.feedback-item {
+  background: var(--glass-subtle);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+.feedback-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+.feedback-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-weight: 600;
+  color: var(--text);
+}
+.feedback-stars {
+  color: #f59e0b;
+  letter-spacing: 1px;
+}
+.upvote-btn {
+  min-width: 54px;
+  background: var(--glass-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.upvote-btn:hover {
+  border-color: var(--brand);
+}
+.upvote-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.feedback-hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+@media (max-width: 960px) {
+  .feedback-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Unobtrusive AdSense Hooks (collapsed visually until AdSense renders inside) */
 .ad-slot-quiet {
   max-width: 760px;

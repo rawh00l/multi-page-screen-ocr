@@ -31,7 +31,7 @@
   <meta name="twitter:title" content="MLPocr — Free Image, PDF &amp; Handwriting OCR" />
   <meta name="twitter:description" content="Unlimited offline browser PDF/image OCR + free daily AI Handwriting Vision + Windows &amp; Android apps." />
   <meta name="twitter:image" content="https://rahool.me/assets/img/hero-ocr.jpg" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.7.5" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.7.5f" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -150,6 +150,7 @@
         <a href="#downloads">Desktop &amp; Android</a>
         <a href="#workflows">Workflows</a>
         <a href="#advantage">Advantage</a>
+        <a href="#feedback">Feedback</a>
         <a href="/guide">Guides</a>
         <a href="/about">About</a>
         <button id="btnTheme" type="button" class="btn btn-sm">Theme: Auto</button>
@@ -627,6 +628,85 @@ Android App (7.7 MB ARM64 APK):
     </div>
   </section>
 
+  <!-- 5b. Live Reviews, Ratings & Daily Feature Request Board -->
+  <section id="feedback" class="feedback-band">
+    <div class="container">
+      <div class="section-intro">
+        <div>
+          <h2 class="section-display">REVIEWS &amp; FEATURE REQUESTS</h2>
+          <p class="section-sub">
+            Share your rating, report edge cases, or request &amp; upvote new features — we ship one new feature update every day.
+          </p>
+        </div>
+        <div id="feedbackStatsPill" class="feedback-badge" style="padding: 8px 14px; font-size: 0.85rem;">
+          Loading community board…
+        </div>
+      </div>
+
+      <div class="feedback-grid">
+        <form id="feedbackForm" class="feedback-panel" style="display: grid; gap: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <strong style="font-size: 1.02rem;">Post a Review or Request</strong>
+            <div class="star-picker" id="feedbackStars" role="radiogroup" aria-label="Star rating">
+              <button type="button" class="star-btn active" data-star="1" aria-label="1 star">★</button>
+              <button type="button" class="star-btn active" data-star="2" aria-label="2 stars">★</button>
+              <button type="button" class="star-btn active" data-star="3" aria-label="3 stars">★</button>
+              <button type="button" class="star-btn active" data-star="4" aria-label="4 stars">★</button>
+              <button type="button" class="star-btn active" data-star="5" aria-label="5 stars">★</button>
+            </div>
+          </div>
+
+          <div class="feedback-row">
+            <select id="fbCategory" class="feedback-field" style="flex: 1; min-width: 150px;" aria-label="Feedback type">
+              <option value="Feature Request">Feature Request</option>
+              <option value="Review">App Review</option>
+              <option value="Bug Report">Bug Report</option>
+            </select>
+            <select id="fbPlatform" class="feedback-field" style="flex: 1; min-width: 150px;" aria-label="Platform">
+              <option value="Web (rahool.me)">Web (rahool.me)</option>
+              <option value="Windows App">Windows App</option>
+              <option value="Android App">Android App</option>
+              <option value="All Platforms">All Platforms</option>
+            </select>
+          </div>
+
+          <div class="feedback-row" aria-label="Quick feature ideas">
+            <button type="button" class="feedback-chip" data-fb-idea="Add Table to Excel / CSV and Markdown table export">+ Table → Excel/CSV</button>
+            <button type="button" class="feedback-chip" data-fb-idea="Add Searchable PDF download with invisible selectable text layer">+ Searchable PDF</button>
+            <button type="button" class="feedback-chip" data-fb-idea="Add Hindi/Tamil language selector + 1-click OCR translation">+ OCR &amp; Translate</button>
+            <button type="button" class="feedback-chip" data-fb-idea="Add global Windows Quick-Snap hotkey (Ctrl+Shift+O) + QR scanner">+ Hotkey / QR Scan</button>
+          </div>
+
+          <input id="fbName" type="text" maxlength="40" class="feedback-field" placeholder="Your name (optional — default Anonymous User)" />
+          <input id="fbWebsite" type="text" name="website" class="feedback-hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+          <textarea id="fbMessage" rows="3" maxlength="600" required class="feedback-field" placeholder="What should we build next, or how is MLPocr working for you? (8–600 chars)"></textarea>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <span id="fbStatus" style="font-size: 0.82rem; color: var(--text-secondary);"></span>
+            <button id="fbSubmitBtn" type="submit" class="btn btn-primary btn-sm">Submit Feedback</button>
+          </div>
+        </form>
+
+        <div class="feedback-panel">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <strong style="font-size: 1.02rem;">Community Reviews &amp; Feature Queue</strong>
+            <div class="feedback-row">
+              <button type="button" class="feedback-chip active" data-fb-filter="All">All</button>
+              <button type="button" class="feedback-chip" data-fb-filter="Feature Request">Features</button>
+              <button type="button" class="feedback-chip" data-fb-filter="Review">Reviews</button>
+            </div>
+          </div>
+
+          <div id="feedbackFeedList" class="feedback-feed-list">
+            <div style="color: var(--text-muted); font-size: 0.88rem; padding: 12px 0;">
+              Loading community feedback…
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- 6. Narrow Centered FAQ + Editorial Glass Card -->
   <section class="faq-band">
     <div class="container">
@@ -728,6 +808,7 @@ Android App (7.7 MB ARM64 APK):
         </div>
         <div class="footer-col">
           <h4>Resources</h4>
+          <a href="/#feedback">Reviews &amp; Feature Board</a>
           <a href="/guide">Guides &amp; Playbooks</a>
           <a href="/about">About MLPocr</a>
           <a href="/contact">Contact &amp; Support</a>
@@ -758,7 +839,7 @@ Android App (7.7 MB ARM64 APK):
     });
   </script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="/assets/js/site.js?v=1.7.5" defer></script>
+  <script src="/assets/js/site.js?v=1.7.5f" defer></script>
   <script src="/assets/js/ocr-web.js?v=1.7.5" defer></script>
 </body>
 </html>

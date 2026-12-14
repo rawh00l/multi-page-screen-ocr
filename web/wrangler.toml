@@ -9,5 +9,7 @@ pages_build_output_dir = "."
 #    Optional overrides:
 #      FREE_DAILY_LIMIT = "5"
 #      TURNSTILE_SECRET_KEY = <optional anti-bot secret>
-# 3. Optional KV Namespace Binding for strict global daily per-IP counting:
-#      Variable name: RATE_LIMIT_KV
+# 3. Optional KV Namespace Binding for global daily quota & persistent user feedback:
+#      Variable name: RATE_LIMIT_KV (or dedicated FEEDBACK_KV)
+# 4. Optional real-time webhook URL (Discord/Slack) for new reviews & feature requests:
+#      FEEDBACK_WEBHOOK_URL = <webhook url>

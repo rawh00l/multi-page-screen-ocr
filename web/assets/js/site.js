@@ -114,4 +114,231 @@
       linkEl.textContent = "Download Windows ZIP";
     }
   }
+
+  // Reviews & Daily Feature Request Board (/api/feedback)
+  const fbForm = document.getElementById("feedbackForm");
+  const fbFeed = document.getElementById("feedbackFeedList");
+  if (fbForm && fbFeed) {
+    const starsWrap = document.getElementById("feedbackStars");
+    const statsPill = document.getElementById("feedbackStatsPill");
+    const statusEl = document.getElementById("fbStatus");
+    const submitBtn = document.getElementById("fbSubmitBtn");
+    const catEl = document.getElementById("fbCategory");
+    const platEl = document.getElementById("fbPlatform");
+    const nameEl = document.getElementById("fbName");
+    const msgEl = document.getElementById("fbMessage");
+    const hpEl = document.getElementById("fbWebsite");
+    const filterBtns = Array.from(document.querySelectorAll("[data-fb-filter]"));
+    const ideaBtns = Array.from(document.querySelectorAll("[data-fb-idea]"));
+
+    let selectedRating = 5;
+    let activeFilter = "All";
+    let allItems = [];
+    const votedLocal = new Set(JSON.parse(localStorage.getItem("mlpocr_fb_votes") || "[]"));
+
+    function paintStars(val) {
+      if (!starsWrap) return;
+      starsWrap.querySelectorAll(".star-btn").forEach((b) => {
+        const s = Number(b.getAttribute("data-star"));
+        b.classList.toggle("active", s <= val);
+      });
+    }
+
+    if (starsWrap) {
+      starsWrap.querySelectorAll(".star-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          selectedRating = Number(b.getAttribute("data-star")) || 5;
+          paintStars(selectedRating);
+        });
+      });
+      paintStars(selectedRating);
+    }
+
+    ideaBtns.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const idea = chip.getAttribute("data-fb-idea") || "";
+        if (catEl) catEl.value = "Feature Request";
+        if (msgEl) {
+          msgEl.value = idea;
+          msgEl.focus();
+        }
+      });
+    });
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeFilter = btn.getAttribute("data-fb-filter") || "All";
+        filterBtns.forEach((x) => x.classList.toggle("active", x === btn));
+        renderFeed();
+      });
+    });
+
+    function formatShortDate(iso) {
+      try {
+        return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      } catch {
+        return "";
+      }
+    }
+
+    function updateStats(stats) {
+      if (!statsPill) return;
+      if (!stats || !stats.count) {
+        statsPill.textContent = "Live Feedback • Be the first to rate or request";
+        return;
+      }
+      const avgPart = stats.ratedCount ? `★ ${stats.averageRating} (${stats.ratedCount}) · ` : "";
+      statsPill.textContent = `${avgPart}${stats.count} total post${stats.count === 1 ? "" : "s"}`;
+    }
+
+    function renderFeed() {
+      fbFeed.textContent = "";
+      const visible = activeFilter === "All" ? allItems : allItems.filter((it) => it.category === activeFilter);
+      if (!visible.length) {
+        const empty = document.createElement("div");
+        empty.style.cssText = "color: var(--text-muted); font-size: 0.88rem; padding: 12px 0;";
+        empty.textContent =
+          activeFilter === "All"
+            ? "No reviews or feature requests yet — submit the first one using the form!"
+            : `No ${activeFilter.toLowerCase()} posts yet.`;
+        fbFeed.appendChild(empty);
+        return;
+      }
+
+      visible.forEach((item) => {
+        const card = document.createElement("div");
+        card.className = "feedback-item";
+
+        const left = document.createElement("div");
+        left.style.flex = "1";
+
+        const meta = document.createElement("div");
+        meta.className = "feedback-meta";
+
+        const catBadge = document.createElement("span");
+        catBadge.className = "feedback-badge";
+        catBadge.textContent = item.category || "Feedback";
+        meta.appendChild(catBadge);
+
+        const platSpan = document.createElement("span");
+        platSpan.textContent = item.platform || "Web";
+        meta.appendChild(platSpan);
+
+        if (item.rating >= 1 && item.rating <= 5) {
+          const starsSpan = document.createElement("span");
+          starsSpan.className = "feedback-stars";
+          starsSpan.textContent = "★".repeat(item.rating) + "☆".repeat(5 - item.rating);
+          meta.appendChild(starsSpan);
+        }
+
+        const authorSpan = document.createElement("span");
+        authorSpan.textContent = `by ${item.name || "Anonymous User"} · ${formatShortDate(item.createdAt)}`;
+        meta.appendChild(authorSpan);
+
+        const msgP = document.createElement("p");
+        msgP.style.cssText = "margin: 0; font-size: 0.9rem; color: var(--text); word-break: break-word;";
+        msgP.textContent = item.message || "";
+
+        left.appendChild(meta);
+        left.appendChild(msgP);
+
+        const upBtn = document.createElement("button");
+        upBtn.type = "button";
+        upBtn.className = "upvote-btn";
+        const already = votedLocal.has(item.id);
+        upBtn.disabled = already;
+        upBtn.title = already ? "Already upvoted" : "Upvote this feedback";
+        const arrow = document.createElement("span");
+        arrow.textContent = "▲";
+        const cnt = document.createElement("span");
+        cnt.textContent = String(item.votes || 1);
+        upBtn.appendChild(arrow);
+        upBtn.appendChild(cnt);
+
+        upBtn.addEventListener("click", async () => {
+          upBtn.disabled = true;
+          try {
+            const res = await fetch("/api/feedback", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "upvote", id: item.id }),
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+              votedLocal.add(item.id);
+              localStorage.setItem("mlpocr_fb_votes", JSON.stringify(Array.from(votedLocal).slice(-80)));
+              allItems = Array.isArray(data.items) ? data.items : allItems;
+              updateStats(data.stats);
+              renderFeed();
+            } else {
+              if (statusEl) statusEl.textContent = data.error || "Could not upvote right now.";
+            }
+          } catch {
+            upBtn.disabled = false;
+          }
+        });
+
+        card.appendChild(left);
+        card.appendChild(upBtn);
+        fbFeed.appendChild(card);
+      });
+    }
+
+    async function loadFeedback() {
+      try {
+        const res = await fetch("/api/feedback", { cache: "no-store" });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          allItems = Array.isArray(data.items) ? data.items : [];
+          updateStats(data.stats);
+          renderFeed();
+          return;
+        }
+      } catch {}
+      updateStats({ count: 0, ratedCount: 0 });
+      renderFeed();
+    }
+
+    fbForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const message = (msgEl?.value || "").trim();
+      if (message.length < 8) {
+        if (statusEl) statusEl.textContent = "Please write at least 8 characters.";
+        return;
+      }
+      if (submitBtn) submitBtn.disabled = true;
+      if (statusEl) statusEl.textContent = "Submitting…";
+      try {
+        const res = await fetch("/api/feedback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "submit",
+            category: catEl ? catEl.value : "Feature Request",
+            platform: platEl ? platEl.value : "Web (rahool.me)",
+            rating: selectedRating,
+            name: nameEl ? nameEl.value.trim() : "",
+            website: hpEl ? hpEl.value : "",
+            message,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          allItems = Array.isArray(data.items) ? data.items : allItems;
+          updateStats(data.stats);
+          renderFeed();
+          if (msgEl) msgEl.value = "";
+          if (statusEl) statusEl.textContent = "Thank you! Your review / feature request is live.";
+        } else {
+          if (statusEl) statusEl.textContent = data.error || "Could not submit feedback.";
+        }
+      } catch {
+        if (statusEl) statusEl.textContent = "Network error — please try again in a moment.";
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    });
+
+    loadFeedback();
+  }
 })();
