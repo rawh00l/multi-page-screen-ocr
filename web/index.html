@@ -31,7 +31,7 @@
   <meta name="twitter:title" content="MLPocr — Free Image, PDF &amp; Handwriting OCR" />
   <meta name="twitter:description" content="Unlimited offline browser PDF/image OCR + free daily AI Handwriting Vision + Windows &amp; Android apps." />
   <meta name="twitter:image" content="https://rahool.me/assets/img/hero-ocr.jpg" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.8.0" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.8.0c" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -302,12 +302,19 @@
 
               <div id="thumbStrip" class="thumb-strip" aria-label="Queued Pages Preview"></div>
 
-              <div class="checkbox-group">
+              <div class="format-bar">
+                <div class="segmented segmented-sm" role="radiogroup" aria-label="Output format">
+                  <button type="button" class="seg-btn selected" data-format="unicode">Normal Text</button>
+                  <button type="button" class="seg-btn" data-format="table">Table (Excel/CSV)</button>
+                  <button type="button" class="seg-btn" data-format="latex">LaTeX Math</button>
+                </div>
+                <button id="btnToggleOptions" type="button" class="btn btn-sm btn-quiet" aria-expanded="false">Options ▾</button>
+              </div>
+
+              <div id="advancedOptionsRow" class="checkbox-group options-drawer" style="display: none;">
                 <label><input id="chkBoostInk" type="checkbox" checked /> Boost faded ink</label>
                 <label><input id="chkUpscale" type="checkbox" checked /> 2x Upscale (Print)</label>
                 <label><input id="chkPageLabels" type="checkbox" /> Include filenames</label>
-                <label title="Extract tables as Markdown | Col | rows ready for Copy for Excel &amp; Save .csv"><input id="chkTableMode" type="checkbox" /> Table Mode (Excel/CSV)</label>
-                <label title="Output math equations &amp; matrices as LaTeX ($...$ / \begin{bmatrix}) for MS Word, Notion &amp; Overleaf"><input id="chkMathLatex" type="checkbox" /> LaTeX Math (AI Vision)</label>
               </div>
 
               <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
@@ -328,6 +335,22 @@
             </div>
 
             <div class="pane">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <span style="font-size: 0.84rem; font-weight: 600; color: var(--text-secondary);">Extracted Output</span>
+                <button id="btnToggleCompare" type="button" class="btn btn-sm btn-quiet" style="display: none;">Compare Photo</button>
+              </div>
+
+              <div id="comparePhotoWrap" class="compare-box">
+                <div class="compare-head-row">
+                  <span id="comparePhotoLabel">Reference photo</span>
+                  <div style="display: flex; gap: 4px;">
+                    <button id="btnComparePrev" type="button" class="btn btn-sm btn-quiet">‹ Prev</button>
+                    <button id="btnCompareNext" type="button" class="btn btn-sm btn-quiet">Next ›</button>
+                  </div>
+                </div>
+                <img id="comparePreviewImg" class="compare-img" alt="Original uploaded image reference" />
+              </div>
+
               <textarea
                 id="outputText"
                 class="output-area"
@@ -336,13 +359,17 @@
               ></textarea>
 
               <div class="output-footer">
-                <span id="outputMeta" style="font-size: 0.82rem; color: var(--text-muted);">0 chars • 0 lines</span>
-                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                  <button id="btnCleanText" type="button" class="btn btn-sm">Clean Formatting</button>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <span id="outputMeta" style="font-size: 0.82rem; color: var(--text-muted);">0 chars • 0 lines</span>
+                  <span id="outputEmptyHint" class="output-empty-hint">· Add an image/PDF or paste (Ctrl+V)</span>
+                </div>
+                <div id="outputActionsGroup" style="display: none; gap: 8px; flex-wrap: wrap; align-items: center;">
                   <button id="btnCopyOutput" type="button" class="btn btn-sm btn-primary">Copy All</button>
                   <button id="btnCopyExcel" type="button" class="btn btn-sm">Copy for Excel</button>
                   <button id="btnDownloadCsv" type="button" class="btn btn-sm">Save .csv</button>
                   <button id="btnDownloadTxt" type="button" class="btn btn-sm">Save .txt</button>
+                  <button id="btnCleanText" type="button" class="btn btn-sm btn-quiet">Clean</button>
+                  <button id="btnClearOutput" type="button" class="btn btn-sm btn-danger-outline">Clear</button>
                 </div>
               </div>
             </div>
@@ -869,6 +896,6 @@ Android App (7.7 MB ARM64 APK):
   </script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
   <script src="/assets/js/site.js?v=1.7.5f" defer></script>
-  <script src="/assets/js/ocr-web.js?v=1.8.0b" defer></script>
+  <script src="/assets/js/ocr-web.js?v=1.8.0c" defer></script>
 </body>
 </html>

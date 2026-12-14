@@ -138,6 +138,7 @@
   }
 
   function getSelectedMathFormat() {
+    if (state.outputFormat) return state.outputFormat;
     if (elChkTableMode && elChkTableMode.checked) return "table";
     return elChkMathLatex && elChkMathLatex.checked ? "latex" : "unicode";
   }
@@ -195,7 +196,10 @@
 
   const state = {
     engine: "standard", // "standard" | "vision"
+    outputFormat: "unicode", // "unicode" | "table" | "latex"
     queue: [], // { id, name, dataUrl, width, height }
+    lastSnapshots: [], // [{ name, dataUrl }] preserved after queue runs for Side-by-Side Compare
+    compareIdx: 0,
     isProcessing: false,
     dailyLimit: 5,
     remainingFree: null,
@@ -233,6 +237,9 @@
   const elChkPageLabels = document.getElementById("chkPageLabels");
   const elChkMathLatex = document.getElementById("chkMathLatex");
   const elChkTableMode = document.getElementById("chkTableMode");
+  const elFormatBtns = Array.from(document.querySelectorAll("[data-format]"));
+  const elBtnToggleOptions = document.getElementById("btnToggleOptions");
+  const elAdvOptionsRow = document.getElementById("advancedOptionsRow");
 
   const elBtnRunOcr = document.getElementById("btnRunOcr");
   const elProgressWrap = document.getElementById("progressWrap");
@@ -245,11 +252,20 @@
 
   const elOutput = document.getElementById("outputText");
   const elOutputMeta = document.getElementById("outputMeta");
+  const elOutputEmptyHint = document.getElementById("outputEmptyHint");
+  const elOutputActionsGroup = document.getElementById("outputActionsGroup");
   const elBtnCleanText = document.getElementById("btnCleanText");
+  const elBtnClearOutput = document.getElementById("btnClearOutput");
   const elBtnCopyOutput = document.getElementById("btnCopyOutput");
   const elBtnCopyExcel = document.getElementById("btnCopyExcel");
   const elBtnDownloadCsv = document.getElementById("btnDownloadCsv");
   const elBtnDownloadTxt = document.getElementById("btnDownloadTxt");
+  const elBtnToggleCompare = document.getElementById("btnToggleCompare");
+  const elCompareWrap = document.getElementById("comparePhotoWrap");
+  const elCompareImg = document.getElementById("comparePreviewImg");
+  const elCompareLabel = document.getElementById("comparePhotoLabel");
+  const elBtnComparePrev = document.getElementById("btnComparePrev");
+  const elBtnCompareNext = document.getElementById("btnCompareNext");
   const elNextStepCue = document.getElementById("nextStepCue");
   const elBtnWhatsNewWeb = document.getElementById("btnWhatsNewWeb");
   const elWhatsNewDrawer = document.getElementById("whatsNewDrawer");
@@ -276,8 +292,16 @@
 
     const count = state.queue.length;
     const out = (elOutput?.value || "").trim();
-    const isTable = Boolean(elChkTableMode && elChkTableMode.checked) || (/\|[^\n]+\|/.test(out) && /\n\s*\|?\s*-{2,}/.test(out));
+    const fmt = getSelectedMathFormat();
+    const isTable = fmt === "table" || (/\|[^\n]+\|/.test(out) && /\n\s*\|?\s*-{2,}/.test(out));
 
+    // Contextual Output Toolbar & Primary Button Swap (One Primary Action per View)
+    if (elOutputActionsGroup) elOutputActionsGroup.style.display = out.length > 0 ? "flex" : "none";
+    if (elOutputEmptyHint) elOutputEmptyHint.style.display = out.length > 0 ? "none" : "inline";
+    if (elBtnCopyOutput) elBtnCopyOutput.classList.toggle("btn-primary", !isTable);
+    if (elBtnCopyExcel) elBtnCopyExcel.classList.toggle("btn-primary", isTable);
+
+    // Calm Single-Target Highlighting (strictly 1 next primary button at a time)
     if (count > 0 && state.engine === "vision" && !tabScopedGeminiKey && state.freeAiConfigured && state.remainingFree === 0) {
       if (elToggleByok) elToggleByok.classList.add("next-step-focus");
       if (elNextStepCue) elNextStepCue.textContent = "Step 2/3 → Daily quota used: paste your own Gemini key or switch to Offline Print";
@@ -295,7 +319,6 @@
     if (out.length > 0 && !state.isProcessing) {
       if (isTable) {
         if (elBtnCopyExcel) elBtnCopyExcel.classList.add("next-step-focus");
-        if (elBtnDownloadCsv) elBtnDownloadCsv.classList.add("next-step-focus");
         if (elNextStepCue) elNextStepCue.textContent = "Step 3/3 → Table ready! Click Copy for Excel or Save .csv";
       } else {
         if (elBtnCopyOutput) elBtnCopyOutput.classList.add("next-step-focus");
@@ -306,6 +329,39 @@
 
     if (elBtnAddImages) elBtnAddImages.classList.add("next-step-focus");
     if (elNextStepCue) elNextStepCue.textContent = "Step 1/3 → Add Images, PDF, Paste (Ctrl+V), or try Sample Note";
+  }
+
+  function setOutputFormat(fmt) {
+    const cleanFmt = fmt === "table" ? "table" : fmt === "latex" ? "latex" : "unicode";
+    state.outputFormat = cleanFmt;
+    elFormatBtns.forEach((b) => b.classList.toggle("selected", b.getAttribute("data-format") === cleanFmt));
+    if (elChkTableMode) elChkTableMode.checked = cleanFmt === "table";
+    if (elChkMathLatex) elChkMathLatex.checked = cleanFmt === "latex";
+    if (cleanFmt !== "unicode" && state.engine === "standard") {
+      setEngine("vision");
+    }
+    updateGuidedFlow();
+  }
+
+  function updateCompareView() {
+    const srcList = state.queue.length > 0
+      ? state.queue.map((q) => ({ name: q.name, dataUrl: q.dataUrl }))
+      : state.lastSnapshots;
+    if (elBtnToggleCompare) {
+      elBtnToggleCompare.style.display = srcList.length > 0 ? "inline-flex" : "none";
+    }
+    if (!elCompareWrap || !elCompareImg || !elCompareLabel) return;
+    if (srcList.length === 0) {
+      elCompareWrap.classList.remove("open");
+      return;
+    }
+    state.compareIdx = Math.max(0, Math.min(state.compareIdx, srcList.length - 1));
+    const cur = srcList[state.compareIdx];
+    elCompareImg.src = cur.dataUrl;
+    elCompareImg.alt = cur.name;
+    elCompareLabel.textContent = `Reference (${state.compareIdx + 1}/${srcList.length}): ${cur.name}`;
+    if (elBtnComparePrev) elBtnComparePrev.disabled = state.compareIdx <= 0;
+    if (elBtnCompareNext) elBtnCompareNext.disabled = state.compareIdx >= srcList.length - 1;
   }
 
   function clearAlert() {
@@ -352,6 +408,7 @@
       elByokStatus.textContent =
         "No key stored by default; paste your own Gemini key below if you want unlimited batches (tab memory only)";
     }
+    updateCompareView();
     updateGuidedFlow();
   }
 
@@ -392,25 +449,49 @@
       elByokBar.style.display = state.engine === "vision" ? "flex" : "none";
     }
     clearAlert();
+    updateCompareView();
     updateGuidedFlow();
   }
 
   elEngineStd.addEventListener("click", () => setEngine("standard"));
   elEngineVision.addEventListener("click", () => setEngine("vision"));
+  elFormatBtns.forEach((btn) => {
+    btn.addEventListener("click", () => setOutputFormat(btn.getAttribute("data-format")));
+  });
+  if (elBtnToggleOptions && elAdvOptionsRow) {
+    elBtnToggleOptions.addEventListener("click", () => {
+      const open = elAdvOptionsRow.style.display === "none" || !elAdvOptionsRow.style.display;
+      elAdvOptionsRow.style.display = open ? "flex" : "none";
+      elBtnToggleOptions.textContent = open ? "Options ▴" : "Options ▾";
+      elBtnToggleOptions.setAttribute("aria-expanded", String(open));
+    });
+  }
+  if (elBtnToggleCompare && elCompareWrap) {
+    elBtnToggleCompare.addEventListener("click", () => {
+      elCompareWrap.classList.toggle("open");
+      updateCompareView();
+    });
+  }
+  if (elBtnComparePrev) {
+    elBtnComparePrev.addEventListener("click", () => {
+      state.compareIdx = Math.max(0, state.compareIdx - 1);
+      updateCompareView();
+    });
+  }
+  if (elBtnCompareNext) {
+    elBtnCompareNext.addEventListener("click", () => {
+      state.compareIdx += 1;
+      updateCompareView();
+    });
+  }
   if (elChkMathLatex) {
     elChkMathLatex.addEventListener("change", () => {
-      if (elChkMathLatex.checked) {
-        if (elChkTableMode) elChkTableMode.checked = false;
-        if (state.engine === "standard") setEngine("vision");
-      }
+      setOutputFormat(elChkMathLatex.checked ? "latex" : "unicode");
     });
   }
   if (elChkTableMode) {
     elChkTableMode.addEventListener("change", () => {
-      if (elChkTableMode.checked) {
-        if (elChkMathLatex) elChkMathLatex.checked = false;
-        if (state.engine === "standard") setEngine("vision");
-      }
+      setOutputFormat(elChkTableMode.checked ? "table" : "unicode");
     });
   }
 
@@ -480,6 +561,7 @@
       card.appendChild(rm);
       elThumbStrip.appendChild(card);
     });
+    updateCompareView();
     updateGuidedFlow();
   }
 
@@ -992,6 +1074,10 @@ function extractGeminiTextLocal(data) {
       return;
     }
 
+    state.lastSnapshots = state.queue.map((q) => ({ name: q.name, dataUrl: q.dataUrl }));
+    state.compareIdx = 0;
+    updateCompareView();
+
     state.isProcessing = true;
     elBtnRunOcr.disabled = true;
     const chunks = [];
@@ -1086,7 +1172,7 @@ function extractGeminiTextLocal(data) {
               label: "Re-run with AI Vision (Visual Math)",
               primary: true,
               onClick: () => {
-                if (elChkMathLatex) elChkMathLatex.checked = false;
+                setOutputFormat("unicode");
                 setEngine("vision");
                 clearAlert();
                 elBtnRunOcr.click();
@@ -1095,7 +1181,7 @@ function extractGeminiTextLocal(data) {
             {
               label: "Use LaTeX & Re-run (Word / Notion)",
               onClick: () => {
-                if (elChkMathLatex) elChkMathLatex.checked = true;
+                setOutputFormat("latex");
                 setEngine("vision");
                 clearAlert();
                 elBtnRunOcr.click();
@@ -1129,13 +1215,23 @@ function extractGeminiTextLocal(data) {
 
   elOutput.addEventListener("input", () => {
     updateOutputStats();
+    updateCompareView();
     updateGuidedFlow();
   });
 
   elBtnCleanText.addEventListener("click", () => {
     elOutput.value = cleanExtractedText(elOutput.value || "");
     updateOutputStats();
+    updateGuidedFlow();
   });
+
+  if (elBtnClearOutput) {
+    elBtnClearOutput.addEventListener("click", () => {
+      elOutput.value = "";
+      updateOutputStats();
+      updateGuidedFlow();
+    });
+  }
 
   elBtnCopyOutput.addEventListener("click", async () => {
     if (!elOutput.value.trim()) return;

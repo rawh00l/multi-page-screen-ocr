@@ -126,6 +126,8 @@ fun MainScreen(
   var activeDialog by remember { mutableStateOf<InfoDialogType?>(null) }
   var pendingOpenAreaPicker by remember { mutableStateOf(false) }
   var showOverlayRationale by remember { mutableStateOf(false) }
+  var showAdvancedOptions by remember { mutableStateOf(false) }
+  val subBg = if (isDark) Color(0xFF1A2030) else Color(0xFFF1F5F9)
 
   LaunchedEffect(Unit) {
     viewModel.checkForUpdatesOnLaunch(context)
@@ -496,9 +498,9 @@ fun MainScreen(
           Button(
             onClick = { startFloatingCaptureFlow(openAreaPicker = false) },
             colors = ButtonDefaults.buttonColors(
-              containerColor = if (nextStep == GuidedNextStep.START_CAPTURE_BUBBLE || nextStep == GuidedNextStep.IDLE) Color(0xFF0284C7) else brandBlue
+              containerColor = if (nextStep == GuidedNextStep.START_CAPTURE_BUBBLE) Color(0xFF0284C7) else brandBlue
             ),
-            border = if (nextStep == GuidedNextStep.START_CAPTURE_BUBBLE || nextStep == GuidedNextStep.IDLE) glowStroke else null,
+            border = if (nextStep == GuidedNextStep.START_CAPTURE_BUBBLE) glowStroke else null,
             shape = RoundedCornerShape(999.dp),
             modifier = Modifier.fillMaxWidth()
           ) {
@@ -563,8 +565,8 @@ fun MainScreen(
           if (uiState.pages.isNotEmpty()) {
             Surface(
               color = if (isDark) Color(0xFF064E3B) else Color(0xFFECFDF5),
-              border = BorderStroke(1.5.dp, Color(0xFF10B981)),
-              shape = RoundedCornerShape(8.dp),
+              border = BorderStroke(1.dp, Color(0x5510B981)),
+              shape = RoundedCornerShape(10.dp),
               modifier = Modifier.fillMaxWidth()
             ) {
               Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -685,39 +687,74 @@ fun MainScreen(
           }
 
           Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
           ) {
-            Checkbox(checked = uiState.upscale2x, onCheckedChange = viewModel::setUpscale2x)
-            Text("2x Upscale", fontSize = 12.5.sp, color = textPrimary)
-            Spacer(modifier = Modifier.width(6.dp))
-            Checkbox(checked = uiState.boostInk, onCheckedChange = viewModel::setBoostInk)
-            Text("Boost Ink", fontSize = 12.5.sp, color = textPrimary)
-            Spacer(modifier = Modifier.width(6.dp))
-            Checkbox(checked = uiState.includePageHeaders, onCheckedChange = viewModel::setIncludePageHeaders)
-            Text("Page labels", fontSize = 12.5.sp, color = textPrimary)
+            Text("Output Format", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = textMuted)
+            TextButton(
+              onClick = { showAdvancedOptions = !showAdvancedOptions },
+              contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+            ) {
+              Text(if (showAdvancedOptions) "Options ▴" else "Options ▾", fontSize = 12.sp, color = textHeading)
+            }
           }
+
           Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
           ) {
-            Checkbox(checked = uiState.stripWatermarks, onCheckedChange = viewModel::setStripWatermarks)
-            Text("Strip headers (3+)", fontSize = 12.5.sp, color = textPrimary)
-            Spacer(modifier = Modifier.width(6.dp))
-            Checkbox(checked = uiState.autoResetQueue, onCheckedChange = viewModel::setAutoResetQueue)
-            Text("Auto-reset", fontSize = 12.5.sp, color = textPrimary)
-            Spacer(modifier = Modifier.width(6.dp))
-            Checkbox(checked = uiState.appendOutput, onCheckedChange = viewModel::setAppendOutput)
-            Text("Append", fontSize = 12.5.sp, color = textPrimary)
-            Spacer(modifier = Modifier.width(6.dp))
-            Checkbox(checked = uiState.tableMode, onCheckedChange = viewModel::setTableMode)
-            Text("Table Mode", fontSize = 12.5.sp, color = textPrimary)
-            Spacer(modifier = Modifier.width(6.dp))
-            Checkbox(checked = uiState.mathLatex, onCheckedChange = viewModel::setMathLatex)
-            Text("LaTeX Math", fontSize = 12.5.sp, color = textPrimary)
-            Spacer(modifier = Modifier.width(6.dp))
-            Checkbox(checked = uiState.savePngs, onCheckedChange = viewModel::setSavePngs)
-            Text("Save PNGs", fontSize = 12.5.sp, color = textPrimary)
+            FilterChip(
+              selected = !uiState.tableMode && !uiState.mathLatex,
+              onClick = {
+                viewModel.setTableMode(false)
+                viewModel.setMathLatex(false)
+              },
+              label = { Text("Normal Text", fontSize = 11.5.sp) }
+            )
+            FilterChip(
+              selected = uiState.tableMode,
+              onClick = { viewModel.setTableMode(true) },
+              label = { Text("Table (CSV/Excel)", fontSize = 11.5.sp) }
+            )
+            FilterChip(
+              selected = uiState.mathLatex,
+              onClick = { viewModel.setMathLatex(true) },
+              label = { Text("LaTeX Math", fontSize = 11.5.sp) }
+            )
+          }
+
+          if (showAdvancedOptions) {
+            Surface(
+              color = subBg,
+              shape = RoundedCornerShape(10.dp),
+              modifier = Modifier.fillMaxWidth()
+            ) {
+              Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                  Checkbox(checked = uiState.boostInk, onCheckedChange = viewModel::setBoostInk)
+                  Text("Boost Ink", fontSize = 12.sp, color = textPrimary, modifier = Modifier.weight(1f))
+                  Checkbox(checked = uiState.upscale2x, onCheckedChange = viewModel::setUpscale2x)
+                  Text("2x Upscale", fontSize = 12.sp, color = textPrimary, modifier = Modifier.weight(1f))
+                }
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                  Checkbox(checked = uiState.includePageHeaders, onCheckedChange = viewModel::setIncludePageHeaders)
+                  Text("Page labels", fontSize = 12.sp, color = textPrimary, modifier = Modifier.weight(1f))
+                  Checkbox(checked = uiState.stripWatermarks, onCheckedChange = viewModel::setStripWatermarks)
+                  Text("Strip headers", fontSize = 12.sp, color = textPrimary, modifier = Modifier.weight(1f))
+                }
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                  Checkbox(checked = uiState.autoResetQueue, onCheckedChange = viewModel::setAutoResetQueue)
+                  Text("Auto-reset", fontSize = 12.sp, color = textPrimary, modifier = Modifier.weight(1f))
+                  Checkbox(checked = uiState.appendOutput, onCheckedChange = viewModel::setAppendOutput)
+                  Text("Append", fontSize = 12.sp, color = textPrimary, modifier = Modifier.weight(1f))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  Checkbox(checked = uiState.savePngs, onCheckedChange = viewModel::setSavePngs)
+                  Text("Auto-save captured pages to Gallery (PNG)", fontSize = 12.sp, color = textPrimary)
+                }
+              }
+            }
           }
 
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -830,80 +867,116 @@ fun MainScreen(
             placeholder = { Text("Extracted text from all pages will appear here...", color = textMuted) }
           )
 
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(
-              onClick = { viewModel.copyToClipboard(context) },
-              enabled = uiState.outputText.isNotBlank(),
-              colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
-              border = if (nextStep == GuidedNextStep.EXPORT_TEXT) glowStroke else null,
-              shape = RoundedCornerShape(999.dp),
-              modifier = Modifier.weight(1f)
-            ) {
-              Text("Copy All", color = Color.White, fontWeight = FontWeight.SemiBold)
-            }
-            OutlinedButton(
-              onClick = viewModel::cleanOutputText,
-              enabled = uiState.outputText.isNotBlank(),
-              border = BorderStroke(1.dp, borderColor),
-              shape = RoundedCornerShape(999.dp)
-            ) {
-              Text("Clean", color = textPrimary)
-            }
-            OutlinedButton(
-              onClick = viewModel::clearOutputText,
-              enabled = uiState.outputText.isNotBlank(),
-              border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
-              shape = RoundedCornerShape(999.dp)
-            ) {
-              Text("Clear", color = Color(0xFFEF4444))
-            }
-          }
-
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(
-              onClick = {
-                val share = Intent(Intent.ACTION_SEND).apply {
-                  type = "text/plain"
-                  putExtra(Intent.EXTRA_TEXT, uiState.outputText)
+          if (uiState.outputText.isBlank()) {
+            Text(
+              "Capture a screen or pick Images / PDF above — Copy, Excel/CSV, and Share tools appear once text is ready.",
+              fontSize = 11.5.sp,
+              color = textMuted
+            )
+          } else {
+            if (hasTableOut) {
+              Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                  onClick = { viewModel.copyExcelTsvToClipboard(context) },
+                  colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
+                  border = if (nextStep == GuidedNextStep.EXPORT_TABLE) glowStroke else null,
+                  shape = RoundedCornerShape(999.dp),
+                  modifier = Modifier.weight(1f)
+                ) {
+                  Text("Copy Excel", color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
-                context.startActivity(Intent.createChooser(share, "Share Extracted Text"))
-              },
-              enabled = uiState.outputText.isNotBlank(),
-              modifier = Modifier.weight(1f),
-              border = BorderStroke(1.dp, borderColor),
-              shape = RoundedCornerShape(999.dp)
-            ) {
-              Text("Share", color = textPrimary)
+                OutlinedButton(
+                  onClick = { saveCsvLauncher.launch("mlpocr-table.csv") },
+                  modifier = Modifier.weight(1f),
+                  border = BorderStroke(1.dp, borderColor),
+                  shape = RoundedCornerShape(999.dp)
+                ) {
+                  Text("Save .csv", color = textPrimary)
+                }
+              }
+              Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                  onClick = { viewModel.copyToClipboard(context) },
+                  modifier = Modifier.weight(1f),
+                  border = BorderStroke(1.dp, borderColor),
+                  shape = RoundedCornerShape(999.dp)
+                ) {
+                  Text("Copy All", color = textPrimary)
+                }
+                OutlinedButton(
+                  onClick = { saveTxtLauncher.launch("extracted-pages.txt") },
+                  modifier = Modifier.weight(1f),
+                  border = BorderStroke(1.dp, borderColor),
+                  shape = RoundedCornerShape(999.dp)
+                ) {
+                  Text("Save .txt", color = textPrimary)
+                }
+              }
+            } else {
+              Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                  onClick = { viewModel.copyToClipboard(context) },
+                  colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
+                  border = if (nextStep == GuidedNextStep.EXPORT_TEXT) glowStroke else null,
+                  shape = RoundedCornerShape(999.dp),
+                  modifier = Modifier.weight(1f)
+                ) {
+                  Text("Copy All", color = Color.White, fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedButton(
+                  onClick = { saveTxtLauncher.launch("extracted-pages.txt") },
+                  modifier = Modifier.weight(1f),
+                  border = BorderStroke(1.dp, borderColor),
+                  shape = RoundedCornerShape(999.dp)
+                ) {
+                  Text("Save .txt", color = textPrimary)
+                }
+              }
+              Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                  onClick = { viewModel.copyExcelTsvToClipboard(context) },
+                  modifier = Modifier.weight(1f),
+                  border = BorderStroke(1.dp, borderColor),
+                  shape = RoundedCornerShape(999.dp)
+                ) {
+                  Text("Copy Excel", color = textPrimary)
+                }
+                OutlinedButton(
+                  onClick = { saveCsvLauncher.launch("mlpocr-table.csv") },
+                  modifier = Modifier.weight(1f),
+                  border = BorderStroke(1.dp, borderColor),
+                  shape = RoundedCornerShape(999.dp)
+                ) {
+                  Text("Save .csv", color = textPrimary)
+                }
+              }
             }
-            OutlinedButton(
-              onClick = { saveTxtLauncher.launch("extracted-pages.txt") },
-              enabled = uiState.outputText.isNotBlank(),
-              modifier = Modifier.weight(1f),
-              border = BorderStroke(1.dp, borderColor),
-              shape = RoundedCornerShape(999.dp)
-            ) {
-              Text("Save .txt", color = textPrimary)
-            }
-          }
 
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(
-              onClick = { viewModel.copyExcelTsvToClipboard(context) },
-              enabled = uiState.outputText.isNotBlank(),
-              modifier = Modifier.weight(1f),
-              border = if (nextStep == GuidedNextStep.EXPORT_TABLE) glowStroke else BorderStroke(1.dp, borderColor),
-              shape = RoundedCornerShape(999.dp)
-            ) {
-              Text("Copy Excel", color = textPrimary)
-            }
-            OutlinedButton(
-              onClick = { saveCsvLauncher.launch("mlpocr-table.csv") },
-              enabled = uiState.outputText.isNotBlank(),
-              modifier = Modifier.weight(1f),
-              border = if (nextStep == GuidedNextStep.EXPORT_TABLE) glowStroke else BorderStroke(1.dp, borderColor),
-              shape = RoundedCornerShape(999.dp)
-            ) {
-              Text("Save .csv", color = textPrimary)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+              OutlinedButton(
+                onClick = {
+                  val share = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, uiState.outputText)
+                  }
+                  context.startActivity(Intent.createChooser(share, "Share Extracted Text"))
+                },
+                modifier = Modifier.weight(1f),
+                border = BorderStroke(1.dp, borderColor),
+                shape = RoundedCornerShape(999.dp)
+              ) {
+                Text("Share", color = textPrimary)
+              }
+              OutlinedButton(
+                onClick = viewModel::cleanOutputText,
+                border = BorderStroke(1.dp, borderColor),
+                shape = RoundedCornerShape(999.dp)
+              ) {
+                Text("Clean", color = textPrimary)
+              }
+              TextButton(onClick = viewModel::clearOutputText) {
+                Text("Clear", color = Color(0xFFEF4444), fontWeight = FontWeight.SemiBold)
+              }
             }
           }
         }

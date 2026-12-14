@@ -19,6 +19,8 @@ if (-not $script:OcrEngine) {
 
 $script:AppVersion = "1.8.0"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
+$script:LastSnapshots = New-Object System.Collections.Generic.List[hashtable]
+$script:CompareIdx = 0
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $script:PendingUpdateRelease = $null
 
@@ -423,20 +425,32 @@ function Select-ScreenRegion {
         <Grid Margin="0,0,0,8">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="290"/>
+            <ColumnDefinition Width="265"/>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
-          <TextBlock Grid.Column="0" Text="OCR Engine:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
-          <ComboBox x:Name="CmbOcrEngine" Grid.Column="1" SelectedIndex="0" FontSize="12.5" Padding="8,4" Margin="0,0,12,0">
+          <TextBlock Grid.Column="0" Text="Engine:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
+          <ComboBox x:Name="CmbOcrEngine" Grid.Column="1" SelectedIndex="0" FontSize="12.5" Padding="8,4" Margin="0,0,10,0">
             <ComboBoxItem Content="Standard (Offline Print — Zero Key)"/>
             <ComboBoxItem Content="AI Vision (Handwriting — Gemini / Ollama)"/>
           </ComboBox>
-          <Button x:Name="BtnSetupVision" Grid.Column="2" Content="Setup API Key / Ollama..." Style="{StaticResource BtnPrimary}" Padding="12,4" FontSize="12"/>
+          <Button x:Name="BtnSetupVision" Grid.Column="2" Content="Setup API Key / Ollama..." Style="{StaticResource BtnBase}" Padding="12,4" FontSize="12" Margin="0,0,12,0"/>
+          <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="Output:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
+            <Border Background="{DynamicResource SubBg}" CornerRadius="16" Padding="3">
+              <StackPanel Orientation="Horizontal">
+                <Button x:Name="BtnFmtNormal" Content="Normal Text" Style="{StaticResource BtnPrimary}" Padding="12,4" FontSize="12"/>
+                <Button x:Name="BtnFmtTable" Content="Table (Excel/CSV)" Style="{StaticResource BtnNav}" Padding="12,4" FontSize="12" Margin="3,0"/>
+                <Button x:Name="BtnFmtLatex" Content="LaTeX Math" Style="{StaticResource BtnNav}" Padding="12,4" FontSize="12"/>
+              </StackPanel>
+            </Border>
+            <Button x:Name="BtnToggleAdvOpts" Content="Options ▾" Style="{StaticResource BtnNav}" Padding="12,4" FontSize="12" Margin="8,0,0,0"/>
+          </StackPanel>
         </Grid>
 
         <!-- Selected Image / PDF Visual Confirmation & Thumbnail Strip -->
-        <Border x:Name="PanelQueuePreview" Visibility="Collapsed" Background="{DynamicResource SubBg}" BorderBrush="#10B981" BorderThickness="1.5" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
+        <Border x:Name="PanelQueuePreview" Visibility="Collapsed" Background="{DynamicResource SubBg}" CornerRadius="10" Padding="10,8" Margin="0,0,0,8">
           <StackPanel>
             <TextBlock x:Name="LblSelectedBanner" Text="✓ Selected 0 item(s)" Foreground="#10B981" FontWeight="Bold" FontSize="12" Margin="0,0,0,6"/>
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
@@ -445,31 +459,32 @@ function Select-ScreenRegion {
           </StackPanel>
         </Border>
 
-        <Grid>
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-          </Grid.ColumnDefinitions>
-          <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-            <CheckBox x:Name="ChkBoostInk" Content="Boost faded ink" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
-            <CheckBox x:Name="ChkIncludeHeaders" Content="Include page labels" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
-            <CheckBox x:Name="ChkTableMode" Content="Table Mode (Excel/CSV)" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center" ToolTip="Extract tables as Markdown | Col | rows ready for Copy Excel &amp; Save .csv"/>
-            <CheckBox x:Name="ChkMathLatex" Content="LaTeX Math (Word/Notion)" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center" ToolTip="Format math equations and matrices as standard LaTeX in AI Vision"/>
-            <CheckBox x:Name="ChkStripWatermarks" Content="Strip headers (3+)" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
-            <CheckBox x:Name="ChkSavePngs" Content="Save PNGs" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
-            <CheckBox x:Name="ChkAutoResetQueue" Content="Auto-reset" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
-            <CheckBox x:Name="ChkAppendMode" Content="Append" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
-          </WrapPanel>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-            <Button x:Name="BtnSaveQueuePng" Content="Save PNGs..." Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,0,6,0" ToolTip="Save all queued screenshots as PNG files"/>
-            <Button x:Name="BtnSaveQueuePdf" Content="Save PDF..." Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,0,6,0" ToolTip="Combine all queued screenshots into one multi-page PDF"/>
-            <Button x:Name="BtnOpenCaptures" Content="Open captures/" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12"/>
-          </StackPanel>
-        </Grid>
+        <!-- Progressive Disclosure: Rare Preferences & Image Save Tools -->
+        <Border x:Name="PanelAdvOptions" Visibility="Collapsed" Background="{DynamicResource SubBg}" CornerRadius="10" Padding="12,8">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+              <CheckBox x:Name="ChkBoostInk" Content="Boost faded ink" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
+              <CheckBox x:Name="ChkIncludeHeaders" Content="Include page labels" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
+              <CheckBox x:Name="ChkStripWatermarks" Content="Strip headers (3+)" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
+              <CheckBox x:Name="ChkSavePngs" Content="Auto-save PNGs" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
+              <CheckBox x:Name="ChkAutoResetQueue" Content="Auto-reset" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
+              <CheckBox x:Name="ChkAppendMode" Content="Append" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
+            </WrapPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button x:Name="BtnSaveQueuePng" Content="Save PNGs..." Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,0,6,0" ToolTip="Save all queued screenshots as PNG files"/>
+              <Button x:Name="BtnSaveQueuePdf" Content="Save PDF..." Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,0,6,0" ToolTip="Combine all queued screenshots into one multi-page PDF"/>
+              <Button x:Name="BtnOpenCaptures" Content="Open captures/" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12"/>
+            </StackPanel>
+          </Grid>
+        </Border>
       </StackPanel>
     </Border>
 
-    <!-- Card 3: Output Text Box -->
+    <!-- Card 3: Output Text Box + Collapsible Side-by-Side Photo Verify -->
     <Border Grid.Row="4" Style="{StaticResource CardStyle}" Margin="16,0,16,8" Padding="14,10">
       <Grid>
         <Grid.RowDefinitions>
@@ -478,21 +493,44 @@ function Select-ScreenRegion {
         </Grid.RowDefinitions>
         <DockPanel Grid.Row="0" Margin="0,0,0,6">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock Text="Extracted Text Output (Auto-copied to Clipboard)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextHeading}" VerticalAlignment="Center"/>
-            <Border Background="{DynamicResource BadgeBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="10,2" Margin="10,0,0,0" VerticalAlignment="Center">
-              <TextBlock x:Name="LblNextStep" Text="Next Step: Select Area or add Images/PDF" Foreground="{DynamicResource BadgeFg}" FontWeight="SemiBold" FontSize="11.5"/>
+            <TextBlock Text="Extracted Output" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextHeading}" VerticalAlignment="Center"/>
+            <Border Background="{DynamicResource BadgeBg}" CornerRadius="10" Padding="10,2" Margin="10,0,0,0" VerticalAlignment="Center">
+              <TextBlock x:Name="LblNextStep" Text="Step 1 → Select Slide Area, + Snap, or add Images/PDF" Foreground="{DynamicResource BadgeFg}" FontWeight="SemiBold" FontSize="11.5"/>
             </Border>
+            <Button x:Name="BtnToggleCompare" Content="Compare Photo" Style="{StaticResource BtnNav}" Padding="10,2" FontSize="11.5" Margin="8,0,0,0" Visibility="Collapsed"/>
           </StackPanel>
           <TextBlock x:Name="LblStats" Text="0 chars • 0 lines" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12"/>
         </DockPanel>
-        <TextBox x:Name="TxtOut" Grid.Row="1" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                 HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="13" Padding="10"
-                 Background="{DynamicResource InputBg}" Foreground="{DynamicResource TextPrimary}"
-                 BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1"/>
+        <Grid Grid.Row="1">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <Border x:Name="PanelComparePhoto" Grid.Column="0" Width="330" Visibility="Collapsed" Background="{DynamicResource SubBg}" CornerRadius="10" Padding="10" Margin="0,0,10,0">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+              </Grid.RowDefinitions>
+              <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                <TextBlock x:Name="LblComparePhoto" Text="Photo (1/1)" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                  <Button x:Name="BtnComparePrev" Content="‹" Style="{StaticResource BtnBase}" Padding="8,2" FontSize="12" Margin="0,0,4,0"/>
+                  <Button x:Name="BtnCompareNext" Content="›" Style="{StaticResource BtnBase}" Padding="8,2" FontSize="12"/>
+                </StackPanel>
+              </DockPanel>
+              <Image x:Name="ImgComparePreview" Grid.Row="1" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+            </Grid>
+          </Border>
+          <TextBox x:Name="TxtOut" Grid.Column="1" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                   HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="13" Padding="10"
+                   Background="{DynamicResource InputBg}" Foreground="{DynamicResource TextPrimary}"
+                   BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1"/>
+        </Grid>
       </Grid>
     </Border>
 
-    <!-- Bottom Status, Animated Progress & Actions -->
+    <!-- Bottom Status, Animated Progress & Contextual Export Actions -->
     <Border Grid.Row="5" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="0,1,0,0">
       <StackPanel>
         <ProgressBar x:Name="PbOcrProgress" Height="4" Minimum="0" Maximum="100" Value="0"
@@ -502,15 +540,15 @@ function Select-ScreenRegion {
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
-          <TextBlock x:Name="LblStatus" Text="Ready. Select your PDF/slide area, configure pages, and click Start Auto-Capture."
+          <TextBlock x:Name="LblStatus" Text="Ready. Select your PDF/slide area, paste (Ctrl+V), or load images above."
                      VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12.5" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-          <StackPanel Grid.Column="1" Orientation="Horizontal">
-            <Button x:Name="BtnCleanText" Content="Clean Formatting" Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
-            <Button x:Name="BtnClearText" Content="Clear Text" Style="{StaticResource BtnDanger}" Margin="0,0,8,0"/>
-            <Button x:Name="BtnCopyAll" Content="Copy All Text" Style="{StaticResource BtnDark}" Margin="0,0,8,0"/>
+          <StackPanel x:Name="PanelOutputActions" Grid.Column="1" Orientation="Horizontal" Visibility="Collapsed">
+            <Button x:Name="BtnCopyAll" Content="Copy All Text" Style="{StaticResource BtnPrimary}" Margin="0,0,8,0"/>
             <Button x:Name="BtnCopyExcel" Content="Copy Excel" Style="{StaticResource BtnBase}" Margin="0,0,8,0" ToolTip="Copy extracted tables as spreadsheet columns (TSV) to paste directly into Excel or Google Sheets"/>
             <Button x:Name="BtnSaveCsv" Content="Save .csv..." Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
-            <Button x:Name="BtnSaveTxt" Content="Save .txt..." Style="{StaticResource BtnBase}"/>
+            <Button x:Name="BtnSaveTxt" Content="Save .txt..." Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
+            <Button x:Name="BtnCleanText" Content="Clean" Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
+            <Button x:Name="BtnClearText" Content="Clear" Style="{StaticResource BtnDanger}"/>
           </StackPanel>
         </Grid>
       </StackPanel>
@@ -580,10 +618,13 @@ $BtnLoadFiles     = $window.FindName("BtnLoadFiles")
 $BtnLoadPdf       = $window.FindName("BtnLoadPdf")
 $CmbOcrEngine     = $window.FindName("CmbOcrEngine")
 $BtnSetupVision   = $window.FindName("BtnSetupVision")
+$BtnFmtNormal     = $window.FindName("BtnFmtNormal")
+$BtnFmtTable      = $window.FindName("BtnFmtTable")
+$BtnFmtLatex      = $window.FindName("BtnFmtLatex")
+$BtnToggleAdvOpts = $window.FindName("BtnToggleAdvOpts")
+$PanelAdvOptions  = $window.FindName("PanelAdvOptions")
 $ChkBoostInk      = $window.FindName("ChkBoostInk")
 $ChkIncludeHeaders = $window.FindName("ChkIncludeHeaders")
-$ChkTableMode     = $window.FindName("ChkTableMode")
-$ChkMathLatex     = $window.FindName("ChkMathLatex")
 $PanelQueuePreview = $window.FindName("PanelQueuePreview")
 $LblSelectedBanner = $window.FindName("LblSelectedBanner")
 $PnlThumbnails     = $window.FindName("PnlThumbnails")
@@ -598,9 +639,16 @@ $BtnSaveQueuePng  = $window.FindName("BtnSaveQueuePng")
 $BtnSaveQueuePdf  = $window.FindName("BtnSaveQueuePdf")
 $BtnOpenCaptures  = $window.FindName("BtnOpenCaptures")
 $LblStats         = $window.FindName("LblStats")
+$BtnToggleCompare = $window.FindName("BtnToggleCompare")
+$PanelComparePhoto = $window.FindName("PanelComparePhoto")
+$LblComparePhoto  = $window.FindName("LblComparePhoto")
+$BtnComparePrev   = $window.FindName("BtnComparePrev")
+$BtnCompareNext   = $window.FindName("BtnCompareNext")
+$ImgComparePreview = $window.FindName("ImgComparePreview")
 $TxtOut           = $window.FindName("TxtOut")
 $PbOcrProgress    = $window.FindName("PbOcrProgress")
 $LblStatus        = $window.FindName("LblStatus")
+$PanelOutputActions = $window.FindName("PanelOutputActions")
 $BtnCleanText     = $window.FindName("BtnCleanText")
 $BtnClearText     = $window.FindName("BtnClearText")
 $BtnCopyAll       = $window.FindName("BtnCopyAll")
@@ -780,6 +828,55 @@ function ConvertTo-WpfThumb {
     } finally { $ms.Dispose() }
 }
 
+function Update-FormatPillsUI {
+    $primaryStyle = $window.Resources["BtnPrimary"]
+    $navStyle = $window.Resources["BtnNav"]
+    if ($BtnFmtNormal) { $BtnFmtNormal.Style = if (-not $script:SavedTableMode -and -not $script:SavedMathLatex) { $primaryStyle } else { $navStyle } }
+    if ($BtnFmtTable)  { $BtnFmtTable.Style  = if ($script:SavedTableMode) { $primaryStyle } else { $navStyle } }
+    if ($BtnFmtLatex)  { $BtnFmtLatex.Style  = if ($script:SavedMathLatex) { $primaryStyle } else { $navStyle } }
+}
+
+function Set-OutputFormatMode {
+    param([ValidateSet("unicode", "table", "latex")][string]$Mode)
+    $script:SavedTableMode = ($Mode -eq "table")
+    $script:SavedMathLatex = ($Mode -eq "latex")
+    if ($Mode -ne "unicode" -and $CmbOcrEngine.SelectedIndex -ne 1) {
+        $CmbOcrEngine.SelectedIndex = 1
+        $script:SavedEngineMode = "Vision"
+        Update-VisionStatusUI
+        $LblStatus.Text = if ($Mode -eq "table") { "Table format active — switched to AI Vision." } else { "LaTeX Math active — switched to AI Vision." }
+    }
+    Update-FormatPillsUI
+    Save-AppSettings
+    Update-GuidedHighlight
+}
+
+function Clear-LastSnapshots {
+    foreach ($s in $script:LastSnapshots) {
+        try { if ($s.Bitmap) { $s.Bitmap.Dispose() } } catch {}
+    }
+    $script:LastSnapshots.Clear()
+}
+
+function Update-ComparePhotoUI {
+    $src = if ($script:Queue.Count -gt 0) { $script:Queue } else { $script:LastSnapshots }
+    if ($BtnToggleCompare) {
+        $BtnToggleCompare.Visibility = if ($src.Count -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+    if ($src.Count -eq 0) {
+        if ($PanelComparePhoto) { $PanelComparePhoto.Visibility = [System.Windows.Visibility]::Collapsed }
+        return
+    }
+    $script:CompareIdx = [Math]::Max(0, [Math]::Min($script:CompareIdx, $src.Count - 1))
+    $cur = $src[$script:CompareIdx]
+    if ($LblComparePhoto) { $LblComparePhoto.Text = "Photo ($($script:CompareIdx + 1)/$($src.Count)): $($cur.Label)" }
+    if ($ImgComparePreview -and $cur.Bitmap) {
+        try { $ImgComparePreview.Source = ConvertTo-WpfThumb -Bitmap $cur.Bitmap } catch {}
+    }
+    if ($BtnComparePrev) { $BtnComparePrev.IsEnabled = ($script:CompareIdx -gt 0) }
+    if ($BtnCompareNext) { $BtnCompareNext.IsEnabled = ($script:CompareIdx -lt ($src.Count - 1)) }
+}
+
 function Update-GuidedHighlight {
     $allTargets = @($BtnRegion, $BtnAutoCapture, $BtnSnapAdd, $BtnLoadFiles, $BtnSetupVision, $BtnRunQueue, $BtnCopyAll, $BtnCopyExcel, $BtnSaveCsv, $BtnSaveTxt)
     $skyBrush = (New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromRgb(56, 189, 248)))
@@ -792,7 +889,7 @@ function Update-GuidedHighlight {
         param($ctrl)
         if ($null -ne $ctrl) {
             $ctrl.BorderBrush = $skyBrush
-            $ctrl.BorderThickness = [System.Windows.Thickness]::new(2.5)
+            $ctrl.BorderThickness = [System.Windows.Thickness]::new(2.2)
         }
     }
 
@@ -800,7 +897,16 @@ function Update-GuidedHighlight {
     $outTxt = if ($TxtOut) { $TxtOut.Text.Trim() } else { "" }
     $useVision = ($CmbOcrEngine.SelectedIndex -eq 1)
     $needsVisionKey = ($useVision -and $script:VisionProvider -eq "Gemini" -and [string]::IsNullOrWhiteSpace($script:VisionApiKey))
-    $isTableOut = ([bool]$ChkTableMode.IsChecked) -or (($outTxt -match '\|[^\r\n]+\|') -and ($outTxt -match '(?m)^\|?\s*-{2,}'))
+    $isTableOut = ([bool]$script:SavedTableMode) -or (($outTxt -match '\|[^\r\n]+\|') -and ($outTxt -match '(?m)^\|?\s*-{2,}'))
+
+    # Contextual Output Action Bar + One Primary CTA
+    if ($PanelOutputActions) {
+        $PanelOutputActions.Visibility = if ([string]::IsNullOrWhiteSpace($outTxt)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    }
+    if ($BtnCopyAll -and $BtnCopyExcel) {
+        $BtnCopyAll.Style = if ($isTableOut) { $window.Resources["BtnBase"] } else { $window.Resources["BtnPrimary"] }
+        $BtnCopyExcel.Style = if ($isTableOut) { $window.Resources["BtnPrimary"] } else { $window.Resources["BtnBase"] }
+    }
 
     if ($qCount -gt 0 -and $needsVisionKey) {
         & $applyGlow $BtnSetupVision
@@ -809,29 +915,26 @@ function Update-GuidedHighlight {
     }
     if ($qCount -gt 0) {
         & $applyGlow $BtnRunQueue
-        if ($LblNextStep) { $LblNextStep.Text = "Next Step → Click 'OCR Queue & Copy' (Ctrl+Enter) or toggle Table/LaTeX first" }
+        if ($LblNextStep) { $LblNextStep.Text = "Step 2/3 → Click 'OCR Queue & Copy' (Ctrl+Enter)" }
         return
     }
     if (-not [string]::IsNullOrWhiteSpace($outTxt)) {
         if ($isTableOut) {
             & $applyGlow $BtnCopyExcel
-            & $applyGlow $BtnSaveCsv
-            if ($LblNextStep) { $LblNextStep.Text = "Done! Next Step → Click 'Copy Excel' (Ctrl+V into Sheets) or 'Save .csv...'" }
+            if ($LblNextStep) { $LblNextStep.Text = "Step 3/3 → Click 'Copy Excel' (Ctrl+V into Sheets) or 'Save .csv...'" }
         } else {
             & $applyGlow $BtnCopyAll
-            & $applyGlow $BtnSaveTxt
-            if ($LblNextStep) { $LblNextStep.Text = "Done! Next Step → Copied! Paste anywhere or click 'Save .txt...'" }
+            if ($LblNextStep) { $LblNextStep.Text = "Step 3/3 → Copied! Paste anywhere or click 'Save .txt...'" }
         }
         return
     }
     if ($script:RegionPickedByUser) {
         & $applyGlow $BtnAutoCapture
-        if ($LblNextStep) { $LblNextStep.Text = "Area selected! Next Step → Click 'Start Auto-Capture + OCR' or '+ Snap Area (3s)'" }
+        if ($LblNextStep) { $LblNextStep.Text = "Area selected! Next Step → Click 'Start Auto-Capture + OCR'" }
         return
     }
     & $applyGlow $BtnRegion
-    & $applyGlow $BtnLoadFiles
-    if ($LblNextStep) { $LblNextStep.Text = "Step 1 → Select Slide Area, + Snap, Ctrl+V Paste, or add Images/PDF" }
+    if ($LblNextStep) { $LblNextStep.Text = "Step 1/3 → Select Slide Area, Paste (Ctrl+V), or add Images/PDF" }
 }
 
 function Update-QueueUI {
@@ -840,6 +943,7 @@ function Update-QueueUI {
     if ($PnlThumbnails) { $PnlThumbnails.Children.Clear() }
     if ($count -le 0) {
         if ($PanelQueuePreview) { $PanelQueuePreview.Visibility = [System.Windows.Visibility]::Collapsed }
+        Update-ComparePhotoUI
         Update-GuidedHighlight
         return
     }
@@ -906,6 +1010,7 @@ function Update-QueueUI {
         $card.Child = $sp
         $PnlThumbnails.Children.Add($card) | Out-Null
     }
+    Update-ComparePhotoUI
     Update-GuidedHighlight
 }
 
@@ -1125,8 +1230,7 @@ function Show-AiVisionConfigDialog {
 $CmbOcrEngine.SelectedIndex = if ($script:SavedEngineMode -eq "Vision") { 1 } else { 0 }
 $ChkBoostInk.IsChecked = $script:SavedBoostInk
 $ChkIncludeHeaders.IsChecked = $script:SavedIncludeHeaders
-$ChkTableMode.IsChecked = $script:SavedTableMode
-$ChkMathLatex.IsChecked = $script:SavedMathLatex
+Update-FormatPillsUI
 Update-VisionStatusUI
 
 function Show-MathDetectedPrompt {
@@ -1226,8 +1330,17 @@ function Run-OcrOnQueue {
             New-Item -ItemType Directory -Path $sessionDir -Force | Out-Null
         }
 
+        Clear-LastSnapshots
+        foreach ($qItem in $script:Queue) {
+            if ($qItem.Bitmap) {
+                $script:LastSnapshots.Add(@{ Label = $qItem.Label; Bitmap = (New-Object System.Drawing.Bitmap($qItem.Bitmap)) })
+            }
+        }
+        $script:CompareIdx = 0
+        Update-ComparePhotoUI
+
         $boost = [bool]$ChkBoostInk.IsChecked
-        $mathFormat = if ($ChkTableMode.IsChecked) { "table" } elseif ($ChkMathLatex.IsChecked) { "latex" } else { "unicode" }
+        $mathFormat = if ($script:SavedTableMode) { "table" } elseif ($script:SavedMathLatex) { "latex" } else { "unicode" }
         for ($i = 0; $i -lt $total; $i++) {
             $item = $script:Queue[$i]
             $pct = [Math]::Round(($i / [double][Math]::Max(1, $total)) * 100)
@@ -1297,8 +1410,7 @@ function Run-OcrOnQueue {
                 Set-ExtractingProgressState -Active:$false
                 $mathAction = Show-MathDetectedPrompt
                 if ($mathAction -eq "Vision" -or $mathAction -eq "Latex") {
-                    $ChkMathLatex.IsChecked = ($mathAction -eq "Latex")
-                    $script:SavedMathLatex = [bool]$ChkMathLatex.IsChecked
+                    Set-OutputFormatMode -Mode $(if ($mathAction -eq "Latex") { "latex" } else { "unicode" })
                     $CmbOcrEngine.SelectedIndex = 1
                     $script:SavedEngineMode = "Vision"
                     Save-AppSettings
@@ -1521,42 +1633,21 @@ $ChkBoostInk.Add_Checked({ $script:SavedBoostInk = $true; Save-AppSettings })
 $ChkBoostInk.Add_Unchecked({ $script:SavedBoostInk = $false; Save-AppSettings })
 $ChkIncludeHeaders.Add_Checked({ $script:SavedIncludeHeaders = $true; Save-AppSettings })
 $ChkIncludeHeaders.Add_Unchecked({ $script:SavedIncludeHeaders = $false; Save-AppSettings })
-$ChkTableMode.Add_Checked({
-    $script:SavedTableMode = $true
-    if ($ChkMathLatex.IsChecked) {
-        $ChkMathLatex.IsChecked = $false
-        $script:SavedMathLatex = $false
-    }
-    if ($CmbOcrEngine.SelectedIndex -ne 1) {
-        $CmbOcrEngine.SelectedIndex = 1
-        $script:SavedEngineMode = "Vision"
-        Update-VisionStatusUI
-        $LblStatus.Text = "Table Mode enabled — switched to AI Vision for Markdown/CSV tables."
-    }
-    Save-AppSettings
+$BtnFmtNormal.Add_Click({ Set-OutputFormatMode -Mode "unicode" })
+$BtnFmtTable.Add_Click({ Set-OutputFormatMode -Mode "table" })
+$BtnFmtLatex.Add_Click({ Set-OutputFormatMode -Mode "latex" })
+$BtnToggleAdvOpts.Add_Click({
+    $isOpen = ($PanelAdvOptions.Visibility -eq [System.Windows.Visibility]::Visible)
+    $PanelAdvOptions.Visibility = if ($isOpen) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    $BtnToggleAdvOpts.Content = if ($isOpen) { "Options ▾" } else { "Options ▴" }
 })
-$ChkTableMode.Add_Unchecked({
-    $script:SavedTableMode = $false
-    Save-AppSettings
+$BtnToggleCompare.Add_Click({
+    $isOpen = ($PanelComparePhoto.Visibility -eq [System.Windows.Visibility]::Visible)
+    $PanelComparePhoto.Visibility = if ($isOpen) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    Update-ComparePhotoUI
 })
-$ChkMathLatex.Add_Checked({
-    $script:SavedMathLatex = $true
-    if ($ChkTableMode.IsChecked) {
-        $ChkTableMode.IsChecked = $false
-        $script:SavedTableMode = $false
-    }
-    if ($CmbOcrEngine.SelectedIndex -ne 1) {
-        $CmbOcrEngine.SelectedIndex = 1
-        $script:SavedEngineMode = "Vision"
-        Update-VisionStatusUI
-        $LblStatus.Text = "LaTeX Math enabled — switched to AI Vision."
-    }
-    Save-AppSettings
-})
-$ChkMathLatex.Add_Unchecked({
-    $script:SavedMathLatex = $false
-    Save-AppSettings
-})
+$BtnComparePrev.Add_Click({ $script:CompareIdx = [Math]::Max(0, $script:CompareIdx - 1); Update-ComparePhotoUI })
+$BtnCompareNext.Add_Click({ $script:CompareIdx += 1; Update-ComparePhotoUI })
 
 $BtnSetupVision.Add_Click({
     if (Show-AiVisionConfigDialog) {
@@ -1713,7 +1804,7 @@ $BtnGuide.Add_Click({
         },
         @{
             Heading = "3. Table Mode -> Excel / Google Sheets / CSV"
-            Body = "• Tick 'Table Mode (Excel/CSV)' (uses AI Vision for clean | Col 1 | Col 2 | Markdown tables).`n• Click 'OCR Queue & Copy' (Ctrl+Enter).`n• Click 'Copy Excel' to paste straight into Excel/Sheets columns, or click 'Save .csv...' for UTF-8 BOM CSV with Hindi/Tamil/currency preserved."
+            Body = "• Select 'Table (Excel/CSV)' in the Output pills (uses AI Vision for clean | Col 1 | Col 2 | Markdown tables).`n• Click 'OCR Queue & Copy' (Ctrl+Enter).`n• Click 'Copy Excel' to paste straight into Excel/Sheets columns, or click 'Save .csv...' for UTF-8 BOM CSV with Hindi/Tamil/currency preserved."
         },
         @{
             Heading = "4. Handwriting, Math Equations & Image Toggles"
@@ -2011,6 +2102,7 @@ $window.Dispatcher.add_UnhandledException({
 
 $window.Add_Closed({
     Clear-QueueInternal
+    Clear-LastSnapshots
 })
 
 [void]$window.ShowDialog()
