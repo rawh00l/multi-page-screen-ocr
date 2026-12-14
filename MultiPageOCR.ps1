@@ -1630,6 +1630,10 @@ $BtnGuide.Add_Click({
         @{
             Heading = "Method B: Manual Queue & Handwriting OCR"
             Body = "• Use '+ Snap Area (3s)', '+ Paste Image' (or Ctrl+V), '+ Images...', or '+ PDF File...' to queue pages.`n• Choose 'Standard (Offline Print)' for printed docs, or 'AI Vision (Gemini / Ollama)' for handwritten notebook notes."
+        },
+        @{
+            Heading = "Method C: Table Mode -> Excel / CSV"
+            Body = "1. Tick 'Table Mode (Excel/CSV)' (switches to AI Vision for clean | Col 1 | Col 2 | Markdown tables).`n2. Click 'OCR Queue & Copy' on your table image/PDF.`n3. Click 'Copy Excel' to paste directly into Excel / Google Sheets cells, or 'Save .csv...' for a UTF-8 BOM spreadsheet."
         }
     )
 })

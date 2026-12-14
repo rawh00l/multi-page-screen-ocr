@@ -1020,6 +1020,9 @@ private fun InfoModalDialog(type: InfoDialogType, isDark: Boolean, onDismiss: ()
 
       3. Batch Images or PDF:
       • Tap '+ Pick Images' or '+ Pick PDF', review thumbnails, then tap 'OCR Queue & Copy'.
+
+      4. Table Mode (Excel / CSV):
+      • Tick 'Table Mode' (uses AI Vision for | Col 1 | Col 2 | Markdown tables), run 'OCR Queue & Copy', then tap 'Copy Excel' to paste into Sheets/Excel or 'Save .csv' to export a spreadsheet.
     """.trimIndent()
 
     InfoDialogType.HELP -> "Help & Support" to """
