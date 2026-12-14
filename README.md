@@ -78,6 +78,8 @@ multi-page-ocr/
 ├── MultiPageOCR.ps1             # Windows WPF GUI, region selector, PDF & batch OCR controller
 ├── ocr-core.ps1                 # WinRT Ocr/Pdf bridge, Boost Ink, friendly error formatter, updater
 ├── vision-ocr.ps1               # Gemini ListModels auto-selector & local Ollama AI Vision client
+├── MLPocr.exe                   # Native WinGUI launcher (zero terminal window on startup)
+├── MLPocrLauncher.cs            # C# source for MLPocr.exe (/target:winexe)
 ├── Install-MultiPageOCR.bat     # 1-click Windows installer (Desktop + Start Menu shortcuts)
 ├── Launch-MultiPageOCR.bat      # Portable 1-click Windows launcher
 ├── Uninstall-MultiPageOCR.bat   # Clean Windows uninstaller

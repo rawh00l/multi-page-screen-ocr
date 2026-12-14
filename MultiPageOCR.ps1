@@ -1605,8 +1605,14 @@ function Invoke-InstallUpdate {
     $targetDir = $PSScriptRoot
     $escSrc = ($srcFolder -replace "'", "''")
     $escDst = ($targetDir -replace "'", "''")
-    $updaterCmd = "Start-Sleep -Milliseconds 900; Copy-Item -Path '$escSrc\*' -Destination '$escDst' -Recurse -Force; Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$escDst\MultiPageOCR.ps1`"' -WindowStyle Hidden"
-    Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command $updaterCmd" -WindowStyle Hidden
+    $updaterCmd = "Start-Sleep -Milliseconds 900; Copy-Item -Path '$escSrc\*' -Destination '$escDst' -Recurse -Force; `$exe = Join-Path '$escDst' 'MLPocr.exe'; `$ico = Join-Path '$escDst' 'app-icon.ico'; if (Test-Path `$exe) { try { `$ws = New-Object -ComObject WScript.Shell; foreach (`$lnk in @((Join-Path ([Environment]::GetFolderPath('Desktop')) 'MLPocr.lnk'), (Join-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'MLPocr') 'MLPocr.lnk'))) { if (Test-Path `$lnk) { `$s = `$ws.CreateShortcut(`$lnk); `$s.TargetPath = `$exe; `$s.Arguments = ''; `$s.WorkingDirectory = '$escDst'; if (Test-Path `$ico) { `$s.IconLocation = `$ico }; `$s.Save() } } } catch {}; Start-Process `$exe } else { Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$escDst\MultiPageOCR.ps1`"' -WindowStyle Hidden }"
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = "powershell.exe"
+    $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command $updaterCmd"
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+    [void][System.Diagnostics.Process]::Start($psi)
     $window.Close()
 }
 

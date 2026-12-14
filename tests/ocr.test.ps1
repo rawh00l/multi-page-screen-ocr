@@ -247,4 +247,16 @@ try {
     if (Test-Path $pdfTmp) { Remove-Item $pdfTmp -Force }
 }
 
+# 13. Verify GUI-subsystem MLPocr.exe (no console/terminal window on launch)
+$exePath = Join-Path $rootDir "MLPocr.exe"
+if (-not (Test-Path $exePath)) {
+    throw "MLPocr.exe missing from repository root."
+}
+$exeBytes = [System.IO.File]::ReadAllBytes($exePath)
+$peOffset = [BitConverter]::ToInt32($exeBytes, 0x3C)
+$subsystem = [BitConverter]::ToUInt16($exeBytes, $peOffset + 0x5C)
+if ($subsystem -ne 2) {
+    throw "MLPocr.exe PE subsystem must be 2 (Windows GUI), found $subsystem"
+}
+
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"
