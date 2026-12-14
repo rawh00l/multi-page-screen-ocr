@@ -2,6 +2,13 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.7.5] - 2026-12-14
+### Fixed
+- **Android Self-Capture Loop Fix (`MainScreen.kt`, `FloatingCaptureService.kt`):**
+  - Used `MediaProjectionConfig.createConfigForDefaultDisplay()` on Android 14+ (API 34+) so screen recording defaults cleanly to capturing the entire display rather than locking onto the app's own single-app window.
+  - Moved `MainActivity` to background (`moveTaskToBack(true)`) before starting the capture service and ignored initial transition frames (`minValidCaptureTimeMs = +650ms`) so our own app window is never cached as a fallback screenshot.
+  - Drained stale queued `ImageReader` buffers on `Snap`, lifted the passive frame-throttle briefly during capture (`bypassFallbackThrottleUntilMs`), reset duplicate signature when queue is empty, and tore down `MediaProjection` immediately before bringing `MainActivity` back for OCR.
+
 ## [1.7.4] - 2026-12-12
 ### Fixed & Improved
 - **Strict Pure-Unicode Matrix & Math Output (Web, Windows & Android):**

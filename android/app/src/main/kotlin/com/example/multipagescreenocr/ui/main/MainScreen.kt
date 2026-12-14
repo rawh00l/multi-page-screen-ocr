@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
@@ -168,6 +169,7 @@ fun MainScreen(
     val openArea = pendingOpenAreaPicker
     pendingOpenAreaPicker = false
     if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+      (context as? Activity)?.moveTaskToBack(true)
       val svcIntent = Intent(context, FloatingCaptureService::class.java).apply {
         putExtra(FloatingCaptureService.EXTRA_RESULT_CODE, result.resultCode)
         putExtra(FloatingCaptureService.EXTRA_DATA, result.data)
@@ -177,15 +179,23 @@ fun MainScreen(
         putExtra(FloatingCaptureService.EXTRA_OPEN_AREA_PICKER, openArea)
       }
       ContextCompat.startForegroundService(context, svcIntent)
-      (context as? Activity)?.moveTaskToBack(true)
     }
+  }
+
+  fun launchScreenCapturePrompt() {
+    val mgr = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+    val captureIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+      mgr.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
+    } else {
+      mgr.createScreenCaptureIntent()
+    }
+    projectionLauncher.launch(captureIntent)
   }
 
   val notifPermLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.RequestPermission()
   ) {
-    val mgr = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-    projectionLauncher.launch(mgr.createScreenCaptureIntent())
+    launchScreenCapturePrompt()
   }
 
   val updateNotifPermLauncher = rememberLauncherForActivityResult(
@@ -204,8 +214,7 @@ fun MainScreen(
       notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
       return
     }
-    val mgr = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-    projectionLauncher.launch(mgr.createScreenCaptureIntent())
+    launchScreenCapturePrompt()
   }
 
   Scaffold(

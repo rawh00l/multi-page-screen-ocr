@@ -84,6 +84,12 @@ class FloatingCaptureService : Service() {
   private var latestFallbackBitmap: Bitmap? = null
   private val fallbackLock = Any()
   private var lastFallbackDecodeMs = 0L
+  @Volatile
+  private var bypassFallbackThrottleUntilMs = 0L
+  @Volatile
+  private var minValidCaptureTimeMs = 0L
+  @Volatile
+  private var projectionStopped = false
   private var autoRunning = false
   private var skipDuplicates = true
   private var autoIntervalMs = 2000L
@@ -147,9 +153,12 @@ class FloatingCaptureService : Service() {
 
     // Tear down any active session before re-initializing so re-launches never duplicate overlays/projections
     teardownProjectionAndViews()
+    projectionStopped = false
     lastSig = null
     snapCount = 0
     autoCapturedCount = 0
+    // Ignore transition frames during the first 650ms while MainActivity moves to background
+    minValidCaptureTimeMs = SystemClock.elapsedRealtime() + 650L
 
     startForegroundWithNotification()
     windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -157,7 +166,7 @@ class FloatingCaptureService : Service() {
     initMediaProjection(resultCode, data)
     showFloatingOverlay()
     if (openAreaImmediately) {
-      handler.postDelayed({ showRegionPickerOverlay() }, 250L)
+      handler.postDelayed({ showRegionPickerOverlay() }, 350L)
     }
     return START_NOT_STICKY
   }
@@ -218,6 +227,11 @@ class FloatingCaptureService : Service() {
     return ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 3).apply {
       setOnImageAvailableListener({ reader ->
         val img = runCatching { reader.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
+        val now = SystemClock.elapsedRealtime()
+        if (projectionStopped || now < minValidCaptureTimeMs) {
+          img.close()
+          return@setOnImageAvailableListener
+        }
         val action = pendingFrameAction
         if (action != null) {
           pendingFrameAction = null
@@ -225,9 +239,9 @@ class FloatingCaptureService : Service() {
           action(decoded)
           return@setOnImageAvailableListener
         }
-        // Throttle passive static fallback to at most 1 decode / 600ms (98%+ fewer allocations vs 60-120fps)
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastFallbackDecodeMs < 600L) {
+        // Bypass passive throttle right around active Snap calls so static redraw frames are never discarded
+        val throttleWindowMs = if (now <= bypassFallbackThrottleUntilMs) 40L else 550L
+        if (now - lastFallbackDecodeMs < throttleWindowMs) {
           img.close()
           return@setOnImageAvailableListener
         }
@@ -737,6 +751,17 @@ class FloatingCaptureService : Service() {
     val fv = floatingView ?: run { onResult?.invoke(false); return }
     val reader = imageReader ?: run { onResult?.invoke(false); return }
     val worker = ensureCaptureWorker()
+    if (CaptureRepository.pages.value.isEmpty()) {
+      lastSig = null
+    }
+    // Allow immediate fallback refresh while hiding bubble so fresh post-hide frame isn't throttled away
+    bypassFallbackThrottleUntilMs = SystemClock.elapsedRealtime() + 500L
+    worker.post {
+      while (true) {
+        val stale = runCatching { reader.acquireNextImage() }.getOrNull() ?: break
+        stale.close()
+      }
+    }
     fv.visibility = View.INVISIBLE
 
     handler.postDelayed({
@@ -752,7 +777,6 @@ class FloatingCaptureService : Service() {
         val timeoutRunnable = Runnable {
           if (pendingFrameAction != null) {
             pendingFrameAction = null
-            // Static screen (no surface redraw in progress): use latest cached snapshot cleanly
             val fallback = synchronized(fallbackLock) {
               latestFallbackBitmap?.let { if (!it.isRecycled) it.copy(Bitmap.Config.ARGB_8888, false) else null }
             }
@@ -765,7 +789,7 @@ class FloatingCaptureService : Service() {
         }
         worker.postDelayed(timeoutRunnable, 220L)
       }
-    }, 120L)
+    }, 140L)
   }
 
   private fun finishAndRunOcr() {
@@ -783,6 +807,8 @@ class FloatingCaptureService : Service() {
   }
 
   private fun launchMainAndRunOcr() {
+    projectionStopped = true
+    teardownProjectionAndViews()
     CaptureRepository.requestBatchOcrFromOverlay()
     val launch = Intent(this, MainActivity::class.java).apply {
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
