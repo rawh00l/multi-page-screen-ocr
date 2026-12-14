@@ -155,6 +155,20 @@ fun MainScreen(
     }
   }
 
+  val saveCsvLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.CreateDocument("text/csv")
+  ) { uri ->
+    if (uri != null) {
+      runCatching {
+        val csv = com.example.multipagescreenocr.ocr.OcrEngineCore.convertTableTextToDelimited(uiState.outputText, tsv = false)
+        context.contentResolver.openOutputStream(uri)?.use { os ->
+          os.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
+          os.write(csv.toByteArray(Charsets.UTF_8))
+        }
+      }
+    }
+  }
+
   val savePdfLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.CreateDocument("application/pdf")
   ) { uri ->
@@ -627,6 +641,9 @@ fun MainScreen(
             Checkbox(checked = uiState.appendOutput, onCheckedChange = viewModel::setAppendOutput)
             Text("Append", fontSize = 12.5.sp, color = textPrimary)
             Spacer(modifier = Modifier.width(6.dp))
+            Checkbox(checked = uiState.tableMode, onCheckedChange = viewModel::setTableMode)
+            Text("Table Mode", fontSize = 12.5.sp, color = textPrimary)
+            Spacer(modifier = Modifier.width(6.dp))
             Checkbox(checked = uiState.mathLatex, onCheckedChange = viewModel::setMathLatex)
             Text("LaTeX Math", fontSize = 12.5.sp, color = textPrimary)
             Spacer(modifier = Modifier.width(6.dp))
@@ -793,6 +810,27 @@ fun MainScreen(
               shape = RoundedCornerShape(999.dp)
             ) {
               Text("Save .txt", color = textPrimary)
+            }
+          }
+
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+              onClick = { viewModel.copyExcelTsvToClipboard(context) },
+              enabled = uiState.outputText.isNotBlank(),
+              modifier = Modifier.weight(1f),
+              border = BorderStroke(1.dp, borderColor),
+              shape = RoundedCornerShape(999.dp)
+            ) {
+              Text("Copy Excel", color = textPrimary)
+            }
+            OutlinedButton(
+              onClick = { saveCsvLauncher.launch("mlpocr-table.csv") },
+              enabled = uiState.outputText.isNotBlank(),
+              modifier = Modifier.weight(1f),
+              border = BorderStroke(1.dp, borderColor),
+              shape = RoundedCornerShape(999.dp)
+            ) {
+              Text("Save .csv", color = textPrimary)
             }
           }
         }

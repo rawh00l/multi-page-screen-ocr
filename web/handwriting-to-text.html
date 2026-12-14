@@ -154,6 +154,7 @@
                 <label><input id="chkBoostInk" type="checkbox" checked /> Boost faded ink</label>
                 <label><input id="chkUpscale" type="checkbox" checked /> 2x Upscale (Print)</label>
                 <label><input id="chkPageLabels" type="checkbox" /> Include filenames</label>
+                <label title="Extract tables as Markdown | Col | rows ready for Copy for Excel &amp; Save .csv"><input id="chkTableMode" type="checkbox" /> Table Mode (Excel/CSV)</label>
                 <label title="Output math equations &amp; matrices as LaTeX ($...$ / \begin{bmatrix}) for MS Word, Notion &amp; Overleaf"><input id="chkMathLatex" type="checkbox" /> LaTeX Math (AI Vision)</label>
               </div>
               <button id="btnRunOcr" type="button" class="btn btn-primary">Extract &amp; Copy Text</button>
@@ -173,6 +174,8 @@
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                   <button id="btnCleanText" type="button" class="btn btn-sm">Clean Formatting</button>
                   <button id="btnCopyOutput" type="button" class="btn btn-sm btn-primary">Copy All</button>
+                  <button id="btnCopyExcel" type="button" class="btn btn-sm">Copy for Excel</button>
+                  <button id="btnDownloadCsv" type="button" class="btn btn-sm">Save .csv</button>
                   <button id="btnDownloadTxt" type="button" class="btn btn-sm">Save .txt</button>
                 </div>
               </div>
@@ -223,6 +226,6 @@
   <script defer>window.addEventListener("DOMContentLoaded",function(){if(window.pdfjsLib)window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";});</script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
   <script src="/assets/js/site.js?v=1.7.5" defer></script>
-  <script src="/assets/js/ocr-web.js?v=1.7.5" defer></script>
+  <script src="/assets/js/ocr-web.js?v=1.8.0" defer></script>
 </body>
 </html>

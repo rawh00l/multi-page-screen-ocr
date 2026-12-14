@@ -728,6 +728,64 @@ function Export-BitmapsToPdf {
 }
 
 
+function Convert-TableTextToDelimited {
+    param(
+        [string]$Text,
+        [ValidateSet("csv", "tsv")][string]$Format = "csv"
+    )
+    if ([string]::IsNullOrWhiteSpace($Text)) { return "" }
+    $lines = @($Text -split "\r?\n")
+    $mdRows = New-Object System.Collections.Generic.List[string[]]
+
+    foreach ($raw in $lines) {
+        $t = $raw.Trim()
+        if ([string]::IsNullOrWhiteSpace($t) -or ($t -notmatch '\|')) { continue }
+        if ($t -match '^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$') { continue }
+        $inner = $t
+        if ($inner.StartsWith("|")) { $inner = $inner.Substring(1) }
+        if ($inner.EndsWith("|")) { $inner = $inner.Substring(0, $inner.Length - 1) }
+        $cells = @($inner -split '\|' | ForEach-Object { $_.Trim() })
+        if ($cells.Count -ge 2 -or ($cells | Where-Object { $_.Length -gt 0 }).Count -gt 0) {
+            $mdRows.Add([string[]]$cells)
+        }
+    }
+
+    $rows = $null
+    if ($mdRows.Count -ge 2) {
+        $rows = $mdRows
+    } else {
+        $rows = New-Object System.Collections.Generic.List[string[]]
+        $nonEmpty = @($lines | ForEach-Object { $_.TrimEnd() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        $hasTabs = @($nonEmpty | Where-Object { $_ -match "`t" }).Count -gt 0
+        $multiSpaceCount = @($nonEmpty | Where-Object { $_ -match '\S\s{2,}\S' }).Count
+        foreach ($l in $nonEmpty) {
+            if ($hasTabs) {
+                $rows.Add([string[]]@($l -split "`t" | ForEach-Object { $_.Trim() }))
+            } elseif ($multiSpaceCount -ge 2) {
+                $rows.Add([string[]]@($l.Trim() -split '\s{2,}' | ForEach-Object { $_.Trim() }))
+            } else {
+                $rows.Add([string[]]@($l.Trim()))
+            }
+        }
+    }
+
+    if ($rows.Count -eq 0) { return "" }
+    $outLines = New-Object System.Collections.Generic.List[string]
+    foreach ($row in $rows) {
+        if ($Format -eq "tsv") {
+            $cells = @($row | ForEach-Object { ([string]$_) -replace "[\t\r\n]+", " " })
+            $outLines.Add(($cells -join "`t"))
+        } else {
+            $cells = @($row | ForEach-Object {
+                $v = [string]$_
+                if ($v -match '[",\r\n]') { '"' + ($v -replace '"', '""') + '"' } else { $v }
+            })
+            $outLines.Add(($cells -join ","))
+        }
+    }
+    return ($outLines -join "`r`n")
+}
+
 function Format-FriendlyOcrError {
     param([string]$RawMessage)
     if ([string]::IsNullOrWhiteSpace($RawMessage)) {

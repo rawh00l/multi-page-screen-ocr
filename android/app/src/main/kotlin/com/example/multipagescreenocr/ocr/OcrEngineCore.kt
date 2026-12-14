@@ -529,4 +529,57 @@ object OcrEngineCore {
       }
       out
     }
+
+  fun convertTableTextToDelimited(text: String, tsv: Boolean = false): String {
+    if (text.isBlank()) return ""
+    val lines = text.lines()
+    val mdRows = mutableListOf<List<String>>()
+    val sepRegex = Regex("""^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$""")
+
+    for (raw in lines) {
+      val trimmed = raw.trim()
+      if (trimmed.isEmpty() || !trimmed.contains('|')) continue
+      if (sepRegex.matches(trimmed)) continue
+      var inner = trimmed
+      if (inner.startsWith("|")) inner = inner.drop(1)
+      if (inner.endsWith("|")) inner = inner.dropLast(1)
+      val cells = inner.split('|').map { it.trim() }
+      if (cells.size >= 2 || cells.any { it.isNotEmpty() }) {
+        mdRows.add(cells)
+      }
+    }
+
+    val rows: List<List<String>> = if (mdRows.size >= 2) {
+      mdRows
+    } else {
+      val nonEmpty = lines.map { it.trimEnd() }.filter { it.isNotBlank() }
+      val hasTabs = nonEmpty.any { it.contains('\t') }
+      val multiSpaceRegex = Regex("""\S\s{2,}\S""")
+      val multiSpaceSplit = Regex("""\s{2,}""")
+      val multiSpaceCount = nonEmpty.count { multiSpaceRegex.containsMatchIn(it) }
+      nonEmpty.map { line ->
+        when {
+          hasTabs -> line.split('\t').map { it.trim() }
+          multiSpaceCount >= 2 -> line.trim().split(multiSpaceSplit).map { it.trim() }
+          else -> listOf(line.trim())
+        }
+      }
+    }
+
+    if (rows.isEmpty()) return ""
+    val newline = "\r\n"
+    return rows.joinToString(newline) { row ->
+      if (tsv) {
+        row.joinToString("\t") { cell -> cell.replace(Regex("""[\t\r\n]+"""), " ") }
+      } else {
+        row.joinToString(",") { cell ->
+          if (cell.contains(',') || cell.contains('"') || cell.contains('\n') || cell.contains('\r')) {
+            "\"${cell.replace("\"", "\"\"")}\""
+          } else {
+            cell
+          }
+        }
+      }
+    }
+  }
 }

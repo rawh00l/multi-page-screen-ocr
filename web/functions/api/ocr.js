@@ -11,8 +11,13 @@ const OCR_PROMPT_UNICODE =
 const OCR_PROMPT_LATEX =
   "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim, preserving original script/language, line breaks, and MCQ options cleanly. Format ALL mathematical expressions, powers, fractions, roots, integrals, and matrices using clean standard LaTeX ($...$ inline and $$...$$ for display equations/matrices with \\begin{bmatrix}...\\end{bmatrix}, \\frac{...}{...}, \\pm, etc.) so it can be pasted directly into Microsoft Word, Notion, or Overleaf. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.";
 
+const OCR_PROMPT_TABLE =
+  "Transcribe EVERY line, heading, and table in this image completely from top to bottom. Represent EVERY table, marksheet, schedule, invoice, or multi-column grid as clean GitHub-Flavored Markdown tables using | Column 1 | Column 2 | rows with a | --- | --- | separator line and one row per line. Preserve empty cells as | | cleanly and keep original Unicode text (English, Hindi, Tamil, currency/math symbols). Output ONLY the transcribed text and Markdown tables with no commentary or markdown code fences.";
+
 export function getOcrPrompt(mathFormat = "unicode") {
-  return mathFormat === "latex" ? OCR_PROMPT_LATEX : OCR_PROMPT_UNICODE;
+  if (mathFormat === "latex") return OCR_PROMPT_LATEX;
+  if (mathFormat === "table") return OCR_PROMPT_TABLE;
+  return OCR_PROMPT_UNICODE;
 }
 
 export function convertLatexMathToUnicode(text) {
@@ -298,7 +303,8 @@ export async function onRequestPost(context) {
 
   const imageBase64 = String(body?.imageBase64 || "").replace(/^data:[^;]+;base64,/, "").trim();
   const mimeType = String(body?.mimeType || "image/jpeg").trim().toLowerCase();
-  const mathFormat = body?.mathFormat === "latex" ? "latex" : "unicode";
+  const rawFormat = String(body?.mathFormat || "").trim().toLowerCase();
+  const mathFormat = rawFormat === "latex" ? "latex" : rawFormat === "table" ? "table" : "unicode";
 
   if (!imageBase64 || !ALLOWED_MIMES.has(mimeType)) {
     return jsonResponse({ error: "Please upload a valid PNG, JPG, or WebP image." }, 400);

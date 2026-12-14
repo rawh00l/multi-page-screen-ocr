@@ -80,6 +80,7 @@ data class OcrUiState(
   val autoResetQueue: Boolean = true,
   val appendOutput: Boolean = false,
   val mathLatex: Boolean = false,
+  val tableMode: Boolean = false,
   val savePngs: Boolean = false,
   val autoIntervalMs: Long = 2000L,
   val maxAutoPages: Int = 15,
@@ -105,6 +106,7 @@ private data class CoreFlags(
   val autoResetQueue: Boolean,
   val appendOutput: Boolean,
   val mathLatex: Boolean,
+  val tableMode: Boolean,
   val savePngs: Boolean
 )
 
@@ -147,6 +149,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private val _autoResetQueue = MutableStateFlow(true)
   private val _appendOutput = MutableStateFlow(false)
   private val _mathLatex = MutableStateFlow(prefs.getBoolean("math_latex", false))
+  private val _tableMode = MutableStateFlow(prefs.getBoolean("table_mode", false))
   private val _savePngs = MutableStateFlow(prefs.getBoolean("save_pngs", false))
   private val _autoIntervalMs = MutableStateFlow(2000L)
   private val _maxAutoPages = MutableStateFlow(15)
@@ -197,7 +200,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   }
 
   private val coreFlagsFlow = combine(
-    listOf(_upscale2x, _boostInk, _includePageHeaders, _stripWatermarks, _skipDuplicates, _autoResetQueue, _appendOutput, _mathLatex, _savePngs)
+    listOf(_upscale2x, _boostInk, _includePageHeaders, _stripWatermarks, _skipDuplicates, _autoResetQueue, _appendOutput, _mathLatex, _tableMode, _savePngs)
   ) { arr ->
     CoreFlags(
       upscale2x = arr[0],
@@ -208,7 +211,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       autoResetQueue = arr[5],
       appendOutput = arr[6],
       mathLatex = arr[7],
-      savePngs = arr[8]
+      tableMode = arr[8],
+      savePngs = arr[9]
     )
   }
 
@@ -282,6 +286,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       autoResetQueue = flags.autoResetQueue,
       appendOutput = flags.appendOutput,
       mathLatex = flags.mathLatex,
+      tableMode = flags.tableMode,
       savePngs = flags.savePngs,
       autoIntervalMs = cap[0] as Long,
       maxAutoPages = cap[1] as Int,
@@ -311,8 +316,27 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   fun setMathLatex(enabled: Boolean) {
     _mathLatex.value = enabled
     prefs.edit().putBoolean("math_latex", enabled).apply()
-    if (enabled && _ocrMode.value == OcrEngineMode.STANDARD_PRINT) {
-      setOcrMode(OcrEngineMode.AI_VISION)
+    if (enabled) {
+      if (_tableMode.value) {
+        _tableMode.value = false
+        prefs.edit().putBoolean("table_mode", false).apply()
+      }
+      if (_ocrMode.value == OcrEngineMode.STANDARD_PRINT) {
+        setOcrMode(OcrEngineMode.AI_VISION)
+      }
+    }
+  }
+  fun setTableMode(enabled: Boolean) {
+    _tableMode.value = enabled
+    prefs.edit().putBoolean("table_mode", enabled).apply()
+    if (enabled) {
+      if (_mathLatex.value) {
+        _mathLatex.value = false
+        prefs.edit().putBoolean("math_latex", false).apply()
+      }
+      if (_ocrMode.value == OcrEngineMode.STANDARD_PRINT) {
+        setOcrMode(OcrEngineMode.AI_VISION)
+      }
     }
   }
   fun setSavePngs(enabled: Boolean) {
@@ -682,7 +706,11 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
               apiKey = _visionApiKey.value,
               customEndpoint = _visionEndpoint.value,
               customModel = _visionModel.value,
-              mathFormat = if (_mathLatex.value) MathFormat.LATEX else MathFormat.UNICODE
+              mathFormat = when {
+                _tableMode.value -> MathFormat.TABLE
+                _mathLatex.value -> MathFormat.LATEX
+                else -> MathFormat.UNICODE
+              }
             )
           }.getOrElse { err ->
             lastOcrError = formatFriendlyError(err.message)
@@ -778,5 +806,16 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       Toast.makeText(context, "Copied ${text.length} chars to Clipboard!", Toast.LENGTH_SHORT).show()
     }
     _statusText.value = "Copied all extracted text to Clipboard!"
+  }
+
+  fun copyExcelTsvToClipboard(context: Context) {
+    val tsv = OcrEngineCore.convertTableTextToDelimited(_outputText.value, tsv = true)
+    if (tsv.isBlank()) return
+    runCatching {
+      val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+      cm.setPrimaryClip(ClipData.newPlainText("MLPocr Table TSV", tsv))
+      Toast.makeText(context, "Copied Excel/Sheets table columns!", Toast.LENGTH_SHORT).show()
+    }
+    _statusText.value = "Copied spreadsheet columns (TSV) to Clipboard!"
   }
 }

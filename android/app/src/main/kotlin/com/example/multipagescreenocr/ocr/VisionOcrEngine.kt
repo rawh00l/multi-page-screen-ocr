@@ -19,7 +19,8 @@ enum class VisionProvider(val label: String) {
 
 enum class MathFormat {
   UNICODE,
-  LATEX
+  LATEX,
+  TABLE
 }
 
 object VisionOcrEngine {
@@ -30,8 +31,15 @@ object VisionOcrEngine {
   private const val OCR_PROMPT_LATEX =
     "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim, preserving line breaks and MCQ options cleanly. Format ALL mathematical expressions, powers, fractions, roots, integrals, and matrices using clean standard LaTeX (\$...\$ inline and \$\$...\$\$ for display equations/matrices with \\begin{bmatrix}...\\end{bmatrix}, \\frac{...}{...}, \\pm, etc.) so it can be pasted directly into Microsoft Word, Notion, or Overleaf. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences."
 
+  private const val OCR_PROMPT_TABLE =
+    "Transcribe EVERY line, heading, and table in this image completely from top to bottom. Represent EVERY table, marksheet, schedule, invoice, or multi-column grid as clean GitHub-Flavored Markdown tables using | Column 1 | Column 2 | rows with a | --- | --- | separator line and one row per line. Preserve empty cells as | | cleanly and keep original Unicode text (English, Hindi, Tamil, currency/math symbols). Output ONLY the transcribed text and Markdown tables with no commentary or markdown code fences."
+
   fun buildOcrPrompt(mathFormat: MathFormat = MathFormat.UNICODE): String {
-    return if (mathFormat == MathFormat.LATEX) OCR_PROMPT_LATEX else OCR_PROMPT_UNICODE
+    return when (mathFormat) {
+      MathFormat.LATEX -> OCR_PROMPT_LATEX
+      MathFormat.TABLE -> OCR_PROMPT_TABLE
+      MathFormat.UNICODE -> OCR_PROMPT_UNICODE
+    }
   }
 
   private fun formatInlineTokens(expr: String): String {

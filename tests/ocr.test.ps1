@@ -19,7 +19,7 @@ $scriptText = Get-Content -Raw -Path $multiPagePath
 if ($scriptText -match '(?s)\[xml\]\$xaml\s*=\s*@[''"]\r?\n(.*?)\r?\n[''"]@') {
     [xml]$parsedXaml = $Matches[1]
     $wpfWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $parsedXaml))
-    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnMenu") -or -not $wpfWin.FindName("BtnTheme") -or -not $wpfWin.FindName("BtnClearText") -or -not $wpfWin.FindName("BtnLoadPdf") -or -not $wpfWin.FindName("CmbOcrEngine") -or -not $wpfWin.FindName("BtnSetupVision") -or -not $wpfWin.FindName("PanelUpdateBanner") -or -not $wpfWin.FindName("MenuUpdateNotify") -or -not $wpfWin.FindName("ChkBoostInk") -or -not $wpfWin.FindName("ChkIncludeHeaders") -or -not $wpfWin.FindName("ChkMathLatex") -or -not $wpfWin.FindName("BtnSaveQueuePng") -or -not $wpfWin.FindName("BtnSaveQueuePdf") -or -not $wpfWin.FindName("PanelQueuePreview") -or -not $wpfWin.FindName("PbOcrProgress")) {
+    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnMenu") -or -not $wpfWin.FindName("BtnTheme") -or -not $wpfWin.FindName("BtnClearText") -or -not $wpfWin.FindName("BtnLoadPdf") -or -not $wpfWin.FindName("CmbOcrEngine") -or -not $wpfWin.FindName("BtnSetupVision") -or -not $wpfWin.FindName("PanelUpdateBanner") -or -not $wpfWin.FindName("MenuUpdateNotify") -or -not $wpfWin.FindName("ChkBoostInk") -or -not $wpfWin.FindName("ChkIncludeHeaders") -or -not $wpfWin.FindName("ChkTableMode") -or -not $wpfWin.FindName("ChkMathLatex") -or -not $wpfWin.FindName("BtnCopyExcel") -or -not $wpfWin.FindName("BtnSaveCsv") -or -not $wpfWin.FindName("BtnSaveQueuePng") -or -not $wpfWin.FindName("BtnSaveQueuePdf") -or -not $wpfWin.FindName("PanelQueuePreview") -or -not $wpfWin.FindName("PbOcrProgress")) {
         throw "Missing expected WPF controls."
     }
     $wpfWin.Close()
@@ -257,6 +257,17 @@ $peOffset = [BitConverter]::ToInt32($exeBytes, 0x3C)
 $subsystem = [BitConverter]::ToUInt16($exeBytes, $peOffset + 0x5C)
 if ($subsystem -ne 2) {
     throw "MLPocr.exe PE subsystem must be 2 (Windows GUI), found $subsystem"
+}
+
+# 14. Verify Table Markdown -> CSV / Excel TSV exporter (v1.8.0)
+$mdTableSample = "| Name | Score, Total | Note |`n| --- | --- | --- |`n| Rahul | 95,5 | Top |`n| Priya | 88 | `"A+`" |"
+$csvOut = Convert-TableTextToDelimited -Text $mdTableSample -Format "csv"
+$tsvOut = Convert-TableTextToDelimited -Text $mdTableSample -Format "tsv"
+if ($csvOut -notmatch '"Score, Total"' -or $csvOut -notmatch '"""A\+"""' -or ($csvOut -split "`r?`n").Count -ne 3) {
+    throw "Convert-TableTextToDelimited CSV escaping failed: [$csvOut]"
+}
+if ($tsvOut -notmatch "Rahul`t95,5`tTop") {
+    throw "Convert-TableTextToDelimited TSV output failed: [$tsvOut]"
 }
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

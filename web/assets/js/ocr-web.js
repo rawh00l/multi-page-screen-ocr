@@ -5,6 +5,56 @@
   const OCR_PROMPT_LATEX =
     "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim, preserving original script/language, line breaks, and MCQ options cleanly. Format ALL mathematical expressions, powers, fractions, roots, integrals, and matrices using clean standard LaTeX ($...$ inline and $$...$$ for display equations/matrices with \\begin{bmatrix}...\\end{bmatrix}, \\frac{...}{...}, \\pm, etc.) so it can be pasted directly into Microsoft Word, Notion, or Overleaf. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.";
 
+  const OCR_PROMPT_TABLE =
+    "Transcribe EVERY line, heading, and table in this image completely from top to bottom. Represent EVERY table, marksheet, schedule, invoice, or multi-column grid as clean GitHub-Flavored Markdown tables using | Column 1 | Column 2 | rows with a | --- | --- | separator line and one row per line. Preserve empty cells as | | cleanly and keep original Unicode text (English, Hindi, Tamil, currency/math symbols). Output ONLY the transcribed text and Markdown tables with no commentary or markdown code fences.";
+
+  function parseTableRows(text) {
+    const lines = String(text || "").split(/\r?\n/);
+    const mdRows = [];
+    for (const raw of lines) {
+      const t = raw.trim();
+      if (!t || !t.includes("|")) continue;
+      if (/^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$/.test(t)) continue;
+      let inner = t;
+      if (inner.startsWith("|")) inner = inner.slice(1);
+      if (inner.endsWith("|")) inner = inner.slice(0, -1);
+      const cells = inner.split("|").map((c) => c.trim());
+      if (cells.length >= 2 || cells.some((c) => c.length > 0)) mdRows.push(cells);
+    }
+    if (mdRows.length >= 2) return mdRows;
+
+    const nonEmpty = lines.map((l) => l.trimEnd()).filter((l) => l.trim().length > 0);
+    const hasTabs = nonEmpty.some((l) => l.includes("\t"));
+    if (hasTabs) {
+      return nonEmpty.map((l) => l.split("\t").map((c) => c.trim()));
+    }
+    const multiSpaceCount = nonEmpty.filter((l) => /\S\s{2,}\S/.test(l)).length;
+    if (multiSpaceCount >= 2) {
+      return nonEmpty.map((l) => l.trim().split(/\s{2,}/).map((c) => c.trim()));
+    }
+    return nonEmpty.map((l) => [l.trim()]);
+  }
+
+  function convertTextToDelimited(text, kind = "csv") {
+    const rows = parseTableRows(text);
+    if (!rows.length) return "";
+    if (kind === "tsv") {
+      return rows
+        .map((row) => row.map((cell) => String(cell ?? "").replace(/[\t\r\n]+/g, " ")).join("\t"))
+        .join("\r\n");
+    }
+    return rows
+      .map((row) =>
+        row
+          .map((cell) => {
+            const val = String(cell ?? "");
+            return /[",\r\n]/.test(val) ? `"${val.replace(/"/g, '""')}"` : val;
+          })
+          .join(",")
+      )
+      .join("\r\n");
+  }
+
   function convertLatexMathToUnicode(text) {
     let s = String(text || "");
     if (!s.trim()) return "";
@@ -88,11 +138,14 @@
   }
 
   function getSelectedMathFormat() {
+    if (elChkTableMode && elChkTableMode.checked) return "table";
     return elChkMathLatex && elChkMathLatex.checked ? "latex" : "unicode";
   }
 
   function getOcrPrompt(mathFormat) {
-    return mathFormat === "latex" ? OCR_PROMPT_LATEX : OCR_PROMPT_UNICODE;
+    if (mathFormat === "latex") return OCR_PROMPT_LATEX;
+    if (mathFormat === "table") return OCR_PROMPT_TABLE;
+    return OCR_PROMPT_UNICODE;
   }
 
   function normalizeMathGlitches(text) {
@@ -179,6 +232,7 @@
   const elChkUpscale = document.getElementById("chkUpscale");
   const elChkPageLabels = document.getElementById("chkPageLabels");
   const elChkMathLatex = document.getElementById("chkMathLatex");
+  const elChkTableMode = document.getElementById("chkTableMode");
 
   const elBtnRunOcr = document.getElementById("btnRunOcr");
   const elProgressWrap = document.getElementById("progressWrap");
@@ -193,6 +247,8 @@
   const elOutputMeta = document.getElementById("outputMeta");
   const elBtnCleanText = document.getElementById("btnCleanText");
   const elBtnCopyOutput = document.getElementById("btnCopyOutput");
+  const elBtnCopyExcel = document.getElementById("btnCopyExcel");
+  const elBtnDownloadCsv = document.getElementById("btnDownloadCsv");
   const elBtnDownloadTxt = document.getElementById("btnDownloadTxt");
 
   if (!elDropzone) return;
@@ -291,8 +347,17 @@
   elEngineVision.addEventListener("click", () => setEngine("vision"));
   if (elChkMathLatex) {
     elChkMathLatex.addEventListener("change", () => {
-      if (elChkMathLatex.checked && state.engine === "standard") {
-        setEngine("vision");
+      if (elChkMathLatex.checked) {
+        if (elChkTableMode) elChkTableMode.checked = false;
+        if (state.engine === "standard") setEngine("vision");
+      }
+    });
+  }
+  if (elChkTableMode) {
+    elChkTableMode.addEventListener("change", () => {
+      if (elChkTableMode.checked) {
+        if (elChkMathLatex) elChkMathLatex.checked = false;
+        if (state.engine === "standard") setEngine("vision");
       }
     });
   }
@@ -1009,6 +1074,34 @@ function extractGeminiTextLocal(data) {
       document.execCommand("copy");
     }
   });
+
+  if (elBtnCopyExcel) {
+    elBtnCopyExcel.addEventListener("click", async () => {
+      const tsv = convertTextToDelimited(elOutput.value || "", "tsv");
+      if (!tsv) return;
+      try {
+        await navigator.clipboard.writeText(tsv);
+        elBtnCopyExcel.textContent = "Copied Excel!";
+        setTimeout(() => (elBtnCopyExcel.textContent = "Copy for Excel"), 1400);
+      } catch {}
+    });
+  }
+
+  if (elBtnDownloadCsv) {
+    elBtnDownloadCsv.addEventListener("click", () => {
+      const csv = convertTextToDelimited(elOutput.value || "", "csv");
+      if (!csv) return;
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `mlpocr-table-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+  }
 
   elBtnDownloadTxt.addEventListener("click", () => {
     const content = elOutput.value || "";

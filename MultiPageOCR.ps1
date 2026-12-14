@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.7.5"
+$script:AppVersion = "1.8.0"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $script:PendingUpdateRelease = $null
@@ -30,6 +30,7 @@ $script:SavedEngineMode = "Standard"
 $script:SavedBoostInk = $false
 $script:SavedIncludeHeaders = $false
 $script:SavedMathLatex = $false
+$script:SavedTableMode = $false
 $script:VisionProvider = "Gemini"
 $script:VisionApiKey = ""
 $script:VisionEndpoint = "http://localhost:11434/v1/chat/completions"
@@ -53,6 +54,7 @@ if (Test-Path $script:ConfigPath) {
         if ($null -ne $cfg.boostInk) { $script:SavedBoostInk = [bool]$cfg.boostInk }
         if ($null -ne $cfg.includeHeaders) { $script:SavedIncludeHeaders = [bool]$cfg.includeHeaders }
         if ($null -ne $cfg.mathLatex) { $script:SavedMathLatex = [bool]$cfg.mathLatex }
+        if ($null -ne $cfg.tableMode) { $script:SavedTableMode = [bool]$cfg.tableMode }
         if (-not [string]::IsNullOrWhiteSpace($cfg.visionEndpoint)) { $script:VisionEndpoint = [string]$cfg.visionEndpoint }
         if (-not [string]::IsNullOrWhiteSpace($cfg.visionModel)) { $script:VisionModel = [string]$cfg.visionModel }
         if ($null -ne $cfg.updateNotify) { $script:UpdateNotifyEnabled = [bool]$cfg.updateNotify }
@@ -70,6 +72,7 @@ function Save-AppSettings {
             boostInk            = $script:SavedBoostInk
             includeHeaders      = $script:SavedIncludeHeaders
             mathLatex           = $script:SavedMathLatex
+            tableMode           = $script:SavedTableMode
             visionProvider      = $script:VisionProvider
             visionKey           = $script:VisionApiKey
             visionEndpoint      = $script:VisionEndpoint
@@ -441,6 +444,7 @@ function Select-ScreenRegion {
           <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
             <CheckBox x:Name="ChkBoostInk" Content="Boost faded ink" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
             <CheckBox x:Name="ChkIncludeHeaders" Content="Include page labels" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
+            <CheckBox x:Name="ChkTableMode" Content="Table Mode (Excel/CSV)" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center" ToolTip="Extract tables as Markdown | Col | rows ready for Copy Excel &amp; Save .csv"/>
             <CheckBox x:Name="ChkMathLatex" Content="LaTeX Math (Word/Notion)" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center" ToolTip="Format math equations and matrices as standard LaTeX in AI Vision"/>
             <CheckBox x:Name="ChkStripWatermarks" Content="Strip headers (3+)" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
             <CheckBox x:Name="ChkSavePngs" Content="Save PNGs" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
@@ -490,6 +494,8 @@ function Select-ScreenRegion {
             <Button x:Name="BtnCleanText" Content="Clean Formatting" Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
             <Button x:Name="BtnClearText" Content="Clear Text" Style="{StaticResource BtnDanger}" Margin="0,0,8,0"/>
             <Button x:Name="BtnCopyAll" Content="Copy All Text" Style="{StaticResource BtnDark}" Margin="0,0,8,0"/>
+            <Button x:Name="BtnCopyExcel" Content="Copy Excel" Style="{StaticResource BtnBase}" Margin="0,0,8,0" ToolTip="Copy extracted tables as spreadsheet columns (TSV) to paste directly into Excel or Google Sheets"/>
+            <Button x:Name="BtnSaveCsv" Content="Save .csv..." Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
             <Button x:Name="BtnSaveTxt" Content="Save .txt..." Style="{StaticResource BtnBase}"/>
           </StackPanel>
         </Grid>
@@ -557,6 +563,7 @@ $CmbOcrEngine     = $window.FindName("CmbOcrEngine")
 $BtnSetupVision   = $window.FindName("BtnSetupVision")
 $ChkBoostInk      = $window.FindName("ChkBoostInk")
 $ChkIncludeHeaders = $window.FindName("ChkIncludeHeaders")
+$ChkTableMode     = $window.FindName("ChkTableMode")
 $ChkMathLatex     = $window.FindName("ChkMathLatex")
 $PanelQueuePreview = $window.FindName("PanelQueuePreview")
 $LblSelectedBanner = $window.FindName("LblSelectedBanner")
@@ -578,6 +585,8 @@ $LblStatus        = $window.FindName("LblStatus")
 $BtnCleanText     = $window.FindName("BtnCleanText")
 $BtnClearText     = $window.FindName("BtnClearText")
 $BtnCopyAll       = $window.FindName("BtnCopyAll")
+$BtnCopyExcel     = $window.FindName("BtnCopyExcel")
+$BtnSaveCsv       = $window.FindName("BtnSaveCsv")
 $BtnSaveTxt       = $window.FindName("BtnSaveTxt")
 
 $LblRegion.Text = "Area: Full Primary Screen ($($script:SelectedRegion.Width)x$($script:SelectedRegion.Height))"
@@ -1041,6 +1050,7 @@ function Show-AiVisionConfigDialog {
 $CmbOcrEngine.SelectedIndex = if ($script:SavedEngineMode -eq "Vision") { 1 } else { 0 }
 $ChkBoostInk.IsChecked = $script:SavedBoostInk
 $ChkIncludeHeaders.IsChecked = $script:SavedIncludeHeaders
+$ChkTableMode.IsChecked = $script:SavedTableMode
 $ChkMathLatex.IsChecked = $script:SavedMathLatex
 Update-VisionStatusUI
 
@@ -1142,7 +1152,7 @@ function Run-OcrOnQueue {
         }
 
         $boost = [bool]$ChkBoostInk.IsChecked
-        $mathFormat = if ($ChkMathLatex.IsChecked) { "latex" } else { "unicode" }
+        $mathFormat = if ($ChkTableMode.IsChecked) { "table" } elseif ($ChkMathLatex.IsChecked) { "latex" } else { "unicode" }
         for ($i = 0; $i -lt $total; $i++) {
             $item = $script:Queue[$i]
             $pct = [Math]::Round(($i / [double][Math]::Max(1, $total)) * 100)
@@ -1432,8 +1442,30 @@ $ChkBoostInk.Add_Checked({ $script:SavedBoostInk = $true; Save-AppSettings })
 $ChkBoostInk.Add_Unchecked({ $script:SavedBoostInk = $false; Save-AppSettings })
 $ChkIncludeHeaders.Add_Checked({ $script:SavedIncludeHeaders = $true; Save-AppSettings })
 $ChkIncludeHeaders.Add_Unchecked({ $script:SavedIncludeHeaders = $false; Save-AppSettings })
+$ChkTableMode.Add_Checked({
+    $script:SavedTableMode = $true
+    if ($ChkMathLatex.IsChecked) {
+        $ChkMathLatex.IsChecked = $false
+        $script:SavedMathLatex = $false
+    }
+    if ($CmbOcrEngine.SelectedIndex -ne 1) {
+        $CmbOcrEngine.SelectedIndex = 1
+        $script:SavedEngineMode = "Vision"
+        Update-VisionStatusUI
+        $LblStatus.Text = "Table Mode enabled — switched to AI Vision for Markdown/CSV tables."
+    }
+    Save-AppSettings
+})
+$ChkTableMode.Add_Unchecked({
+    $script:SavedTableMode = $false
+    Save-AppSettings
+})
 $ChkMathLatex.Add_Checked({
     $script:SavedMathLatex = $true
+    if ($ChkTableMode.IsChecked) {
+        $ChkTableMode.IsChecked = $false
+        $script:SavedTableMode = $false
+    }
     if ($CmbOcrEngine.SelectedIndex -ne 1) {
         $CmbOcrEngine.SelectedIndex = 1
         $script:SavedEngineMode = "Vision"
@@ -1536,6 +1568,33 @@ $BtnCopyAll.Add_Click({
             $LblStatus.Text = "Clipboard busy — please press Ctrl+A then Ctrl+C in the text box."
         }
     }
+})
+
+$BtnCopyExcel.Add_Click({
+    if ([string]::IsNullOrWhiteSpace($TxtOut.Text)) { return }
+    $tsv = Convert-TableTextToDelimited -Text $TxtOut.Text -Format "tsv"
+    if (-not [string]::IsNullOrWhiteSpace($tsv) -and (Set-ClipboardSafe -Text $tsv)) {
+        $LblStatus.Text = "Copied table columns (Excel/Sheets format) to Clipboard!"
+    } else {
+        $LblStatus.Text = "Could not copy table columns right now."
+    }
+})
+
+$BtnSaveCsv.Add_Click({
+    if ([string]::IsNullOrWhiteSpace($TxtOut.Text)) {
+        [System.Windows.MessageBox]::Show($window, "Nothing to export yet! Run OCR first.", "Save CSV", "OK", "Information") | Out-Null
+        return
+    }
+    $csv = Convert-TableTextToDelimited -Text $TxtOut.Text -Format "csv"
+    $dlg = New-Object System.Windows.Forms.SaveFileDialog
+    $dlg.Filter = "CSV Spreadsheet (*.csv)|*.csv"
+    $dlg.FileName = "mlpocr-table-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".csv"
+    if ($dlg.ShowDialog() -eq "OK") {
+        $utf8Bom = New-Object System.Text.UTF8Encoding($true)
+        [System.IO.File]::WriteAllText($dlg.FileName, $csv, $utf8Bom)
+        $LblStatus.Text = "Saved Excel-ready CSV to $($dlg.FileName)"
+    }
+    $dlg.Dispose()
 })
 
 $BtnSaveTxt.Add_Click({

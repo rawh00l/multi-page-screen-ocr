@@ -102,11 +102,22 @@ class OcrEngineCoreTest {
   }
 
   @Test
-  fun buildOcrPrompt_supportsUnicodeAndLatexMathModes() {
+  fun buildOcrPrompt_supportsUnicodeLatexAndTableModes() {
     val unicodePrompt = VisionOcrEngine.buildOcrPrompt(MathFormat.UNICODE)
     val latexPrompt = VisionOcrEngine.buildOcrPrompt(MathFormat.LATEX)
+    val tablePrompt = VisionOcrEngine.buildOcrPrompt(MathFormat.TABLE)
     assertTrue(unicodePrompt.contains("matrices") && unicodePrompt.contains("NEVER use LaTeX") && unicodePrompt.contains("⎡"))
     assertTrue(latexPrompt.contains("\\begin{bmatrix}") && latexPrompt.contains("$$"))
+    assertTrue(tablePrompt.contains("Markdown tables") && tablePrompt.contains("| Column 1 |"))
+  }
+
+  @Test
+  fun convertTableTextToDelimited_exportsCsvAndExcelTsvCleanly() {
+    val md = "| Name | Score, Total | Note |\n| --- | --- | --- |\n| Rahul | 95,5 | Top |"
+    val csv = OcrEngineCore.convertTableTextToDelimited(md, tsv = false)
+    val tsv = OcrEngineCore.convertTableTextToDelimited(md, tsv = true)
+    assertTrue(csv.contains("\"Score, Total\"") && csv.lines().size == 2)
+    assertTrue(tsv.contains("Rahul\t95,5\tTop"))
   }
 
   @Test

@@ -2,6 +2,15 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.8.0] - 2026-12-14
+### Added & Improved
+- **Day 1 Rollout — Table to CSV / Excel-Paste (`TSV`) & Markdown Table Extractor (Web, Windows & Android):**
+  - Added **`Table Mode (Excel/CSV)`** AI Vision extraction (`MathFormat.TABLE` / `OCR_PROMPT_TABLE`) across `rahool.me`, Windows (`MultiPageOCR.ps1` + `vision-ocr.ps1`), and Android (`VisionOcrEngine.kt`) to convert scanned tables, invoices, schedules, and marksheets directly into clean Markdown tables (`| Col | Col |`).
+  - Added smart **Markdown / Tab / Column -> Delimited Parser** (`convertTextToDelimited`, `Convert-TableTextToDelimited`, `OcrEngineCore.convertTableTextToDelimited`) with 1-click **`Copy for Excel`** (TSV spreadsheet columns) and **`Save .csv`** (UTF-8 with BOM so Hindi/Tamil/math symbols open cleanly in Microsoft Excel).
+- **Native Windows GUI Executable & Installed Apps Registration (`MLPocr.exe`, `Install-MultiPageOCR.bat`, `Uninstall-MultiPageOCR.bat`):**
+  - Hosted the WPF desktop runtime directly inside native WinGUI **`MLPocr.exe`** (`System.Management.Automation` + `SetCurrentProcessExplicitAppUserModelID`), eliminating PowerShell terminal flashes and fixing the Taskbar icon to display `app-icon.ico`.
+  - Registered **MLPocr** under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\MultiPageScreenOCR` so it appears natively in Windows Settings **Installed apps** with quiet 1-click uninstall.
+
 ## [1.7.5] - 2026-12-14
 ### Fixed
 - **Android Self-Capture Loop Fix (`MainScreen.kt`, `FloatingCaptureService.kt`):**
