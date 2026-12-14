@@ -503,8 +503,28 @@ $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader
 $iconFile = Join-Path $PSScriptRoot "app-icon.ico"
 if (Test-Path $iconFile) {
     try {
-        $window.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create([Uri]::new($iconFile))
-    } catch {}
+        $icoDecoder = [System.Windows.Media.Imaging.BitmapDecoder]::Create(
+            [Uri]::new($iconFile),
+            [System.Windows.Media.Imaging.BitmapCreateOptions]::DelayCreation,
+            [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+        )
+        $bestFrame = $icoDecoder.Frames | Sort-Object PixelWidth -Descending | Where-Object { $_.PixelWidth -le 64 } | Select-Object -First 1
+        if (-not $bestFrame) { $bestFrame = $icoDecoder.Frames | Sort-Object PixelWidth -Descending | Select-Object -First 1 }
+        if ($bestFrame) { $window.Icon = $bestFrame }
+    } catch {
+        try { $window.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create([Uri]::new($iconFile)) } catch {}
+    }
+    $window.Add_SourceInitialized({
+        try {
+            $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper($window)).Handle
+            if ($hwnd -ne [IntPtr]::Zero) {
+                $bigIco = New-Object System.Drawing.Icon($iconFile, 48, 48)
+                $smallIco = New-Object System.Drawing.Icon($iconFile, 16, 16)
+                [void][NativeInput]::SendMessage($hwnd, [NativeInput]::WM_SETICON, [IntPtr]1, $bigIco.Handle)
+                [void][NativeInput]::SendMessage($hwnd, [NativeInput]::WM_SETICON, [IntPtr]0, $smallIco.Handle)
+            }
+        } catch {}
+    })
 }
 
 # Bind named elements
@@ -1605,7 +1625,8 @@ function Invoke-InstallUpdate {
     $targetDir = $PSScriptRoot
     $escSrc = ($srcFolder -replace "'", "''")
     $escDst = ($targetDir -replace "'", "''")
-    $updaterCmd = "Start-Sleep -Milliseconds 900; Copy-Item -Path '$escSrc\*' -Destination '$escDst' -Recurse -Force; `$exe = Join-Path '$escDst' 'MLPocr.exe'; `$ico = Join-Path '$escDst' 'app-icon.ico'; if (Test-Path `$exe) { try { `$ws = New-Object -ComObject WScript.Shell; foreach (`$lnk in @((Join-Path ([Environment]::GetFolderPath('Desktop')) 'MLPocr.lnk'), (Join-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'MLPocr') 'MLPocr.lnk'))) { if (Test-Path `$lnk) { `$s = `$ws.CreateShortcut(`$lnk); `$s.TargetPath = `$exe; `$s.Arguments = ''; `$s.WorkingDirectory = '$escDst'; if (Test-Path `$ico) { `$s.IconLocation = `$ico }; `$s.Save() } } } catch {}; Start-Process `$exe } else { Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$escDst\MultiPageOCR.ps1`"' -WindowStyle Hidden }"
+    $escVer = ($($Release.Version) -replace "^[vV]", "" -replace "'", "''")
+    $updaterCmd = "1..20 | ForEach-Object { if (-not (Get-Process MLPocr -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 250 }; Get-Process MLPocr -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 200; Copy-Item -Path '$escSrc\*' -Destination '$escDst' -Recurse -Force; `$exe = Join-Path '$escDst' 'MLPocr.exe'; `$ico = Join-Path '$escDst' 'app-icon.ico'; if (Test-Path `$exe) { try { `$ws = New-Object -ComObject WScript.Shell; foreach (`$lnk in @((Join-Path ([Environment]::GetFolderPath('Desktop')) 'MLPocr.lnk'), (Join-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'MLPocr') 'MLPocr.lnk'))) { if (Test-Path `$lnk) { `$s = `$ws.CreateShortcut(`$lnk); `$s.TargetPath = `$exe; `$s.Arguments = ''; `$s.WorkingDirectory = '$escDst'; if (Test-Path `$ico) { `$s.IconLocation = `$ico }; `$s.Save() } }; `$reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MultiPageScreenOCR'; if (Test-Path `$reg) { Set-ItemProperty -Path `$reg -Name 'DisplayVersion' -Value '$escVer' -ErrorAction SilentlyContinue } } catch {}; Start-Process `$exe } else { Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$escDst\MultiPageOCR.ps1`"' -WindowStyle Hidden }"
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = "powershell.exe"
     $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command $updaterCmd"

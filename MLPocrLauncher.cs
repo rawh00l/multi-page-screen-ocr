@@ -1,7 +1,9 @@
 using System;
-using System.Diagnostics;
 using System.IO;
+using System.Management.Automation;
+using System.Management.Automation.Runspaces;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("MLPocr")]
@@ -13,18 +15,34 @@ using System.Windows.Forms;
 
 namespace MlpOcrLauncher
 {
+    internal sealed class BypassAuthorizationManager : AuthorizationManager
+    {
+        public BypassAuthorizationManager() : base("MLPocr") { }
+
+        protected override bool ShouldRun(CommandInfo commandInfo, CommandOrigin origin, System.Management.Automation.Host.PSHost host, out Exception reason)
+        {
+            reason = null;
+            return true;
+        }
+    }
+
     internal static class Program
     {
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        private static extern int SetCurrentProcessExplicitAppUserModelID(string AppID);
+
         [STAThread]
         private static int Main()
         {
+            try { SetCurrentProcessExplicitAppUserModelID("com.rawh00l.mlpocr.desktop"); } catch { }
+
             string exeDir = AppDomain.CurrentDomain.BaseDirectory;
             string localScript = Path.Combine(exeDir, "MultiPageOCR.ps1");
-            string installedScript = Path.Combine(
+            string installDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "MultiPageScreenOCR",
-                "MultiPageOCR.ps1"
+                "MultiPageScreenOCR"
             );
+            string installedScript = Path.Combine(installDir, "MultiPageOCR.ps1");
 
             string scriptPath = File.Exists(localScript)
                 ? localScript
@@ -33,7 +51,7 @@ namespace MlpOcrLauncher
             if (scriptPath == null)
             {
                 MessageBox.Show(
-                    "Could not find MultiPageOCR.ps1.\n\nKeep MLPocr.exe in the extracted folder or run Install-MultiPageOCR.bat first.",
+                    "Could not find MultiPageOCR.ps1.\n\nKeep MLPocr.exe inside the extracted folder or run Install-MultiPageOCR.bat first.",
                     "MLPocr",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning
@@ -41,40 +59,69 @@ namespace MlpOcrLauncher
                 return 1;
             }
 
-            string psPath = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.System),
-                @"WindowsPowerShell\v1.0\powershell.exe"
-            );
-            if (!File.Exists(psPath))
-            {
-                psPath = "powershell.exe";
-            }
-
-            var psi = new ProcessStartInfo
-            {
-                FileName = psPath,
-                Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + scriptPath + "\"",
-                WorkingDirectory = Path.GetDirectoryName(scriptPath),
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                WindowStyle = ProcessWindowStyle.Hidden
-            };
-
             try
             {
-                Process.Start(psi);
+                string scriptDir = Path.GetDirectoryName(scriptPath);
+                if (!string.IsNullOrEmpty(scriptDir))
+                {
+                    Environment.CurrentDirectory = scriptDir;
+                }
+
+                InitialSessionState iss = InitialSessionState.CreateDefault();
+                iss.AuthorizationManager = new BypassAuthorizationManager();
+                iss.ThreadOptions = PSThreadOptions.UseCurrentThread;
+
+                using (Runspace runspace = RunspaceFactory.CreateRunspace(iss))
+                {
+                    runspace.ApartmentState = System.Threading.ApartmentState.STA;
+                    runspace.Open();
+                    using (PowerShell ps = PowerShell.Create())
+                    {
+                        ps.Runspace = runspace;
+                        ps.AddCommand(scriptPath);
+                        ps.Invoke();
+
+                        if (ps.HadErrors && ps.Streams.Error.Count > 0)
+                        {
+                            string errMsg = ps.Streams.Error[0].ToString();
+                            LogStartupError(installDir, errMsg);
+                            MessageBox.Show(
+                                "MLPocr encountered a startup error:\n\n" + errMsg,
+                                "MLPocr Error",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Warning
+                            );
+                            return 1;
+                        }
+                    }
+                }
                 return 0;
             }
             catch (Exception ex)
             {
+                Exception root = ex.InnerException ?? ex;
+                LogStartupError(installDir, ex.ToString());
                 MessageBox.Show(
-                    "Unable to start MLPocr:\n\n" + ex.Message,
+                    "Unable to start MLPocr:\n\n" + root.Message,
                     "MLPocr Launch Error",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error
                 );
                 return 1;
             }
+        }
+
+        private static void LogStartupError(string installDir, string details)
+        {
+            try
+            {
+                if (!Directory.Exists(installDir)) Directory.CreateDirectory(installDir);
+                File.AppendAllText(
+                    Path.Combine(installDir, "last-error.log"),
+                    "[" + DateTime.Now.ToString("s") + "] Launcher: " + details + Environment.NewLine
+                );
+            }
+            catch { }
         }
     }
 }
