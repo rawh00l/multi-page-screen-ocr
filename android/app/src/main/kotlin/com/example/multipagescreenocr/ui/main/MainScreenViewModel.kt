@@ -93,6 +93,7 @@ data class OcrUiState(
   val showVisionDialog: Boolean = false,
   val friendlyAlert: FriendlyAlertState? = null,
   val updateNotificationsEnabled: Boolean = true,
+  val showWhatsNewBadge: Boolean = false,
   val bannerUpdateRelease: ReleaseInfo? = null,
   val updateState: UpdateDialogState = UpdateDialogState()
 )
@@ -120,6 +121,7 @@ private data class VisionPrefs(
 
 private data class UpdatePrefs(
   val notifyEnabled: Boolean,
+  val showWhatsNewBadge: Boolean,
   val bannerRelease: ReleaseInfo?,
   val dialogState: UpdateDialogState,
   val friendlyAlert: FriendlyAlertState?
@@ -172,6 +174,9 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private val _showVisionDialog = MutableStateFlow(false)
   private val _friendlyAlert = MutableStateFlow<FriendlyAlertState?>(null)
   private val _updateNotificationsEnabled = MutableStateFlow(prefs.getBoolean("update_notify", true))
+  private val _showWhatsNewBadge = MutableStateFlow(
+    (prefs.getString("last_seen_version", "") ?: "") != com.example.multipagescreenocr.BuildConfig.VERSION_NAME
+  )
   private val _bannerUpdateRelease = MutableStateFlow<ReleaseInfo?>(null)
   private val _updateState = MutableStateFlow(UpdateDialogState())
   private var idleReleaseJob: Job? = null
@@ -237,11 +242,12 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
   private val updatePrefsFlow = combine(
     _updateNotificationsEnabled,
+    _showWhatsNewBadge,
     _bannerUpdateRelease,
     _updateState,
     _friendlyAlert
-  ) { notify, banner, upd, alert ->
-    UpdatePrefs(notify, banner, upd, alert)
+  ) { notify, whatsNew, banner, upd, alert ->
+    UpdatePrefs(notify, whatsNew, banner, upd, alert)
   }
 
   val uiState: StateFlow<OcrUiState> = combine(
@@ -299,10 +305,16 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       showVisionDialog = vis.showDialog,
       friendlyAlert = upd.friendlyAlert,
       updateNotificationsEnabled = upd.notifyEnabled,
+      showWhatsNewBadge = upd.showWhatsNewBadge,
       bannerUpdateRelease = upd.bannerRelease,
       updateState = upd.dialogState
     )
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OcrUiState())
+
+  fun markWhatsNewSeen() {
+    _showWhatsNewBadge.value = false
+    prefs.edit().putString("last_seen_version", com.example.multipagescreenocr.BuildConfig.VERSION_NAME).apply()
+  }
 
   fun setUpscale2x(enabled: Boolean) { _upscale2x.value = enabled }
   fun setBoostInk(enabled: Boolean) {

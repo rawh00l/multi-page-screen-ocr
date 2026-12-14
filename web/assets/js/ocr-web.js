@@ -250,6 +250,9 @@
   const elBtnCopyExcel = document.getElementById("btnCopyExcel");
   const elBtnDownloadCsv = document.getElementById("btnDownloadCsv");
   const elBtnDownloadTxt = document.getElementById("btnDownloadTxt");
+  const elNextStepCue = document.getElementById("nextStepCue");
+  const elBtnWhatsNewWeb = document.getElementById("btnWhatsNewWeb");
+  const elWhatsNewDrawer = document.getElementById("whatsNewDrawer");
 
   if (!elDropzone) return;
 
@@ -257,6 +260,53 @@
     tabScopedGeminiKey = "";
     tabCachedModels = [];
   });
+
+  function updateGuidedFlow() {
+    const targets = [
+      elBtnAddImages,
+      elBtnAddPdf,
+      elBtnRunOcr,
+      elBtnCopyOutput,
+      elBtnCopyExcel,
+      elBtnDownloadCsv,
+      elBtnDownloadTxt,
+      elToggleByok,
+    ];
+    targets.forEach((el) => el && el.classList.remove("next-step-focus"));
+
+    const count = state.queue.length;
+    const out = (elOutput?.value || "").trim();
+    const isTable = Boolean(elChkTableMode && elChkTableMode.checked) || (/\|[^\n]+\|/.test(out) && /\n\s*\|?\s*-{2,}/.test(out));
+
+    if (count > 0 && state.engine === "vision" && !tabScopedGeminiKey && state.freeAiConfigured && state.remainingFree === 0) {
+      if (elToggleByok) elToggleByok.classList.add("next-step-focus");
+      if (elNextStepCue) elNextStepCue.textContent = "Step 2/3 → Daily quota used: paste your own Gemini key or switch to Offline Print";
+      return;
+    }
+
+    if (count > 0 && !state.isProcessing) {
+      if (elBtnRunOcr) elBtnRunOcr.classList.add("next-step-focus");
+      if (elNextStepCue) {
+        elNextStepCue.textContent = `Step 2/3 → Ready (${count} queued)! Click Extract & Copy Text (Ctrl+Enter)`;
+      }
+      return;
+    }
+
+    if (out.length > 0 && !state.isProcessing) {
+      if (isTable) {
+        if (elBtnCopyExcel) elBtnCopyExcel.classList.add("next-step-focus");
+        if (elBtnDownloadCsv) elBtnDownloadCsv.classList.add("next-step-focus");
+        if (elNextStepCue) elNextStepCue.textContent = "Step 3/3 → Table ready! Click Copy for Excel or Save .csv";
+      } else {
+        if (elBtnCopyOutput) elBtnCopyOutput.classList.add("next-step-focus");
+        if (elNextStepCue) elNextStepCue.textContent = "Step 3/3 → Copied! Paste anywhere or Save .txt";
+      }
+      return;
+    }
+
+    if (elBtnAddImages) elBtnAddImages.classList.add("next-step-focus");
+    if (elNextStepCue) elNextStepCue.textContent = "Step 1/3 → Add Images, PDF, Paste (Ctrl+V), or try Sample Note";
+  }
 
   function clearAlert() {
     elAlertBox.className = "alert-box";
@@ -302,6 +352,7 @@
       elByokStatus.textContent =
         "No key stored by default; paste your own Gemini key below if you want unlimited batches (tab memory only)";
     }
+    updateGuidedFlow();
   }
 
   async function refreshHealth() {
@@ -341,6 +392,7 @@
       elByokBar.style.display = state.engine === "vision" ? "flex" : "none";
     }
     clearAlert();
+    updateGuidedFlow();
   }
 
   elEngineStd.addEventListener("click", () => setEngine("standard"));
@@ -428,6 +480,7 @@
       card.appendChild(rm);
       elThumbStrip.appendChild(card);
     });
+    updateGuidedFlow();
   }
 
   function loadImageFromFile(file, labelOverride) {
@@ -1055,7 +1108,28 @@ function extractGeminiTextLocal(data) {
       state.isProcessing = false;
       elBtnRunOcr.disabled = false;
       setProgress(false, 0, "");
+      updateGuidedFlow();
     }
+  });
+
+  if (elBtnWhatsNewWeb && elWhatsNewDrawer) {
+    elBtnWhatsNewWeb.addEventListener("click", () => {
+      elWhatsNewDrawer.classList.toggle("open");
+    });
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey && e.key === "Enter" && !state.isProcessing && state.queue.length > 0) {
+      e.preventDefault();
+      elBtnRunOcr.click();
+    } else if (e.key === "Escape" && elWhatsNewDrawer && elWhatsNewDrawer.classList.contains("open")) {
+      elWhatsNewDrawer.classList.remove("open");
+    }
+  });
+
+  elOutput.addEventListener("input", () => {
+    updateOutputStats();
+    updateGuidedFlow();
   });
 
   elBtnCleanText.addEventListener("click", () => {

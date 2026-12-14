@@ -31,7 +31,7 @@
   <meta name="twitter:title" content="MLPocr — Free Image, PDF &amp; Handwriting OCR" />
   <meta name="twitter:description" content="Unlimited offline browser PDF/image OCR + free daily AI Handwriting Vision + Windows &amp; Android apps." />
   <meta name="twitter:image" content="https://rahool.me/assets/img/hero-ocr.jpg" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.7.5f" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.8.0" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -223,6 +223,9 @@
 
           <div class="window-meta">
             <span id="quotaBadge" class="badge badge-brand">Free Daily Quota / Tab Key</span>
+            <button id="btnWhatsNewWeb" type="button" class="btn btn-sm btn-quiet" title="View What's New in v1.8.0 &amp; Keyboard Shortcuts">
+              What's New v1.8.0 • Shortcuts
+            </button>
             <button id="btnToggleByokDrawer" type="button" class="btn btn-sm btn-quiet" style="display: none;">
               Use your own Gemini key
             </button>
@@ -230,9 +233,27 @@
         </div>
 
         <div class="window-body">
+          <div id="whatsNewDrawer" class="whats-new-panel" aria-label="What's New and Shortcuts">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap;">
+              <strong>✨ What's New in MLPocr v1.8.0 + Quick Shortcuts</strong>
+              <div style="display: flex; gap: 10px; align-items: center;">
+                <a href="/guide" style="font-size: 0.8rem;">Full Step-by-Step Guide ↗</a>
+                <a href="https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md" target="_blank" rel="noopener" style="font-size: 0.8rem;">Release History (v1.0.0–v1.8.0) ↗</a>
+              </div>
+            </div>
+            <ul style="margin: 0 0 8px 18px; padding: 0; color: var(--text-secondary);">
+              <li><strong>Table Mode (Excel / CSV):</strong> Extract invoices, marksheets &amp; grids cleanly and click <strong>Copy for Excel</strong> or <strong>Save .csv</strong>.</li>
+              <li><strong>Smart Next-Step Highlighting:</strong> The active next action glows automatically as you queue files and finish extraction.</li>
+              <li><strong>Community Reviews &amp; Feature Board:</strong> <a href="#feedback">Vote on daily updates</a> or use shortcuts <span class="kbd-cap">Ctrl+V</span> Paste image · <span class="kbd-cap">Ctrl+Enter</span> Extract &amp; Copy · <span class="kbd-cap">Esc</span> Close panels.</li>
+            </ul>
+          </div>
+
           <div class="engine-hint-row">
             <span id="engineHintText">
               Standard runs locally in your browser — unlimited PDF and printed text with zero uploads.
+            </span>
+            <span id="nextStepCue" class="next-step-pill">
+              Step 1/3 → Add Images, PDF, or Paste Ctrl+V
             </span>
           </div>
 
@@ -353,9 +374,14 @@
             Go beyond the browser with native MLPocr v1.8.0 utilities built for automated multi-page capture, area cropping, Table-to-CSV export, and offline privacy.
           </p>
         </div>
-        <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.8.0" target="_blank" rel="noopener" class="btn" style="color:#fff; border-color: rgba(255,255,255,0.28);">
-          View GitHub Releases ↗
-        </a>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <a href="https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md" target="_blank" rel="noopener" class="btn" style="color:#fff; border-color: rgba(255,255,255,0.28);">
+            Release History (v1.0.0–v1.8.0) ↗
+          </a>
+          <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.8.0" target="_blank" rel="noopener" class="btn" style="color:#fff; border-color: rgba(255,255,255,0.28);">
+            View GitHub Releases ↗
+          </a>
+        </div>
       </div>
 
       <div id="recommendedDownload" class="download-highlight">
@@ -843,6 +869,6 @@ Android App (7.7 MB ARM64 APK):
   </script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
   <script src="/assets/js/site.js?v=1.7.5f" defer></script>
-  <script src="/assets/js/ocr-web.js?v=1.8.0" defer></script>
+  <script src="/assets/js/ocr-web.js?v=1.8.0b" defer></script>
 </body>
 </html>

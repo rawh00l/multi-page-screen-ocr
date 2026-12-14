@@ -85,7 +85,16 @@ import com.example.multipagescreenocr.capture.FloatingCaptureService
 import com.example.multipagescreenocr.data.CaptureRepository
 import com.example.multipagescreenocr.ocr.VisionProvider
 
-private enum class InfoDialogType { ABOUT, GUIDE, HELP, PRIVACY }
+private enum class InfoDialogType { ABOUT, WHATS_NEW, GUIDE, HELP, PRIVACY }
+
+private enum class GuidedNextStep {
+  IDLE,
+  START_CAPTURE_BUBBLE,
+  SETUP_VISION_KEY,
+  RUN_OCR_QUEUE,
+  EXPORT_TABLE,
+  EXPORT_TEXT
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -251,6 +260,16 @@ fun MainScreen(
           }
         },
         actions = {
+          if (uiState.showWhatsNewBadge) {
+            TextButton(onClick = { viewModel.markWhatsNewSeen(); activeDialog = InfoDialogType.WHATS_NEW }) {
+              Text(
+                "New!",
+                color = Color(0xFF34D399),
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp
+              )
+            }
+          }
           TextButton(onClick = viewModel::cycleThemeMode) {
             Text(
               uiState.themeMode.label,
@@ -267,6 +286,17 @@ fun MainScreen(
               DropdownMenuItem(
                 text = { Text("Theme: Auto / Light / Dark (${uiState.themeMode.label})") },
                 onClick = { menuExpanded = false; viewModel.cycleThemeMode() }
+              )
+              DropdownMenuItem(
+                text = { Text("What's New in v${BuildConfig.VERSION_NAME}") },
+                onClick = { menuExpanded = false; viewModel.markWhatsNewSeen(); activeDialog = InfoDialogType.WHATS_NEW }
+              )
+              DropdownMenuItem(
+                text = { Text("Download & Release History (GitHub)") },
+                onClick = {
+                  menuExpanded = false
+                  viewModel.openUpdateDownload(context, "https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md")
+                }
               )
               DropdownMenuItem(
                 text = { Text("Check for Updates") },
@@ -290,12 +320,12 @@ fun MainScreen(
               )
               HorizontalDivider()
               DropdownMenuItem(
-                text = { Text("About") },
-                onClick = { menuExpanded = false; activeDialog = InfoDialogType.ABOUT }
+                text = { Text("How to Use (All Features)") },
+                onClick = { menuExpanded = false; activeDialog = InfoDialogType.GUIDE }
               )
               DropdownMenuItem(
-                text = { Text("How to Use") },
-                onClick = { menuExpanded = false; activeDialog = InfoDialogType.GUIDE }
+                text = { Text("About") },
+                onClick = { menuExpanded = false; activeDialog = InfoDialogType.ABOUT }
               )
               DropdownMenuItem(
                 text = { Text("Help & Support") },
@@ -352,6 +382,42 @@ fun MainScreen(
             }
           }
         }
+      }
+
+      val isVisionReady = uiState.visionProvider == VisionProvider.CUSTOM || uiState.visionApiKey.isNotBlank()
+      val outTrimmed = uiState.outputText.trim()
+      val hasTableOut = uiState.tableMode || (outTrimmed.contains("|") && Regex("(?m)^\\|?\\s*-{2,}").containsMatchIn(outTrimmed))
+      val nextStep = when {
+        uiState.pages.isNotEmpty() && uiState.ocrMode == OcrEngineMode.AI_VISION && !isVisionReady -> GuidedNextStep.SETUP_VISION_KEY
+        uiState.pages.isNotEmpty() -> GuidedNextStep.RUN_OCR_QUEUE
+        outTrimmed.isNotEmpty() && hasTableOut -> GuidedNextStep.EXPORT_TABLE
+        outTrimmed.isNotEmpty() -> GuidedNextStep.EXPORT_TEXT
+        uiState.selectedRegion != null -> GuidedNextStep.START_CAPTURE_BUBBLE
+        else -> GuidedNextStep.IDLE
+      }
+      val glowStroke = BorderStroke(2.2.dp, Color(0xFF38BDF8))
+      val nextStepText = when (nextStep) {
+        GuidedNextStep.IDLE -> "Step 1 → Pick Images / PDF, or Select Area + Start Floating Bubble"
+        GuidedNextStep.START_CAPTURE_BUBBLE -> "Area ready! Next → Tap 'Start Floating Capture Bubble'"
+        GuidedNextStep.SETUP_VISION_KEY -> "Next → Tap 'Setup Key' or switch to Standard Offline Print"
+        GuidedNextStep.RUN_OCR_QUEUE -> "Next → Ready (${uiState.pages.size} queued)! Tap 'OCR Queue & Copy'"
+        GuidedNextStep.EXPORT_TABLE -> "Table ready! Next → Tap 'Copy Excel' or 'Save .csv'"
+        GuidedNextStep.EXPORT_TEXT -> "Done! Next → Paste anywhere, or tap 'Copy All' / 'Save .txt'"
+      }
+
+      Surface(
+        color = badgeBg,
+        border = BorderStroke(1.dp, Color(0xFF38BDF8)),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth()
+      ) {
+        Text(
+          text = nextStepText,
+          color = badgeFg,
+          fontSize = 12.sp,
+          fontWeight = FontWeight.SemiBold,
+          modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+        )
       }
 
       // Card 1: Floating Screen Capture + Custom Area Crop
@@ -429,7 +495,10 @@ fun MainScreen(
 
           Button(
             onClick = { startFloatingCaptureFlow(openAreaPicker = false) },
-            colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
+            colors = ButtonDefaults.buttonColors(
+              containerColor = if (nextStep == GuidedNextStep.START_CAPTURE_BUBBLE || nextStep == GuidedNextStep.IDLE) Color(0xFF0284C7) else brandBlue
+            ),
+            border = if (nextStep == GuidedNextStep.START_CAPTURE_BUBBLE || nextStep == GuidedNextStep.IDLE) glowStroke else null,
             shape = RoundedCornerShape(999.dp),
             modifier = Modifier.fillMaxWidth()
           ) {
@@ -476,7 +545,7 @@ fun MainScreen(
                 )
               },
               modifier = Modifier.weight(1f),
-              border = BorderStroke(1.dp, borderColor),
+              border = if (nextStep == GuidedNextStep.IDLE) glowStroke else BorderStroke(1.dp, borderColor),
               shape = RoundedCornerShape(999.dp)
             ) {
               Text("+ Pick Images", color = textPrimary)
@@ -605,7 +674,7 @@ fun MainScreen(
                 )
                 OutlinedButton(
                   onClick = viewModel::openVisionDialog,
-                  border = BorderStroke(1.dp, borderColor),
+                  border = if (nextStep == GuidedNextStep.SETUP_VISION_KEY) glowStroke else BorderStroke(1.dp, borderColor),
                   shape = RoundedCornerShape(999.dp),
                   contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                 ) {
@@ -655,7 +724,10 @@ fun MainScreen(
             Button(
               onClick = { viewModel.runBatchOcr(context) },
               enabled = uiState.pages.isNotEmpty() && !uiState.isProcessing,
-              colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
+              colors = ButtonDefaults.buttonColors(
+                containerColor = if (nextStep == GuidedNextStep.RUN_OCR_QUEUE) Color(0xFF0F766E) else brandBlue
+              ),
+              border = if (nextStep == GuidedNextStep.RUN_OCR_QUEUE) glowStroke else null,
               shape = RoundedCornerShape(999.dp),
               modifier = Modifier.weight(1f)
             ) {
@@ -763,6 +835,7 @@ fun MainScreen(
               onClick = { viewModel.copyToClipboard(context) },
               enabled = uiState.outputText.isNotBlank(),
               colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
+              border = if (nextStep == GuidedNextStep.EXPORT_TEXT) glowStroke else null,
               shape = RoundedCornerShape(999.dp),
               modifier = Modifier.weight(1f)
             ) {
@@ -818,7 +891,7 @@ fun MainScreen(
               onClick = { viewModel.copyExcelTsvToClipboard(context) },
               enabled = uiState.outputText.isNotBlank(),
               modifier = Modifier.weight(1f),
-              border = BorderStroke(1.dp, borderColor),
+              border = if (nextStep == GuidedNextStep.EXPORT_TABLE) glowStroke else BorderStroke(1.dp, borderColor),
               shape = RoundedCornerShape(999.dp)
             ) {
               Text("Copy Excel", color = textPrimary)
@@ -827,7 +900,7 @@ fun MainScreen(
               onClick = { saveCsvLauncher.launch("mlpocr-table.csv") },
               enabled = uiState.outputText.isNotBlank(),
               modifier = Modifier.weight(1f),
-              border = BorderStroke(1.dp, borderColor),
+              border = if (nextStep == GuidedNextStep.EXPORT_TABLE) glowStroke else BorderStroke(1.dp, borderColor),
               shape = RoundedCornerShape(999.dp)
             ) {
               Text("Save .csv", color = textPrimary)
@@ -1011,18 +1084,29 @@ private fun InfoModalDialog(type: InfoDialogType, isDark: Boolean, onDismiss: ()
       License: MIT License (Open Source)
     """.trimIndent()
 
-    InfoDialogType.GUIDE -> "How to Use" to """
+    InfoDialogType.WHATS_NEW -> "What's New in v${BuildConfig.VERSION_NAME}" to """
+      • Table Mode (Excel / CSV): Tick 'Table Mode' to extract bills, schedules & marksheets cleanly as Markdown tables, then tap 'Copy Excel' (TSV) or 'Save .csv'.
+      • Smart Next-Step Highlight: The next button to tap glows automatically as you select an area, queue pages, or finish extraction.
+      • Full Guide & Release History: Check Menu -> How to Use (All Features) and Menu -> Download & Release History (GitHub) for all builds (v1.0.0–v1.8.0).
+    """.trimIndent()
+
+    InfoDialogType.GUIDE -> "How to Use (All Features)" to """
       1. Select Capture Area (Optional):
-      • Tap 'Select Area' (or 'Area' on the Floating Bubble) and drag your finger over the Slide/PDF area, then tap 'Save Area'.
+      • Tap 'Select Area' (or 'Area' on the Floating Bubble), drag over the slide/PDF section, then tap 'Save Area'.
 
-      2. Capture Multiple Pages:
-      • Tap 'Start Floating Capture Bubble', switch to Brave/PDF viewer, and tap 'Snap' per page (or 'Auto 2s' while you scroll). Tap 'OCR (N)' when done!
+      2. Capture Over Any App:
+      • Tap 'Start Floating Capture Bubble', open your reader app, and tap 'Snap' (or 'Auto 2s' while scrolling). Tap 'OCR (N)' when finished!
 
-      3. Batch Images or PDF:
-      • Tap '+ Pick Images' or '+ Pick PDF', review thumbnails, then tap 'OCR Queue & Copy'.
+      3. Batch Photos & Local PDFs:
+      • Tap '+ Pick Images' or '+ Pick PDF', check thumbnails, then tap 'OCR Queue & Copy'.
 
-      4. Table Mode (Excel / CSV):
-      • Tick 'Table Mode' (uses AI Vision for | Col 1 | Col 2 | Markdown tables), run 'OCR Queue & Copy', then tap 'Copy Excel' to paste into Sheets/Excel or 'Save .csv' to export a spreadsheet.
+      4. Table Mode -> Excel / CSV:
+      • Tick 'Table Mode' (uses AI Vision for | Col 1 | Col 2 | Markdown tables), run OCR, then tap 'Copy Excel' or 'Save .csv'.
+
+      5. Math, Dark Mode & Exports:
+      • Tick 'LaTeX Math' for ${'$'}...${'$'} / \\begin{bmatrix} output (or leave unchecked for clean Unicode symbols).
+      • Dark-mode screens invert automatically for Offline ML Kit OCR; keep 'Boost Ink' ON for dim handwritten notes.
+      • Export raw images anytime using 'Save PNGs' or 'Save PDF'.
     """.trimIndent()
 
     InfoDialogType.HELP -> "Help & Support" to """

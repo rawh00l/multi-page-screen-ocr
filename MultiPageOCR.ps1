@@ -38,6 +38,8 @@ $script:VisionModel = "llama3.2-vision"
 $script:UpdateNotifyEnabled = $true
 $script:LastUpdateCheckUtc = ""
 $script:LastNotifiedVersion = ""
+$script:LastSeenVersion = ""
+$script:RegionPickedByUser = $false
 if (Test-Path $script:ConfigPath) {
     try {
         $cfg = Get-Content -Raw $script:ConfigPath | ConvertFrom-Json
@@ -60,6 +62,7 @@ if (Test-Path $script:ConfigPath) {
         if ($null -ne $cfg.updateNotify) { $script:UpdateNotifyEnabled = [bool]$cfg.updateNotify }
         if (-not [string]::IsNullOrWhiteSpace($cfg.lastUpdateCheckUtc)) { $script:LastUpdateCheckUtc = [string]$cfg.lastUpdateCheckUtc }
         if (-not [string]::IsNullOrWhiteSpace($cfg.lastNotifiedVersion)) { $script:LastNotifiedVersion = [string]$cfg.lastNotifiedVersion }
+        if (-not [string]::IsNullOrWhiteSpace($cfg.lastSeenVersion)) { $script:LastSeenVersion = [string]$cfg.lastSeenVersion }
     } catch {}
 }
 
@@ -80,6 +83,7 @@ function Save-AppSettings {
             updateNotify        = $script:UpdateNotifyEnabled
             lastUpdateCheckUtc  = $script:LastUpdateCheckUtc
             lastNotifiedVersion = $script:LastNotifiedVersion
+            lastSeenVersion     = $script:LastSeenVersion
         } | ConvertTo-Json | Set-Content -Path $script:ConfigPath -Encoding UTF8
     } catch {}
 }
@@ -297,16 +301,21 @@ function Select-ScreenRegion {
           </StackPanel>
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="BtnWhatsNew" Content="What's New v1.8.0" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
           <Button x:Name="BtnTheme" Content="Theme: Auto" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
           <Button x:Name="BtnMenu" Content="Menu  ▾" Style="{StaticResource BtnNav}" Padding="14,6">
             <Button.ContextMenu>
               <ContextMenu x:Name="HeaderContextMenu" FontFamily="Segoe UI" FontSize="13">
-                <MenuItem x:Name="MenuAbout" Header="About"/>
-                <MenuItem x:Name="MenuGuide" Header="How to Use"/>
+                <MenuItem x:Name="MenuWhatsNew" Header="What's New in v1.8.0"/>
+                <MenuItem x:Name="MenuGuide" Header="How to Use (All Features)  [F1]"/>
+                <MenuItem x:Name="MenuShortcuts" Header="Keyboard Shortcuts"/>
                 <MenuItem x:Name="MenuHelp" Header="Help &amp; Support"/>
+                <Separator/>
+                <MenuItem x:Name="MenuReleaseHistory" Header="Download &amp; Release History (GitHub)"/>
                 <MenuItem x:Name="MenuUpdate" Header="Check for Updates"/>
                 <MenuItem x:Name="MenuUpdateNotify" Header="Update Notifications: ON"/>
                 <Separator/>
+                <MenuItem x:Name="MenuAbout" Header="About MLPocr"/>
                 <MenuItem x:Name="MenuPrivacy" Header="Privacy Policy &amp; Terms"/>
               </ContextMenu>
             </Button.ContextMenu>
@@ -468,8 +477,13 @@ function Select-ScreenRegion {
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <DockPanel Grid.Row="0" Margin="0,0,0,6">
-          <TextBlock Text="Extracted Text Output (Auto-copied to Clipboard)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextHeading}"/>
-          <TextBlock x:Name="LblStats" Text="0 chars • 0 lines" HorizontalAlignment="Right" Foreground="{DynamicResource TextMuted}" FontSize="12"/>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="Extracted Text Output (Auto-copied to Clipboard)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextHeading}" VerticalAlignment="Center"/>
+            <Border Background="{DynamicResource BadgeBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="10,2" Margin="10,0,0,0" VerticalAlignment="Center">
+              <TextBlock x:Name="LblNextStep" Text="Next Step: Select Area or add Images/PDF" Foreground="{DynamicResource BadgeFg}" FontWeight="SemiBold" FontSize="11.5"/>
+            </Border>
+          </StackPanel>
+          <TextBlock x:Name="LblStats" Text="0 chars • 0 lines" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12"/>
         </DockPanel>
         <TextBox x:Name="TxtOut" Grid.Row="1" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                  HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="13" Padding="10"
@@ -534,15 +548,20 @@ if (Test-Path $iconFile) {
 }
 
 # Bind named elements
+$BtnWhatsNew      = $window.FindName("BtnWhatsNew")
 $BtnTheme         = $window.FindName("BtnTheme")
 $BtnMenu          = $window.FindName("BtnMenu")
 $HeaderMenu       = $BtnMenu.ContextMenu
 $BtnAbout         = $window.FindName("MenuAbout")
+$BtnWhatsNewMenu  = $window.FindName("MenuWhatsNew")
 $BtnGuide         = $window.FindName("MenuGuide")
+$BtnShortcuts     = $window.FindName("MenuShortcuts")
+$BtnReleaseHist   = $window.FindName("MenuReleaseHistory")
 $BtnHelp          = $window.FindName("MenuHelp")
 $BtnUpdate        = $window.FindName("MenuUpdate")
 $BtnUpdateNotify  = $window.FindName("MenuUpdateNotify")
 $BtnPrivacy       = $window.FindName("MenuPrivacy")
+$LblNextStep      = $window.FindName("LblNextStep")
 $PanelUpdateBanner     = $window.FindName("PanelUpdateBanner")
 $LblUpdateBanner       = $window.FindName("LblUpdateBanner")
 $BtnUpdateBannerNow    = $window.FindName("BtnUpdateBannerNow")
@@ -761,12 +780,67 @@ function ConvertTo-WpfThumb {
     } finally { $ms.Dispose() }
 }
 
+function Update-GuidedHighlight {
+    $allTargets = @($BtnRegion, $BtnAutoCapture, $BtnSnapAdd, $BtnLoadFiles, $BtnSetupVision, $BtnRunQueue, $BtnCopyAll, $BtnCopyExcel, $BtnSaveCsv, $BtnSaveTxt)
+    $skyBrush = (New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromRgb(56, 189, 248)))
+    foreach ($ctrl in $allTargets) {
+        if ($null -eq $ctrl) { continue }
+        $ctrl.ClearValue([System.Windows.Controls.Control]::BorderBrushProperty)
+        $ctrl.ClearValue([System.Windows.Controls.Control]::BorderThicknessProperty)
+    }
+    $applyGlow = {
+        param($ctrl)
+        if ($null -ne $ctrl) {
+            $ctrl.BorderBrush = $skyBrush
+            $ctrl.BorderThickness = [System.Windows.Thickness]::new(2.5)
+        }
+    }
+
+    $qCount = $script:Queue.Count
+    $outTxt = if ($TxtOut) { $TxtOut.Text.Trim() } else { "" }
+    $useVision = ($CmbOcrEngine.SelectedIndex -eq 1)
+    $needsVisionKey = ($useVision -and $script:VisionProvider -eq "Gemini" -and [string]::IsNullOrWhiteSpace($script:VisionApiKey))
+    $isTableOut = ([bool]$ChkTableMode.IsChecked) -or (($outTxt -match '\|[^\r\n]+\|') -and ($outTxt -match '(?m)^\|?\s*-{2,}'))
+
+    if ($qCount -gt 0 -and $needsVisionKey) {
+        & $applyGlow $BtnSetupVision
+        if ($LblNextStep) { $LblNextStep.Text = "Next Step → Click 'Setup API Key / Ollama...' or switch to Offline Print" }
+        return
+    }
+    if ($qCount -gt 0) {
+        & $applyGlow $BtnRunQueue
+        if ($LblNextStep) { $LblNextStep.Text = "Next Step → Click 'OCR Queue & Copy' (Ctrl+Enter) or toggle Table/LaTeX first" }
+        return
+    }
+    if (-not [string]::IsNullOrWhiteSpace($outTxt)) {
+        if ($isTableOut) {
+            & $applyGlow $BtnCopyExcel
+            & $applyGlow $BtnSaveCsv
+            if ($LblNextStep) { $LblNextStep.Text = "Done! Next Step → Click 'Copy Excel' (Ctrl+V into Sheets) or 'Save .csv...'" }
+        } else {
+            & $applyGlow $BtnCopyAll
+            & $applyGlow $BtnSaveTxt
+            if ($LblNextStep) { $LblNextStep.Text = "Done! Next Step → Copied! Paste anywhere or click 'Save .txt...'" }
+        }
+        return
+    }
+    if ($script:RegionPickedByUser) {
+        & $applyGlow $BtnAutoCapture
+        if ($LblNextStep) { $LblNextStep.Text = "Area selected! Next Step → Click 'Start Auto-Capture + OCR' or '+ Snap Area (3s)'" }
+        return
+    }
+    & $applyGlow $BtnRegion
+    & $applyGlow $BtnLoadFiles
+    if ($LblNextStep) { $LblNextStep.Text = "Step 1 → Select Slide Area, + Snap, Ctrl+V Paste, or add Images/PDF" }
+}
+
 function Update-QueueUI {
     $count = $script:Queue.Count
     $LblQueue.Text = "Queued: $count"
     if ($PnlThumbnails) { $PnlThumbnails.Children.Clear() }
     if ($count -le 0) {
         if ($PanelQueuePreview) { $PanelQueuePreview.Visibility = [System.Windows.Visibility]::Collapsed }
+        Update-GuidedHighlight
         return
     }
 
@@ -832,6 +906,7 @@ function Update-QueueUI {
         $card.Child = $sp
         $PnlThumbnails.Children.Add($card) | Out-Null
     }
+    Update-GuidedHighlight
 }
 
 function Update-OutputStats {
@@ -1241,6 +1316,7 @@ function Run-OcrOnQueue {
         if ($ChkAutoResetQueue.IsChecked) {
             Clear-QueueInternal
         }
+        Update-GuidedHighlight
     } catch {
         $rawErr = $_.Exception.Message
         $friendlyErr = Format-FriendlyOcrError -RawMessage $rawErr
@@ -1264,7 +1340,7 @@ $ChkAutoDetectEnd.Add_Unchecked({
     $TxtPages.IsEnabled = $true
 })
 
-$TxtOut.Add_TextChanged({ Update-OutputStats })
+$TxtOut.Add_TextChanged({ Update-OutputStats; Update-GuidedHighlight })
 
 $BtnRegion.Add_Click({
     $window.WindowState = "Minimized"
@@ -1274,7 +1350,9 @@ $BtnRegion.Add_Click({
     $null = $window.Activate()
     if ($rect) {
         $script:SelectedRegion = $rect
+        $script:RegionPickedByUser = $true
         $LblRegion.Text = "Area: X=$($rect.X), Y=$($rect.Y) ($($rect.Width)x$($rect.Height))"
+        Update-GuidedHighlight
     }
 })
 
@@ -1436,6 +1514,7 @@ $CmbOcrEngine.Add_SelectionChanged({
     $script:SavedEngineMode = if ($CmbOcrEngine.SelectedIndex -eq 1) { "Vision" } else { "Standard" }
     Save-AppSettings
     Update-VisionStatusUI
+    Update-GuidedHighlight
 })
 
 $ChkBoostInk.Add_Checked({ $script:SavedBoostInk = $true; Save-AppSettings })
@@ -1557,6 +1636,7 @@ $BtnCleanText.Add_Click({
 $BtnClearText.Add_Click({
     $TxtOut.Clear()
     Update-OutputStats
+    Update-GuidedHighlight
     $LblStatus.Text = "Output cleared. Ready for next capture."
 })
 
@@ -1622,20 +1702,61 @@ $BtnAbout.Add_Click({
 })
 
 $BtnGuide.Add_Click({
-    Show-FormattedDialog -Title "How to Use — Step-by-Step Guide" -Subtitle "Auto-Capture for Online PDFs / Slides & Manual Image Queue" -Sections @(
+    Show-FormattedDialog -Title "Complete Step-by-Step User Guide" -Subtitle "Every Feature Explained Simply (v$($script:AppVersion))" -Sections @(
         @{
-            Heading = "Method A: Auto Multi-Page Capture (Browser PDFs & Slides)"
-            Body = "1. Open your document/slides in Brave, Chrome, or Edge and zoom out slightly (Ctrl + -) so one full page fits comfortably.`n2. Click 'Select Slide / PDF Area' and drag a rectangle strictly over the content area.`n3. Set 'Pages' (or tick 'Auto-detect total pages') and choose 'Next-Page Action'.`n4. Click 'Start Auto-Capture + OCR (3s delay)' and switch to your browser within 3 seconds."
+            Heading = "1. Auto Multi-Page Capture (Browser PDFs, Slides & Books)"
+            Body = "• Step 1: Open your browser/PDF viewer and zoom out cleanly (`Ctrl + -`) so a full slide fits.`n• Step 2: Click 'Select Slide / PDF Area' and drag over the page body (skip browser tabs).`n• Step 3: Set 'Pages' or tick 'Auto-detect total pages', choose 'Next-Page Action' (Page Down / Right Arrow / Mouse Wheel Scroll), then click 'Start Auto-Capture + OCR (3s delay)' and switch to your reader window."
         },
         @{
-            Heading = "Method B: Manual Queue & Handwriting OCR"
-            Body = "• Use '+ Snap Area (3s)', '+ Paste Image' (or Ctrl+V), '+ Images...', or '+ PDF File...' to queue pages.`n• Choose 'Standard (Offline Print)' for printed docs, or 'AI Vision (Gemini / Ollama)' for handwritten notebook notes."
+            Heading = "2. Manual Queue, Clipboard & Local PDFs"
+            Body = "• '+ Snap Area (3s)': Manually snap scrolled screens one by one.`n• '+ Paste Image' or Ctrl+V: Paste screenshots straight from Windows Snipping Tool (Win+Shift+S).`n• '+ Images...' / '+ PDF File...': Queue up to 50 photos or render local multi-page PDFs offline.`n• 'OCR Queue & Copy' (Ctrl+Enter): Extracts all queued pages in order and copies text automatically."
         },
         @{
-            Heading = "Method C: Table Mode -> Excel / CSV"
-            Body = "1. Tick 'Table Mode (Excel/CSV)' (switches to AI Vision for clean | Col 1 | Col 2 | Markdown tables).`n2. Click 'OCR Queue & Copy' on your table image/PDF.`n3. Click 'Copy Excel' to paste directly into Excel / Google Sheets cells, or 'Save .csv...' for a UTF-8 BOM spreadsheet."
+            Heading = "3. Table Mode -> Excel / Google Sheets / CSV"
+            Body = "• Tick 'Table Mode (Excel/CSV)' (uses AI Vision for clean | Col 1 | Col 2 | Markdown tables).`n• Click 'OCR Queue & Copy' (Ctrl+Enter).`n• Click 'Copy Excel' to paste straight into Excel/Sheets columns, or click 'Save .csv...' for UTF-8 BOM CSV with Hindi/Tamil/currency preserved."
+        },
+        @{
+            Heading = "4. Handwriting, Math Equations & Image Toggles"
+            Body = "• Engine: Choose 'Standard (Offline Print)' for offline printed PDFs, or 'AI Vision (Gemini / Ollama)' for cursive handwriting & Hindi/Tamil notes.`n• 'LaTeX Math': Unchecked outputs pure Unicode math (x², ±, aligned matrices); checked outputs `$...$` and `\\begin{bmatrix}` for Word, Notion & Overleaf.`n• 'Boost faded ink': Brightens dim scans before OCR. 'Strip headers (3+)': Removes repeated page watermarks.`n• 'Save PNGs...' / 'Save PDF...': Export captured queue directly as PNG files or one multi-page PDF."
+        },
+        @{
+            Heading = "5. Smart Highlighting & Shortcuts"
+            Body = "• Watch the 'Next Step' pill and glowing button borders — MLPocr automatically highlights the next logical action after each step.`n• Keyboard: Ctrl+V (Paste screenshot) • Ctrl+Enter (Extract Queue) • F1 (Open this Guide)."
         }
     )
+})
+
+function Show-WhatsNewDialog {
+    Show-FormattedDialog -Title "What's New in MLPocr v$($script:AppVersion)" -Subtitle "Latest Features & Improvements • rahool.me" -Sections @(
+        @{
+            Heading = "1. Table Mode -> Copy Excel & Save .csv"
+            Body = "Tick 'Table Mode (Excel/CSV)' to extract bills, marksheets, and grids as clean Markdown tables, then click 'Copy Excel' (TSV) or 'Save .csv...' (UTF-8 BOM) cleanly."
+        },
+        @{
+            Heading = "2. Native WinGUI MLPocr.exe (Zero Terminal & Custom Taskbar Icon)"
+            Body = "MLPocr now hosts its desktop UI directly inside MLPocr.exe with zero terminal popup, shows the MLPocr icon in the Taskbar, and registers in Windows Settings -> Installed apps."
+        },
+        @{
+            Heading = "3. Smart Next-Step Highlight, Shortcuts & Release History"
+            Body = "Buttons glow automatically to guide your next step after selecting an area, queuing pages, or finishing OCR. Use Ctrl+Enter to run OCR, F1 for this guide, and Menu -> Download & Release History for all versions (v1.0.0–v1.8.0)."
+        }
+    )
+}
+
+$BtnWhatsNew.Add_Click({ Show-WhatsNewDialog })
+$BtnWhatsNewMenu.Add_Click({ Show-WhatsNewDialog })
+
+$BtnShortcuts.Add_Click({
+    Show-FormattedDialog -Title "Keyboard Shortcuts" -Subtitle "Fast Navigation Inside MLPocr Desktop" -Sections @(
+        @{
+            Heading = "Available Shortcuts"
+            Body = "• Ctrl + V : Paste image(s) from Windows Clipboard into Queue`n• Ctrl + Enter : Run 'OCR Queue & Copy' on queued items`n• F1 : Open Complete Step-by-Step User Guide"
+        }
+    )
+})
+
+$BtnReleaseHist.Add_Click({
+    Start-Process "https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md"
 })
 
 $BtnPrivacy.Add_Click({
@@ -1807,8 +1928,33 @@ $BtnUpdate.Add_Click({
     }
 })
 
+$window.Add_PreviewKeyDown({
+    param($s, $e)
+    if ($e.Key -eq [System.Windows.Input.Key]::F1) {
+        $e.Handled = $true
+        $BtnGuide.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.MenuItem]::ClickEvent))
+    } elseif ($e.Key -eq [System.Windows.Input.Key]::Enter -and ([System.Windows.Input.Keyboard]::Modifiers -band [System.Windows.Input.ModifierKeys]::Control)) {
+        if ($script:Queue.Count -gt 0) {
+            $e.Handled = $true
+            Run-OcrOnQueue
+        }
+    }
+})
+
 # Non-blocking, zero-battery startup update check (throttled to max once every 12 hours)
 $window.Add_ContentRendered({
+    Update-GuidedHighlight
+    if ($script:LastSeenVersion -ne $script:AppVersion) {
+        $script:LastSeenVersion = $script:AppVersion
+        Save-AppSettings
+        $window.Dispatcher.BeginInvoke([Action]{
+            try {
+                if ([System.Windows.MessageBox]::Show($window, "MLPocr upgraded to v$($script:AppVersion)!`n`n• Table Mode -> Copy Excel & Save .csv`n• Native terminal-free MLPocr.exe + Installed apps`n• Smart Next-Step button highlight & F1 Guide`n`nOpen 'What's New' & Guide now?", "Welcome to MLPocr v$($script:AppVersion)", "YesNo", "Information") -eq "Yes") {
+                    Show-WhatsNewDialog
+                }
+            } catch {}
+        }) | Out-Null
+    }
     if (-not $script:UpdateNotifyEnabled) { return }
     $shouldCheck = $true
     if (-not [string]::IsNullOrWhiteSpace($script:LastUpdateCheckUtc)) {

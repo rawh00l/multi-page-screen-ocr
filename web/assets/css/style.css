@@ -426,6 +426,57 @@ html[data-theme="light"] .badge-brand { color: var(--brand); }
   color: var(--text-secondary);
 }
 
+.next-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.38);
+}
+
+html[data-theme="light"] .next-step-pill {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #34d399;
+}
+
+@keyframes nextStepPulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.65), 0 0 14px rgba(56, 189, 248, 0.35); }
+  50% { box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.85), 0 0 22px rgba(16, 185, 129, 0.48); }
+}
+
+.next-step-focus {
+  border-color: #38bdf8 !important;
+  animation: nextStepPulse 2s ease-in-out infinite;
+}
+
+.whats-new-panel {
+  display: none;
+  background: var(--glass-subtle);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  font-size: 0.84rem;
+}
+.whats-new-panel.open {
+  display: block;
+}
+.kbd-cap {
+  display: inline-block;
+  padding: 1px 6px;
+  font-size: 0.74rem;
+  font-family: ui-monospace, Consolas, monospace;
+  border-radius: 5px;
+  background: rgba(128, 138, 156, 0.18);
+  border: 1px solid var(--border);
+}
+
 .byok-bar {
   display: flex;
   align-items: center;
