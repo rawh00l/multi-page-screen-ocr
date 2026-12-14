@@ -1,11 +1,13 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /cdn-cgi/
 
 # Explicitly allow major search and AI search discovery crawlers
 User-agent: Googlebot
 Allow: /
 Disallow: /api/
+Disallow: /cdn-cgi/
 
 User-agent: Google-Extended
 Allow: /
@@ -13,14 +15,17 @@ Allow: /
 User-agent: Bingbot
 Allow: /
 Disallow: /api/
+Disallow: /cdn-cgi/
 
 User-agent: OAI-SearchBot
 Allow: /
 Disallow: /api/
+Disallow: /cdn-cgi/
 
 User-agent: GPTBot
 Allow: /
 Disallow: /api/
+Disallow: /cdn-cgi/
 
 User-agent: ChatGPT-User
 Allow: /
@@ -28,10 +33,12 @@ Allow: /
 User-agent: PerplexityBot
 Allow: /
 Disallow: /api/
+Disallow: /cdn-cgi/
 
 User-agent: ClaudeBot
 Allow: /
 Disallow: /api/
+Disallow: /cdn-cgi/
 
 User-agent: Applebot-Extended
 Allow: /
