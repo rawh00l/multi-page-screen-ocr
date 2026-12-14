@@ -953,9 +953,13 @@ html[data-theme="light"] .compare-col-highlight {
 
 /* Unobtrusive AdSense Hooks (collapsed visually until AdSense renders inside) */
 .ad-slot-quiet {
+  max-width: 760px;
   margin: 18px auto;
   min-height: 0;
   text-align: center;
+}
+.ad-slot-quiet ins.adsbygoogle[data-ad-status="unfilled"] {
+  display: none !important;
 }
 
 /* Sub-pages shared cards */
