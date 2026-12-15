@@ -1239,7 +1239,7 @@ html[data-theme="light"] .compare-col-highlight {
   font-size: 0.88rem;
 }
 
-/* Auth Modal & Account Pill (Compact Obsidian Fluent UI) */
+/* Auth Popover & Account Flyout (Anchored under Header Sign In / Account Button) */
 .nav-auth-btn {
   display: inline-flex;
   align-items: center;
@@ -1249,56 +1249,54 @@ html[data-theme="light"] .compare-col-highlight {
   position: fixed;
   inset: 0;
   z-index: 120;
-  background: rgba(2, 4, 10, 0.52);
-  backdrop-filter: blur(6px);
+  background: rgba(2, 4, 10, 0.24);
   display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
 }
 .auth-overlay.open {
-  display: flex;
+  display: block;
 }
 .auth-modal {
-  width: min(392px, calc(100vw - 24px));
-  max-height: calc(100vh - 32px);
+  position: fixed;
+  top: 56px;
+  right: 20px;
+  width: min(376px, calc(100vw - 24px));
+  max-height: calc(100vh - 72px);
   overflow-y: auto;
   background: var(--glass);
   border: 1px solid var(--border-strong);
-  border-radius: 18px;
-  padding: 20px 22px;
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.58);
+  border-radius: 16px;
+  padding: 16px 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
   color: var(--text);
-  position: relative;
 }
 .auth-modal-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 12px;
+  gap: 10px;
   margin-bottom: 10px;
 }
 .auth-modal-head h2 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.08rem;
   letter-spacing: -0.015em;
 }
 .auth-sub {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--text-secondary);
-  margin-top: 3px;
-  line-height: 1.4;
+  margin-top: 2px;
+  line-height: 1.35;
 }
 .auth-close {
   background: transparent;
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--text-secondary);
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   flex-shrink: 0;
   cursor: pointer;
-  font-size: 1rem;
+  font-size: 0.95rem;
   line-height: 1;
 }
 .auth-close:hover {
@@ -1307,28 +1305,27 @@ html[data-theme="light"] .compare-col-highlight {
 }
 .auth-perks {
   display: grid;
-  gap: 4px;
-  margin: 0 0 12px;
+  gap: 3px;
+  margin: 0 0 10px;
   padding: 0;
   list-style: none;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--text-secondary);
 }
 .auth-perks li {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 .auth-perks li::before {
   content: "✓";
   color: #38bdf8;
   font-weight: 800;
-  font-size: 0.82rem;
 }
 .auth-tabs {
   display: flex;
   gap: 4px;
-  margin-bottom: 10px;
+  margin-bottom: 9px;
   background: var(--glass-subtle);
   padding: 3px;
   border-radius: 999px;
@@ -1341,7 +1338,7 @@ html[data-theme="light"] .compare-col-highlight {
   color: var(--text-secondary);
   border-radius: 999px;
   padding: 5px 10px;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
   font-family: inherit;
@@ -1362,8 +1359,8 @@ html[data-theme="light"] .compare-col-highlight {
   align-items: center;
   gap: 8px;
   color: var(--text-muted);
-  font-size: 0.74rem;
-  margin: 6px 0 8px;
+  font-size: 0.72rem;
+  margin: 4px 0 8px;
 }
 .auth-divider::before,
 .auth-divider::after {
@@ -1377,40 +1374,80 @@ html[data-theme="light"] .compare-col-highlight {
   background: rgba(128, 138, 156, 0.08);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: 8px 11px;
+  border-radius: 8px;
+  padding: 7px 10px;
   font-family: inherit;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
 }
 .auth-input:focus {
   outline: 2px solid var(--brand);
   outline-offset: -1px;
 }
 .auth-status {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   min-height: 14px;
   color: var(--text-secondary);
 }
-.auth-status.err {
-  color: #f87171;
-}
-.auth-status.ok {
-  color: #34d399;
-}
+.auth-status.err { color: #f87171; }
+.auth-status.ok { color: #34d399; }
 .auth-footer-skip {
   display: flex;
   justify-content: center;
-  margin-top: 10px;
+  margin-top: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--border);
 }
 .account-card-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   background: var(--glass-subtle);
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px 12px;
   margin-bottom: 10px;
 }
+.account-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.account-section {
+  background: var(--glass-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+.account-actions-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.link-subtle {
+  background: transparent;
+  border: none;
+  color: var(--brand);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  font-family: inherit;
+}
+.link-subtle:hover { text-decoration: underline; }
 
 /* Unobtrusive AdSense Hooks (collapsed visually until AdSense renders inside) */
 .ad-slot-quiet {

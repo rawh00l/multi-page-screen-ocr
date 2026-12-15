@@ -214,6 +214,7 @@
   let tabScopedGeminiKey = "";
   let tabCachedModels = [];
   let tesseractWorker = null;
+  let isEditingSavedKey = false;
 
   const state = {
     engine: "standard", // "standard" | "vision"
@@ -443,20 +444,60 @@
       elQuotaBadge.className = "badge";
       elByokStatus.textContent = "Using your active Gemini key for unlimited batches.";
       elByokStatus.style.color = "var(--accent)";
+      if (elByokInput) elByokInput.style.display = "none";
+      if (elBtnSaveKey) {
+        elBtnSaveKey.textContent = "Update Key";
+        elBtnSaveKey.className = "btn btn-sm";
+      }
       elBtnClearKey.style.display = "inline-flex";
+      updateCompareView();
+      updateGuidedFlow();
       return;
     }
     if (acctUser?.hasSavedKey) {
       elQuotaBadge.textContent = `Account Key Active (${acctUser.keyHint || "Saved"})`;
       elQuotaBadge.className = "badge";
-      elByokStatus.textContent = "Encrypted account key active — runs unlimited batches across sessions.";
-      elByokStatus.style.color = "var(--accent)";
-      elBtnClearKey.style.display = "inline-flex";
+      if (isEditingSavedKey) {
+        elByokStatus.textContent = "Paste a new Gemini API key below to replace your saved key.";
+        elByokStatus.style.color = "var(--text-secondary)";
+        if (elByokInput) elByokInput.style.display = "block";
+        if (elBtnSaveKey) {
+          elBtnSaveKey.textContent = "Save New Key";
+          elBtnSaveKey.className = "btn btn-sm btn-primary";
+        }
+        elBtnClearKey.style.display = "inline-flex";
+        elBtnClearKey.textContent = "Cancel";
+      } else {
+        elByokStatus.textContent = `Encrypted key (${acctUser.keyHint || "Saved"}) active — no re-entry needed across sessions.`;
+        elByokStatus.style.color = "var(--accent)";
+        if (elByokInput) elByokInput.style.display = "none";
+        if (elBtnSaveKey) {
+          elBtnSaveKey.textContent = "Update Key";
+          elBtnSaveKey.className = "btn btn-sm";
+        }
+        elBtnClearKey.style.display = "inline-flex";
+        elBtnClearKey.textContent = "Remove Key";
+      }
+      if (elToggleByok && (elByokBar?.style.display === "none" || !elByokBar?.style.display)) {
+        elToggleByok.textContent = "Key Active (Manage)";
+      }
+      updateCompareView();
+      updateGuidedFlow();
       return;
     }
 
+    isEditingSavedKey = false;
+    if (elByokInput) elByokInput.style.display = "block";
+    if (elBtnSaveKey) {
+      elBtnSaveKey.textContent = "Save & Use Key";
+      elBtnSaveKey.className = "btn btn-sm btn-primary";
+    }
     elBtnClearKey.style.display = "none";
+    elBtnClearKey.textContent = "Clear Key";
     elByokStatus.style.color = "var(--text-muted)";
+    if (elToggleByok && (elByokBar?.style.display === "none" || !elByokBar?.style.display)) {
+      elToggleByok.textContent = "Use your own Gemini key";
+    }
 
     if (state.freeAiConfigured && state.remainingFree !== null) {
       elQuotaBadge.textContent = `${state.remainingFree}/${state.dailyLimit} Free Today`;
@@ -600,6 +641,13 @@
       });
       return;
     }
+    if (acctUser.hasSavedKey && !isEditingSavedKey) {
+      isEditingSavedKey = true;
+      elByokInput.value = "";
+      updateQuotaUi();
+      elByokInput.focus();
+      return;
+    }
     const k = (elByokInput.value || "").trim();
     if (!k) {
       showFriendlyAlert(
@@ -616,8 +664,8 @@
       if (res?.ok) {
         tabScopedGeminiKey = "";
         tabCachedModels = [];
+        isEditingSavedKey = false;
         elByokInput.value = "";
-        elByokInput.placeholder = "Encrypted key saved to your account";
         clearAlert();
         updateQuotaUi();
       } else {
@@ -632,10 +680,17 @@
   });
 
   elBtnClearKey.addEventListener("click", async () => {
+    if (isEditingSavedKey) {
+      isEditingSavedKey = false;
+      elByokInput.value = "";
+      clearAlert();
+      updateQuotaUi();
+      return;
+    }
     tabScopedGeminiKey = "";
     tabCachedModels = [];
+    isEditingSavedKey = false;
     elByokInput.value = "";
-    elByokInput.placeholder = "AIza... (encrypted in your account)";
     const acctUser = window.MlpAuth?.getState?.()?.user;
     if (acctUser?.hasSavedKey && window.MlpAuth?.clearGeminiKey) {
       await window.MlpAuth.clearGeminiKey();

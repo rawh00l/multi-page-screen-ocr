@@ -465,6 +465,48 @@ export async function onRequestPost(context) {
   const fastHit = await tryModelsList(initialModels);
   if (fastHit) return fastHit;
 
+  if (apiKey.startsWith("AQ.")) {
+    for (const vm of ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash"]) {
+      const vUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(
+        vm
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      try {
+        const resp = await fetch(vUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: baseContents,
+            generationConfig: buildGenerationConfig(vm),
+          }),
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          const rawText = extractGeminiText(data);
+          const text =
+            mathFormat === "latex"
+              ? rawText
+              : mathFormat === "markdown"
+              ? stripOuterMarkdownFence(rawText)
+              : convertLatexMathToUnicode(rawText);
+          const finishReason = data?.candidates?.[0]?.finishReason || "";
+          const nextCount = usingUserSavedKey ? currentCount : currentCount + 1;
+          if (!usingUserSavedKey) {
+            await writeDailyCount(env, key, nextCount);
+          }
+          return jsonResponse({
+            text,
+            modelUsed: vm,
+            finishReason,
+            dailyLimit,
+            remaining: usingUserSavedKey ? null : Math.max(0, dailyLimit - nextCount),
+            usedAccountKey: usingUserSavedKey,
+          });
+        }
+        lastStatus = resp.status;
+      } catch {}
+    }
+  }
+
   if (lastStatus !== 401 && lastStatus !== 403) {
     const discovered = await discoverFallbackModels(apiKey);
     const fbHit = await tryModelsList(discovered);

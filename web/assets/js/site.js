@@ -96,7 +96,11 @@
       }
       const hidden = byokBar.style.display === "none" || !byokBar.style.display;
       byokBar.style.display = hidden ? "flex" : "none";
-      toggleByokBtn.textContent = hidden ? "Hide custom key" : "Use your own Gemini key";
+      toggleByokBtn.textContent = hidden
+        ? "Hide key panel"
+        : authState.user?.hasSavedKey
+        ? "Key Active (Manage)"
+        : "Use your own Gemini key";
     });
   }
 
@@ -168,9 +172,13 @@
     persistentAuth: true,
     pendingDownloadAsset: "",
     pendingOpenByok: false,
+    isEditingKey: false,
+    isEditingProfile: false,
+    switchingAccount: false,
   };
   let authNavBtn = null;
   let authOverlay = null;
+  let authModalCard = null;
   let gsiScriptLoading = false;
 
   function emitAuthChanged() {
@@ -214,7 +222,7 @@
     authOverlay.setAttribute("aria-labelledby", "authModalTitle");
 
     authOverlay.innerHTML = `
-      <div class="auth-modal">
+      <div class="auth-modal" id="mlpAuthModalCard">
         <div class="auth-modal-head">
           <div>
             <h2 id="authModalTitle">Save &amp; Sync with MLPocr</h2>
@@ -224,10 +232,13 @@
         </div>
 
         <div id="authGuestPane">
-          <ul class="auth-perks">
+          <div id="authBackToAcctWrap" style="display:none;margin-bottom:8px;">
+            <button type="button" id="btnBackToAcct" class="link-subtle">← Back to current account</button>
+          </div>
+          <ul id="authPerksList" class="auth-perks">
             <li>Save your Gemini API key once (AES-GCM encrypted)</li>
             <li>Keep Markdown, Table &amp; LaTeX settings across sessions</li>
-            <li>Sync Web, Windows &amp; Android updates cleanly</li>
+            <li>Manage Web, Windows &amp; Android updates cleanly</li>
           </ul>
 
           <div id="authGoogleWrap" class="auth-google-wrap" style="display:none;"></div>
@@ -262,33 +273,81 @@
 
         <div id="authAccountPane" style="display:none;">
           <div class="account-card-row">
-            <div style="font-weight:700;font-size:0.94rem;" id="acctDisplayName">User</div>
-            <div style="font-size:0.78rem;color:var(--text-muted);" id="acctDisplayEmail"></div>
+            <div class="account-avatar" id="acctAvatarInitials">U</div>
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <div style="font-weight:700;font-size:0.94rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" id="acctDisplayName">User</div>
+                <button type="button" id="btnEditProfileToggle" class="link-subtle">Edit name</button>
+              </div>
+              <div style="font-size:0.76rem;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" id="acctDisplayEmail"></div>
+            </div>
           </div>
 
-          <form id="acctKeyForm" style="display:grid;gap:8px;">
-            <div>
-              <label class="fb-label" for="acctGeminiKey">Saved Gemini API Key (Encrypted)</label>
-              <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:5px;" id="acctKeyHint">
-                Save once so you don't need to re-paste across sessions.
-              </div>
-              <input id="acctGeminiKey" type="password" class="auth-input" autocomplete="off" spellcheck="false" placeholder="AIza... (paste to save or update)" />
+          <form id="acctProfileForm" style="display:none;gap:6px;margin-bottom:8px;" class="account-section">
+            <label class="fb-label" for="acctNameInput" style="margin:0;">Display Name</label>
+            <div style="display:flex;gap:6px;">
+              <input id="acctNameInput" type="text" maxlength="48" class="auth-input" placeholder="Your name" />
+              <button type="submit" class="btn btn-primary btn-sm">Save</button>
+              <button type="button" id="btnCancelProfileEdit" class="btn btn-sm">Cancel</button>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="submit" class="btn btn-primary btn-sm" id="acctSaveKeyBtn">Save Key &amp; Sync</button>
+          </form>
+
+          <form id="acctKeyForm" class="account-section" style="display:grid;gap:7px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <span style="font-size:0.8rem;font-weight:700;">Gemini API Key</span>
+              <span id="acctKeyBadge" style="font-size:0.74rem;color:var(--accent);"></span>
+            </div>
+            <div style="font-size:0.75rem;color:var(--text-muted);" id="acctKeyHint">
+              Save once so you don't need to re-paste across sessions.
+            </div>
+            <div id="acctKeyInputWrap">
+              <input id="acctGeminiKey" type="password" class="auth-input" autocomplete="off" spellcheck="false" placeholder="AIza... or AQ... (encrypted)" />
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="submit" class="btn btn-primary btn-sm" id="acctSaveKeyBtn">Save Key</button>
+              <button type="button" class="btn btn-sm" id="acctCancelEditKeyBtn" style="display:none;">Cancel</button>
               <button type="button" class="btn btn-sm btn-danger-outline" id="acctClearKeyBtn" style="display:none;">Remove Key</button>
             </div>
             <div id="acctStatus" class="auth-status"></div>
           </form>
 
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);gap:10px;">
-            <span style="font-size:0.75rem;color:var(--text-muted);">Encrypted key storage</span>
-            <button type="button" id="btnAuthLogout" class="btn btn-sm">Log Out</button>
+          <details class="account-section" style="padding:8px 12px;">
+            <summary style="cursor:pointer;font-size:0.8rem;font-weight:700;list-style:none;display:flex;justify-content:space-between;align-items:center;">
+              <span>Manage Preferences &amp; Sync</span>
+              <span style="color:var(--text-muted);font-size:0.75rem;">▾</span>
+            </summary>
+            <form id="acctPrefsForm" style="display:grid;gap:7px;margin-top:8px;">
+              <div>
+                <label class="fb-label" for="acctPrefFormat">Default Output Format</label>
+                <select id="acctPrefFormat" class="auth-input" style="padding:5px 8px;">
+                  <option value="unicode">Normal Text</option>
+                  <option value="markdown">Markdown (.md)</option>
+                  <option value="table">Table (Excel/CSV)</option>
+                  <option value="latex">LaTeX Math</option>
+                </select>
+              </div>
+              <label style="font-size:0.78rem;display:flex;gap:6px;align-items:center;cursor:pointer;">
+                <input type="checkbox" id="acctPrefBoost" /> Boost faded ink
+              </label>
+              <label style="font-size:0.78rem;display:flex;gap:6px;align-items:center;cursor:pointer;">
+                <input type="checkbox" id="acctPrefUpscale" /> 2x Upscale (Print)
+              </label>
+              <label style="font-size:0.78rem;display:flex;gap:6px;align-items:center;cursor:pointer;">
+                <input type="checkbox" id="acctPrefLabels" /> Include filenames
+              </label>
+              <button type="submit" class="btn btn-primary btn-sm">Save Preferences</button>
+            </form>
+          </details>
+
+          <div class="account-actions-footer">
+            <button type="button" id="btnAddSwitchAccount" class="btn btn-sm">+ Add / Switch Account</button>
+            <button type="button" id="btnAuthLogout" class="btn btn-sm btn-danger-outline">Log Out</button>
           </div>
         </div>
       </div>
     `;
     document.body.appendChild(authOverlay);
+    authModalCard = document.getElementById("mlpAuthModalCard");
 
     let activeAuthTab = "signup";
     const closeBtn = document.getElementById("btnCloseAuthModal");
@@ -301,8 +360,81 @@
     const statusEl = document.getElementById("authFormStatus");
     const acctKeyForm = document.getElementById("acctKeyForm");
     const acctClearBtn = document.getElementById("acctClearKeyBtn");
+    const acctCancelEditKeyBtn = document.getElementById("acctCancelEditKeyBtn");
     const acctStatusEl = document.getElementById("acctStatus");
+    const acctProfileForm = document.getElementById("acctProfileForm");
+    const btnEditProfileToggle = document.getElementById("btnEditProfileToggle");
+    const btnCancelProfileEdit = document.getElementById("btnCancelProfileEdit");
+    const acctPrefsForm = document.getElementById("acctPrefsForm");
+    const btnAddSwitchAccount = document.getElementById("btnAddSwitchAccount");
+    const btnBackToAcct = document.getElementById("btnBackToAcct");
     const logoutBtn = document.getElementById("btnAuthLogout");
+
+    btnEditProfileToggle.addEventListener("click", () => {
+      authState.isEditingProfile = !authState.isEditingProfile;
+      if (authState.isEditingProfile && authState.user) {
+        document.getElementById("acctNameInput").value = authState.user.name || "";
+      }
+      renderAuthModalView();
+    });
+    btnCancelProfileEdit.addEventListener("click", () => {
+      authState.isEditingProfile = false;
+      renderAuthModalView();
+    });
+    acctProfileForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const newName = document.getElementById("acctNameInput").value.trim();
+      if (!newName) return;
+      try {
+        const res = await fetch("/api/account", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: newName }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          authState.user = data.user;
+          authState.isEditingProfile = false;
+          syncNavAuthLabel();
+          renderAuthModalView();
+          emitAuthChanged();
+          acctStatusEl.className = "auth-status ok";
+          acctStatusEl.textContent = "Display name updated!";
+        }
+      } catch {}
+    });
+
+    acctPrefsForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const prefs = {
+        outputFormat: document.getElementById("acctPrefFormat").value,
+        boostInk: document.getElementById("acctPrefBoost").checked,
+        upscale: document.getElementById("acctPrefUpscale").checked,
+        pageLabels: document.getElementById("acctPrefLabels").checked,
+      };
+      const updated = await window.MlpAuth.savePrefs(prefs);
+      if (updated) {
+        acctStatusEl.className = "auth-status ok";
+        acctStatusEl.textContent = "Preferences synced across sessions!";
+      }
+    });
+
+    acctCancelEditKeyBtn.addEventListener("click", () => {
+      authState.isEditingKey = false;
+      document.getElementById("acctGeminiKey").value = "";
+      acctStatusEl.textContent = "";
+      renderAuthModalView();
+    });
+
+    btnAddSwitchAccount.addEventListener("click", () => {
+      authState.switchingAccount = true;
+      setTab("login");
+      renderAuthModalView();
+    });
+    btnBackToAcct.addEventListener("click", () => {
+      authState.switchingAccount = false;
+      renderAuthModalView();
+    });
 
     function setTab(mode) {
       activeAuthTab = mode === "login" ? "login" : "signup";
@@ -357,10 +489,16 @@
 
     acctKeyForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (authState.user?.hasSavedKey && !authState.isEditingKey) {
+        authState.isEditingKey = true;
+        renderAuthModalView();
+        document.getElementById("acctGeminiKey")?.focus();
+        return;
+      }
       const rawKey = document.getElementById("acctGeminiKey").value.trim();
       if (!rawKey) {
         acctStatusEl.className = "auth-status err";
-        acctStatusEl.textContent = "Paste your Gemini key (AIza...) first, or click Remove Saved Key.";
+        acctStatusEl.textContent = "Paste your Gemini API key first.";
         return;
       }
       acctStatusEl.className = "auth-status";
@@ -378,12 +516,13 @@
           return;
         }
         document.getElementById("acctGeminiKey").value = "";
+        authState.isEditingKey = false;
         authState.user = data.user;
         renderAuthModalView();
         syncNavAuthLabel();
         emitAuthChanged();
         acctStatusEl.className = "auth-status ok";
-        acctStatusEl.textContent = "Saved! Your AI Vision batches will now use this key automatically.";
+        acctStatusEl.textContent = "Updated & synced encrypted key!";
       } catch {
         acctStatusEl.className = "auth-status err";
         acctStatusEl.textContent = "Network error while saving key.";
@@ -401,12 +540,13 @@
         });
         const data = await res.json();
         if (res.ok && data.ok) {
+          authState.isEditingKey = false;
           authState.user = data.user;
           renderAuthModalView();
           syncNavAuthLabel();
           emitAuthChanged();
           acctStatusEl.className = "auth-status ok";
-          acctStatusEl.textContent = "Saved Gemini key removed from your account.";
+          acctStatusEl.textContent = "Saved Gemini key removed.";
         }
       } catch {}
     });
@@ -420,6 +560,9 @@
         });
       } catch {}
       authState.user = null;
+      authState.isEditingKey = false;
+      authState.isEditingProfile = false;
+      authState.switchingAccount = false;
       syncNavAuthLabel();
       emitAuthChanged();
       closeAuthModal();
@@ -432,8 +575,28 @@
     window.location.href = `/api/download?asset=${encodeURIComponent(clean)}${guestParam}`;
   }
 
+  function positionAuthFlyout(anchorEl) {
+    if (!authModalCard) return;
+    const ref = anchorEl && typeof anchorEl.getBoundingClientRect === "function" ? anchorEl : authNavBtn;
+    if (!ref || window.innerWidth < 440) {
+      authModalCard.style.top = "56px";
+      authModalCard.style.right = "12px";
+      authModalCard.style.left = "12px";
+      return;
+    }
+    const r = ref.getBoundingClientRect();
+    const topPos = Math.max(10, Math.min(window.innerHeight - 260, Math.round(r.bottom + 8)));
+    const rightPos = Math.max(12, Math.round(window.innerWidth - r.right));
+    authModalCard.style.left = "auto";
+    authModalCard.style.top = `${topPos}px`;
+    authModalCard.style.right = `${rightPos}px`;
+  }
+
   function onAuthSuccess(user) {
     authState.user = user || null;
+    authState.isEditingKey = false;
+    authState.isEditingProfile = false;
+    authState.switchingAccount = false;
     syncNavAuthLabel();
     emitAuthChanged();
     const pending = authState.pendingDownloadAsset;
@@ -448,9 +611,8 @@
     if (openByok) {
       closeAuthModal();
       if (byokBar) byokBar.style.display = "flex";
-      if (toggleByokBtn) toggleByokBtn.textContent = "Hide custom key";
-      const inp = document.getElementById("inputTabKey");
-      if (inp) inp.focus();
+      if (toggleByokBtn) toggleByokBtn.textContent = user?.hasSavedKey ? "Hide key panel" : "Hide custom key";
+      if (!user?.hasSavedKey) document.getElementById("inputTabKey")?.focus();
       return;
     }
     renderAuthModalView();
@@ -533,6 +695,8 @@
     const acctPane = document.getElementById("authAccountPane");
     const titleEl = document.getElementById("authModalTitle");
     const skipBtn = document.getElementById("btnAuthSkipGuest");
+    const backWrap = document.getElementById("authBackToAcctWrap");
+    const perksList = document.getElementById("authPerksList");
     if (skipBtn) {
       skipBtn.textContent = authState.pendingDownloadAsset
         ? "Skip Login & Download as Guest →"
@@ -545,28 +709,80 @@
       };
     }
 
-    if (authState.user) {
+    if (authState.user && !authState.switchingAccount) {
       if (titleEl) titleEl.textContent = "Your Account & Sync";
       guestPane.style.display = "none";
       acctPane.style.display = "block";
-      document.getElementById("acctDisplayName").textContent = authState.user.name || "MLPocr User";
+      const uName = authState.user.name || "MLPocr User";
+      document.getElementById("acctDisplayName").textContent = uName;
       document.getElementById("acctDisplayEmail").textContent =
-        `${authState.user.email} • ${authState.user.provider === "google" ? "Google Account" : "Email Account"}`;
+        `${authState.user.email} • ${authState.user.provider === "google" ? "Google" : "Email"}`;
+      const avatarEl = document.getElementById("acctAvatarInitials");
+      if (avatarEl) {
+        avatarEl.textContent = uName
+          .split(/\s+/)
+          .map((w) => w[0] || "")
+          .join("")
+          .slice(0, 2)
+          .toUpperCase() || "U";
+      }
+
+      document.getElementById("acctProfileForm").style.display = authState.isEditingProfile ? "grid" : "none";
+
+      const badgeEl = document.getElementById("acctKeyBadge");
       const hintEl = document.getElementById("acctKeyHint");
+      const inputWrap = document.getElementById("acctKeyInputWrap");
+      const saveKeyBtn = document.getElementById("acctSaveKeyBtn");
+      const cancelKeyBtn = document.getElementById("acctCancelEditKeyBtn");
       const clearBtn = document.getElementById("acctClearKeyBtn");
-      if (authState.user.hasSavedKey) {
-        hintEl.textContent = `Active saved key (${authState.user.keyHint || "AIza...saved"}) — used automatically when running AI Vision.`;
+
+      if (authState.user.hasSavedKey && !authState.isEditingKey) {
+        if (badgeEl) badgeEl.textContent = `Active (${authState.user.keyHint || "Saved"})`;
+        hintEl.textContent = "Encrypted key saved — used automatically in AI Vision.";
+        inputWrap.style.display = "none";
+        saveKeyBtn.textContent = "Update Key";
+        saveKeyBtn.className = "btn btn-sm";
+        cancelKeyBtn.style.display = "none";
         clearBtn.style.display = "inline-flex";
-      } else {
-        hintEl.textContent = "Save once so you don't need to re-paste across sessions.";
+      } else if (authState.user.hasSavedKey && authState.isEditingKey) {
+        if (badgeEl) badgeEl.textContent = `Editing (${authState.user.keyHint || "Saved"})`;
+        hintEl.textContent = "Paste a new Gemini API key to replace the saved key.";
+        inputWrap.style.display = "block";
+        saveKeyBtn.textContent = "Save New Key";
+        saveKeyBtn.className = "btn btn-primary btn-sm";
+        cancelKeyBtn.style.display = "inline-flex";
         clearBtn.style.display = "none";
+      } else {
+        if (badgeEl) badgeEl.textContent = "Not set";
+        hintEl.textContent = "Save once so you never need to re-paste across sessions.";
+        inputWrap.style.display = "block";
+        saveKeyBtn.textContent = "Save Key & Sync";
+        saveKeyBtn.className = "btn btn-primary btn-sm";
+        cancelKeyBtn.style.display = "none";
+        clearBtn.style.display = "none";
+      }
+
+      if (authState.user.prefs) {
+        const pf = document.getElementById("acctPrefFormat");
+        const pb = document.getElementById("acctPrefBoost");
+        const pu = document.getElementById("acctPrefUpscale");
+        const pl = document.getElementById("acctPrefLabels");
+        if (pf) pf.value = authState.user.prefs.outputFormat || "unicode";
+        if (pb) pb.checked = authState.user.prefs.boostInk !== false;
+        if (pu) pu.checked = authState.user.prefs.upscale !== false;
+        if (pl) pl.checked = Boolean(authState.user.prefs.pageLabels);
       }
     } else {
       if (titleEl) {
-        titleEl.textContent = authState.pendingDownloadAsset
+        titleEl.textContent = authState.switchingAccount
+          ? "Add / Switch Account"
+          : authState.pendingDownloadAsset
           ? "Download MLPocr App"
           : "Save & Sync with MLPocr";
       }
+      if (backWrap) backWrap.style.display = authState.switchingAccount ? "block" : "none";
+      if (perksList) perksList.style.display = authState.switchingAccount ? "none" : "grid";
+      if (skipBtn?.parentElement) skipBtn.parentElement.style.display = authState.switchingAccount ? "none" : "flex";
       guestPane.style.display = "block";
       acctPane.style.display = "none";
       renderGoogleSignInButton();
@@ -581,10 +797,11 @@
     if (opts.pendingOpenByok) {
       authState.pendingOpenByok = true;
     }
+    authState.switchingAccount = false;
     const subEl = document.getElementById("authGateSub");
     if (subEl) {
       if (authState.user) {
-        subEl.textContent = "Manage your encrypted Gemini key & synced settings.";
+        subEl.textContent = "Manage profile, Gemini key & synced preferences.";
       } else if (opts.gateMessage) {
         subEl.textContent = opts.gateMessage;
       } else {
@@ -593,14 +810,22 @@
     }
     renderAuthModalView();
     authOverlay.classList.add("open");
+    positionAuthFlyout(opts.anchorEl || authNavBtn);
   }
 
   function closeAuthModal() {
     if (authOverlay) authOverlay.classList.remove("open");
     authState.pendingDownloadAsset = "";
     authState.pendingOpenByok = false;
+    authState.isEditingKey = false;
+    authState.isEditingProfile = false;
+    authState.switchingAccount = false;
     try { localStorage.setItem("mlpocr_welcome_seen_v1", "1"); } catch {}
   }
+
+  window.addEventListener("resize", () => {
+    if (authOverlay?.classList.contains("open")) positionAuthFlyout(authNavBtn);
+  });
 
   document.addEventListener("click", (e) => {
     const trigger = e.target.closest("[data-download-asset], a[href*='/api/download']");
