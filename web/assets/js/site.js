@@ -208,78 +208,72 @@
       <div class="auth-modal">
         <div class="auth-modal-head">
           <div>
-            <h2 id="authModalTitle">MLPocr Account</h2>
-            <div style="font-size:0.82rem;color:var(--text-muted);margin-top:2px;">Free account to install apps &amp; optionally save your API key</div>
+            <h2 id="authModalTitle">Save &amp; Sync with MLPocr</h2>
+            <div id="authGateSub" class="auth-sub">Optional free account — skip anytime.</div>
           </div>
           <button type="button" class="auth-close" id="btnCloseAuthModal" aria-label="Close">×</button>
         </div>
 
-        <div id="authGateBanner" class="auth-banner" style="display:none;"></div>
-        <div id="authPersistWarn" class="auth-banner" style="display:none;border-color:#f59e0b;color:#f59e0b;"></div>
-
         <div id="authGuestPane">
-          <div id="authBenefitsBox" class="auth-banner" style="margin-bottom:12px;">
-            <strong style="display:block;color:var(--text);margin-bottom:5px;">Why create a free account? (100% Optional)</strong>
-            <ul style="margin:0 0 0 18px;padding:0;display:grid;gap:3px;font-size:0.8rem;">
-              <li><strong>Save your Gemini API Key once:</strong> AES-GCM encrypted so you never re-paste across sessions.</li>
-              <li><strong>Sync your OCR setup:</strong> Keep Markdown (<code>.md</code>), Table, LaTeX &amp; ink preferences saved.</li>
-              <li><strong>All-in-One Access:</strong> Manage Web, Windows &amp; Android updates cleanly in one place.</li>
-            </ul>
-          </div>
+          <ul class="auth-perks">
+            <li>Save your Gemini API key once (AES-GCM encrypted)</li>
+            <li>Keep Markdown, Table &amp; LaTeX settings across sessions</li>
+            <li>Sync Web, Windows &amp; Android updates cleanly</li>
+          </ul>
 
-          <div id="authGoogleWrap" class="auth-google-wrap"></div>
-          <div class="auth-divider">or continue with email</div>
+          <div id="authGoogleWrap" class="auth-google-wrap" style="display:none;"></div>
+          <div id="authOrDivider" class="auth-divider" style="display:none;">or email</div>
 
           <div class="auth-tabs" role="tablist">
             <button type="button" class="auth-tab active" id="tabAuthSignup" data-auth-tab="signup">Create Account</button>
             <button type="button" class="auth-tab" id="tabAuthLogin" data-auth-tab="login">Log In</button>
           </div>
 
-          <form id="authEmailForm" style="display:grid;gap:10px;">
+          <form id="authEmailForm" style="display:grid;gap:8px;">
             <div id="authNameWrap">
-              <label class="fb-label" for="authInputName">Name (optional)</label>
-              <input id="authInputName" type="text" maxlength="48" class="feedback-field" placeholder="Rahul" autocomplete="name" />
+              <label class="sr-only" for="authInputName">Name (optional)</label>
+              <input id="authInputName" type="text" maxlength="48" class="auth-input" placeholder="Name (optional)" autocomplete="name" />
             </div>
             <div>
-              <label class="fb-label" for="authInputEmail">Email</label>
-              <input id="authInputEmail" type="email" maxlength="120" required class="feedback-field" placeholder="you@example.com" autocomplete="email" />
+              <label class="sr-only" for="authInputEmail">Email</label>
+              <input id="authInputEmail" type="email" maxlength="120" required class="auth-input" placeholder="Email address" autocomplete="email" />
             </div>
             <div>
-              <label class="fb-label" for="authInputPassword">Password</label>
-              <input id="authInputPassword" type="password" minlength="6" maxlength="128" required class="feedback-field" placeholder="Minimum 6 characters" autocomplete="current-password" />
+              <label class="sr-only" for="authInputPassword">Password</label>
+              <input id="authInputPassword" type="password" minlength="6" maxlength="128" required class="auth-input" placeholder="Password (min 6 chars)" autocomplete="new-password" />
             </div>
             <div id="authFormStatus" class="auth-status"></div>
-            <button id="authSubmitBtn" type="submit" class="btn btn-primary">Create Free Account</button>
+            <button id="authSubmitBtn" type="submit" class="btn btn-primary btn-sm" style="width:100%;">Create Free Account</button>
           </form>
 
-          <div style="display:flex;justify-content:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+          <div class="auth-footer-skip">
             <button type="button" id="btnAuthSkipGuest" class="btn btn-sm btn-quiet">Continue Without Login</button>
           </div>
         </div>
 
         <div id="authAccountPane" style="display:none;">
           <div class="account-card-row">
-            <div style="font-weight:700;font-size:0.98rem;" id="acctDisplayName">User</div>
-            <div style="font-size:0.82rem;color:var(--text-muted);" id="acctDisplayEmail"></div>
+            <div style="font-weight:700;font-size:0.94rem;" id="acctDisplayName">User</div>
+            <div style="font-size:0.78rem;color:var(--text-muted);" id="acctDisplayEmail"></div>
           </div>
 
-          <form id="acctKeyForm" style="display:grid;gap:10px;">
+          <form id="acctKeyForm" style="display:grid;gap:8px;">
             <div>
-              <label class="fb-label" for="acctGeminiKey">Saved Personal Gemini API Key (Encrypted, Optional)</label>
-              <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:6px;" id="acctKeyHint">
-                No personal key saved yet — save once so you don't need to re-paste across sessions.
+              <label class="fb-label" for="acctGeminiKey">Saved Gemini API Key (Encrypted)</label>
+              <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:5px;" id="acctKeyHint">
+                Save once so you don't need to re-paste across sessions.
               </div>
-              <input id="acctGeminiKey" type="password" class="feedback-field" autocomplete="off" spellcheck="false" placeholder="AIza... (paste to save or update)" />
+              <input id="acctGeminiKey" type="password" class="auth-input" autocomplete="off" spellcheck="false" placeholder="AIza... (paste to save or update)" />
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="submit" class="btn btn-primary btn-sm" id="acctSaveKeyBtn">Save Key &amp; Sync</button>
-              <button type="button" class="btn btn-sm btn-danger-outline" id="acctClearKeyBtn" style="display:none;">Remove Saved Key</button>
+              <button type="button" class="btn btn-sm btn-danger-outline" id="acctClearKeyBtn" style="display:none;">Remove Key</button>
             </div>
             <div id="acctStatus" class="auth-status"></div>
           </form>
 
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:12px;border-top:1px solid var(--border);gap:10px;">
-            <span style="font-size:0.78rem;color:var(--text-muted);">Encrypted on server for your account</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);gap:10px;">
+            <span style="font-size:0.75rem;color:var(--text-muted);">Encrypted key storage</span>
             <button type="button" id="btnAuthLogout" class="btn btn-sm">Log Out</button>
           </div>
         </div>
@@ -445,19 +439,19 @@
 
   function renderGoogleSignInButton() {
     const wrap = document.getElementById("authGoogleWrap");
+    const orDiv = document.getElementById("authOrDivider");
     if (!wrap) return;
     wrap.innerHTML = "";
     if (!authState.googleClientId) {
-      const note = document.createElement("div");
-      note.style.cssText =
-        "font-size:0.8rem;color:var(--text-muted);text-align:center;padding:8px 10px;border:1px dashed var(--border);border-radius:10px;";
-      note.textContent = "Google Sign-In activates once Client ID is added • Quick email signup works below";
-      wrap.appendChild(note);
+      wrap.style.display = "none";
+      if (orDiv) orDiv.style.display = "none";
       return;
     }
+    wrap.style.display = "flex";
+    if (orDiv) orDiv.style.display = "flex";
 
     const slot = document.createElement("div");
-    slot.style.cssText = "display:flex;justify-content:center;min-height:42px;";
+    slot.style.cssText = "display:flex;justify-content:center;min-height:40px;";
     wrap.appendChild(slot);
 
     const mountGsi = () => {
@@ -497,7 +491,7 @@
         theme: document.documentElement.getAttribute("data-theme") === "light" ? "outline" : "filled_black",
         size: "large",
         shape: "pill",
-        width: 360,
+        width: 344,
         text: "continue_with",
       });
       return true;
@@ -518,16 +512,8 @@
     ensureAuthModalDom();
     const guestPane = document.getElementById("authGuestPane");
     const acctPane = document.getElementById("authAccountPane");
-    const persistWarn = document.getElementById("authPersistWarn");
+    const titleEl = document.getElementById("authModalTitle");
     const skipBtn = document.getElementById("btnAuthSkipGuest");
-    if (persistWarn) {
-      if (!authState.persistentAuth) {
-        persistWarn.style.display = "block";
-        persistWarn.textContent = "Note: Bind RATE_LIMIT_KV in Cloudflare Pages for permanent cross-session account storage.";
-      } else {
-        persistWarn.style.display = "none";
-      }
-    }
     if (skipBtn) {
       skipBtn.textContent = authState.pendingDownloadAsset
         ? "Skip Login & Download as Guest →"
@@ -541,6 +527,7 @@
     }
 
     if (authState.user) {
+      if (titleEl) titleEl.textContent = "Your Account & Sync";
       guestPane.style.display = "none";
       acctPane.style.display = "block";
       document.getElementById("acctDisplayName").textContent = authState.user.name || "MLPocr User";
@@ -552,10 +539,15 @@
         hintEl.textContent = `Active saved key (${authState.user.keyHint || "AIza...saved"}) — used automatically when running AI Vision.`;
         clearBtn.style.display = "inline-flex";
       } else {
-        hintEl.textContent = "No personal key saved yet — save once so you don't need to re-paste across sessions.";
+        hintEl.textContent = "Save once so you don't need to re-paste across sessions.";
         clearBtn.style.display = "none";
       }
     } else {
+      if (titleEl) {
+        titleEl.textContent = authState.pendingDownloadAsset
+          ? "Download MLPocr App"
+          : "Save & Sync with MLPocr";
+      }
       guestPane.style.display = "block";
       acctPane.style.display = "none";
       renderGoogleSignInButton();
@@ -567,13 +559,14 @@
     if (opts.pendingAsset) {
       authState.pendingDownloadAsset = opts.pendingAsset;
     }
-    const banner = document.getElementById("authGateBanner");
-    if (banner) {
-      if (opts.gateMessage) {
-        banner.style.display = "block";
-        banner.textContent = opts.gateMessage;
+    const subEl = document.getElementById("authGateSub");
+    if (subEl) {
+      if (authState.user) {
+        subEl.textContent = "Manage your encrypted Gemini key & synced settings.";
+      } else if (opts.gateMessage) {
+        subEl.textContent = opts.gateMessage;
       } else {
-        banner.style.display = "none";
+        subEl.textContent = "Optional free account — Web OCR stays open without login.";
       }
     }
     renderAuthModalView();
