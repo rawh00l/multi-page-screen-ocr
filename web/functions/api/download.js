@@ -1,8 +1,8 @@
 /**
  * Cloudflare Pages Function: /api/download
  *
- * Gates native desktop/Android installer downloads behind authenticated user accounts
- * while leaving Web OCR accessible without login.
+ * Prompts visitors with optional login benefits before downloading native apps,
+ * while permitting explicit guest downloads (`?guest=1`).
  */
 
 import { jsonResponse, readAuthenticatedUser } from "./auth.js";
@@ -21,30 +21,32 @@ export async function onRequestGet(context) {
   const reqUrl = new URL(request.url);
   const asset = String(reqUrl.searchParams.get("asset") || "win").trim().toLowerCase();
   const targetUrl = DOWNLOAD_TARGETS[asset] || DOWNLOAD_TARGETS.win;
+  const allowGuest = reqUrl.searchParams.get("guest") === "1";
   const wantsJson =
     reqUrl.searchParams.get("format") === "json" ||
     (request.headers.get("Accept") || "").includes("application/json");
 
   const user = await readAuthenticatedUser(request, env);
-  if (!user) {
+  if (!user && !allowGuest) {
     if (wantsJson) {
       return jsonResponse(
         {
           ok: false,
-          code: "AUTH_REQUIRED",
-          error: "Please create a free account or sign in (Google or Email) to download MLPocr apps.",
+          code: "AUTH_PROMPT",
+          guestUrl: `/api/download?asset=${encodeURIComponent(asset)}&guest=1`,
+          error: "Optional sign-in available, or download directly as Guest with ?guest=1.",
         },
         401
       );
     }
     return Response.redirect(
-      `${reqUrl.origin}/?auth=required&asset=${encodeURIComponent(asset)}#downloads`,
+      `${reqUrl.origin}/?auth=prompt&asset=${encodeURIComponent(asset)}#downloads`,
       302
     );
   }
 
   if (wantsJson) {
-    return jsonResponse({ ok: true, asset, url: targetUrl });
+    return jsonResponse({ ok: true, asset, guest: !user, url: targetUrl });
   }
   return Response.redirect(targetUrl, 302);
 }

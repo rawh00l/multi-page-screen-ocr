@@ -218,6 +218,15 @@
         <div id="authPersistWarn" class="auth-banner" style="display:none;border-color:#f59e0b;color:#f59e0b;"></div>
 
         <div id="authGuestPane">
+          <div id="authBenefitsBox" class="auth-banner" style="margin-bottom:12px;">
+            <strong style="display:block;color:var(--text);margin-bottom:5px;">Why create a free account? (100% Optional)</strong>
+            <ul style="margin:0 0 0 18px;padding:0;display:grid;gap:3px;font-size:0.8rem;">
+              <li><strong>Save your Gemini API Key once:</strong> AES-GCM encrypted so you never re-paste across sessions.</li>
+              <li><strong>Sync your OCR setup:</strong> Keep Markdown (<code>.md</code>), Table, LaTeX &amp; ink preferences saved.</li>
+              <li><strong>All-in-One Access:</strong> Manage Web, Windows &amp; Android updates cleanly in one place.</li>
+            </ul>
+          </div>
+
           <div id="authGoogleWrap" class="auth-google-wrap"></div>
           <div class="auth-divider">or continue with email</div>
 
@@ -242,6 +251,10 @@
             <div id="authFormStatus" class="auth-status"></div>
             <button id="authSubmitBtn" type="submit" class="btn btn-primary">Create Free Account</button>
           </form>
+
+          <div style="display:flex;justify-content:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+            <button type="button" id="btnAuthSkipGuest" class="btn btn-sm btn-quiet">Continue Without Login</button>
+          </div>
         </div>
 
         <div id="authAccountPane" style="display:none;">
@@ -410,9 +423,10 @@
     });
   }
 
-  function triggerAuthenticatedDownload(asset) {
+  function triggerAuthenticatedDownload(asset, asGuest = false) {
     const clean = String(asset || "win").trim().toLowerCase();
-    window.location.href = `/api/download?asset=${encodeURIComponent(clean)}`;
+    const guestParam = asGuest ? "&guest=1" : "";
+    window.location.href = `/api/download?asset=${encodeURIComponent(clean)}${guestParam}`;
   }
 
   function onAuthSuccess(user) {
@@ -505,6 +519,7 @@
     const guestPane = document.getElementById("authGuestPane");
     const acctPane = document.getElementById("authAccountPane");
     const persistWarn = document.getElementById("authPersistWarn");
+    const skipBtn = document.getElementById("btnAuthSkipGuest");
     if (persistWarn) {
       if (!authState.persistentAuth) {
         persistWarn.style.display = "block";
@@ -512,6 +527,17 @@
       } else {
         persistWarn.style.display = "none";
       }
+    }
+    if (skipBtn) {
+      skipBtn.textContent = authState.pendingDownloadAsset
+        ? "Skip Login & Download as Guest →"
+        : "Continue Without Login";
+      skipBtn.onclick = () => {
+        try { localStorage.setItem("mlpocr_welcome_seen_v1", "1"); } catch {}
+        const pending = authState.pendingDownloadAsset;
+        closeAuthModal();
+        if (pending) triggerAuthenticatedDownload(pending, true);
+      };
     }
 
     if (authState.user) {
@@ -557,6 +583,7 @@
   function closeAuthModal() {
     if (authOverlay) authOverlay.classList.remove("open");
     authState.pendingDownloadAsset = "";
+    try { localStorage.setItem("mlpocr_welcome_seen_v1", "1"); } catch {}
   }
 
   document.addEventListener("click", (e) => {
@@ -575,7 +602,7 @@
       openAuthModal({
         pendingAsset: asset || "win",
         gateMessage:
-          "Sign in or create a free account (Google or Email) to download MLPocr Windows & Android apps. Online Web OCR remains free with zero login required.",
+          "Want your API key, updates & OCR preferences synced? Sign in quickly with Google or Email below — or click 'Skip Login & Download as Guest' anytime.",
       });
     }
   });
@@ -596,12 +623,27 @@
 
     try {
       const sp = new URLSearchParams(window.location.search || "");
-      if (sp.get("auth") === "required" && !authState.user) {
+      const authParam = sp.get("auth");
+      if ((authParam === "required" || authParam === "prompt") && !authState.user) {
         openAuthModal({
           pendingAsset: sp.get("asset") || "win",
           gateMessage:
-            "Sign in or create a free account to download MLPocr Windows & Android installers.",
+            "Sign in with Google or Email to sync your API key & settings — or click Skip Login & Download as Guest below.",
         });
+        return;
+      }
+      const path = (window.location.pathname || "/").replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+      const isToolPage = ["/", "/image-to-text", "/handwriting-to-text", "/pdf-text-extractor", "/screenshot-ocr"].includes(path);
+      const alreadySeen = localStorage.getItem("mlpocr_welcome_seen_v1") === "1";
+      if (!authState.user && isToolPage && !alreadySeen) {
+        setTimeout(() => {
+          if (!authState.user && !authOverlay?.classList.contains("open")) {
+            openAuthModal({
+              gateMessage:
+                "Welcome to MLPocr! Web OCR works immediately with zero login — or create a free account below to sync your Gemini key & preferences.",
+            });
+          }
+        }, 1200);
       }
     } catch {}
   }
