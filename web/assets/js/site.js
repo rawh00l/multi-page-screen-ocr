@@ -81,11 +81,19 @@
     });
   });
 
-  // Optional Tab Key drawer toggle
+  // Optional Tab Key drawer toggle (Sign-In Linked for BYOK Power Users)
   const toggleByokBtn = document.getElementById("btnToggleByokDrawer");
   const byokBar = document.getElementById("byokBar");
   if (toggleByokBtn && byokBar) {
     toggleByokBtn.addEventListener("click", () => {
+      if (!authState.user) {
+        openAuthModal({
+          pendingOpenByok: true,
+          gateMessage:
+            "Sign in with Google or Email (3 sec) to use & save your own Gemini API key across sessions.",
+        });
+        return;
+      }
       const hidden = byokBar.style.display === "none" || !byokBar.style.display;
       byokBar.style.display = hidden ? "flex" : "none";
       toggleByokBtn.textContent = hidden ? "Hide custom key" : "Use your own Gemini key";
@@ -159,6 +167,7 @@
     googleClientId: "",
     persistentAuth: true,
     pendingDownloadAsset: "",
+    pendingOpenByok: false,
   };
   let authNavBtn = null;
   let authOverlay = null;
@@ -428,10 +437,20 @@
     syncNavAuthLabel();
     emitAuthChanged();
     const pending = authState.pendingDownloadAsset;
+    const openByok = authState.pendingOpenByok;
     authState.pendingDownloadAsset = "";
+    authState.pendingOpenByok = false;
     if (pending) {
       closeAuthModal();
       triggerAuthenticatedDownload(pending);
+      return;
+    }
+    if (openByok) {
+      closeAuthModal();
+      if (byokBar) byokBar.style.display = "flex";
+      if (toggleByokBtn) toggleByokBtn.textContent = "Hide custom key";
+      const inp = document.getElementById("inputTabKey");
+      if (inp) inp.focus();
       return;
     }
     renderAuthModalView();
@@ -559,6 +578,9 @@
     if (opts.pendingAsset) {
       authState.pendingDownloadAsset = opts.pendingAsset;
     }
+    if (opts.pendingOpenByok) {
+      authState.pendingOpenByok = true;
+    }
     const subEl = document.getElementById("authGateSub");
     if (subEl) {
       if (authState.user) {
@@ -576,6 +598,7 @@
   function closeAuthModal() {
     if (authOverlay) authOverlay.classList.remove("open");
     authState.pendingDownloadAsset = "";
+    authState.pendingOpenByok = false;
     try { localStorage.setItem("mlpocr_welcome_seen_v1", "1"); } catch {}
   }
 
@@ -668,6 +691,21 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ geminiKey }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        authState.user = data.user;
+        syncNavAuthLabel();
+        emitAuthChanged();
+      }
+      return data;
+    },
+    clearGeminiKey: async () => {
+      if (!authState.user) return { ok: false, error: "Sign in required." };
+      const res = await fetch("/api/account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clearKey: true }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok) {

@@ -259,9 +259,9 @@
 
           <div id="byokBar" class="byok-bar" style="display: none;">
             <div>
-              <strong>Optional Own Gemini Key (This Tab Only)</strong>
+              <strong>Personal Gemini API Key (Account Required · Encrypted Sync)</strong>
               <div id="byokStatus" style="color: var(--text-muted); margin-top: 2px;">
-                Leave blank for the built-in free daily quota, or paste your own Gemini key for unlimited batches in this tab (wiped automatically on close).
+                Sign in with Google or Email to encrypt and save your Gemini key across sessions (free daily AI quota needs no login).
               </div>
             </div>
             <div class="byok-controls">
@@ -271,10 +271,10 @@
                 class="input"
                 autocomplete="off"
                 spellcheck="false"
-                placeholder="AIza... (optional, this tab only)"
-                aria-label="Optional Gemini API Key for this tab only"
+                placeholder="AIza... (saved encrypted to account)"
+                aria-label="Personal Gemini API Key"
               />
-              <button id="btnSaveTabKey" type="button" class="btn btn-sm btn-primary">Use in Tab</button>
+              <button id="btnSaveTabKey" type="button" class="btn btn-sm btn-primary">Save &amp; Use Key</button>
               <button id="btnClearTabKey" type="button" class="btn btn-sm btn-danger-outline" style="display: none;">Clear Key</button>
             </div>
           </div>
@@ -912,7 +912,7 @@ Android App (ARM64 / ARMv7 / x86_64 APKs):
     });
   </script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="/assets/js/site.js?v=1.8.1c" defer></script>
-  <script src="/assets/js/ocr-web.js?v=1.8.1" defer></script>
+  <script src="/assets/js/site.js?v=1.8.1d" defer></script>
+  <script src="/assets/js/ocr-web.js?v=1.8.1d" defer></script>
 </body>
 </html>

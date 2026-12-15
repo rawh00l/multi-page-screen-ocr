@@ -439,9 +439,9 @@
   function updateQuotaUi() {
     const acctUser = window.MlpAuth?.getState?.()?.user;
     if (tabScopedGeminiKey) {
-      elQuotaBadge.textContent = "Tab Key Active (Unlimited)";
+      elQuotaBadge.textContent = "Personal Key Active (Unlimited)";
       elQuotaBadge.className = "badge";
-      elByokStatus.textContent = "Using your key (in this tab only — never saved unless saved to account)";
+      elByokStatus.textContent = "Using your active Gemini key for unlimited batches.";
       elByokStatus.style.color = "var(--accent)";
       elBtnClearKey.style.display = "inline-flex";
       return;
@@ -449,9 +449,9 @@
     if (acctUser?.hasSavedKey) {
       elQuotaBadge.textContent = `Account Key Active (${acctUser.keyHint || "Saved"})`;
       elQuotaBadge.className = "badge";
-      elByokStatus.textContent = "Using your encrypted account key automatically across sessions.";
+      elByokStatus.textContent = "Encrypted account key active — runs unlimited batches across sessions.";
       elByokStatus.style.color = "var(--accent)";
-      elBtnClearKey.style.display = "none";
+      elBtnClearKey.style.display = "inline-flex";
       return;
     }
 
@@ -462,14 +462,14 @@
       elQuotaBadge.textContent = `${state.remainingFree}/${state.dailyLimit} Free Today`;
       elQuotaBadge.className = state.remainingFree > 0 ? "badge" : "badge badge-warn";
       elByokStatus.textContent = acctUser
-        ? "Signed in! Click Account in header to save a personal Gemini key permanently, or paste one here for this tab only."
-        : "Optional: paste your own free Gemini key (this tab only), or sign in to save it to your account.";
+        ? "Signed in! Paste your Gemini key below to encrypt & save it to your account for unlimited scans."
+        : "Sign in required to save and use your own Gemini API key (free daily scans work without login).";
     } else {
-      elQuotaBadge.textContent = "Free Daily Quota / Tab Key";
+      elQuotaBadge.textContent = "Free Daily Quota / Sign In for Key";
       elQuotaBadge.className = "badge";
       elByokStatus.textContent = acctUser
-        ? "Signed in! Click Account in header to save your Gemini key across sessions, or paste below for this tab only."
-        : "No key stored by default; paste your own Gemini key below (tab only) or sign in to save it.";
+        ? "Signed in! Paste your Gemini key below to encrypt & save it to your account."
+        : "Sign in required to use your own Gemini key.";
     }
     updateCompareView();
     updateGuidedFlow();
@@ -591,7 +591,15 @@
     });
   }
 
-  elBtnSaveKey.addEventListener("click", () => {
+  elBtnSaveKey.addEventListener("click", async () => {
+    const acctUser = window.MlpAuth?.getState?.()?.user;
+    if (!acctUser) {
+      window.MlpAuth?.openModal?.({
+        pendingOpenByok: true,
+        gateMessage: "Sign in with Google or Email (3 sec) to save & use your own Gemini API key.",
+      });
+      return;
+    }
     const k = (elByokInput.value || "").trim();
     if (!k) {
       showFriendlyAlert(
@@ -600,19 +608,38 @@
       );
       return;
     }
-    tabScopedGeminiKey = k;
-    tabCachedModels = [];
-    elByokInput.value = "";
-    elByokInput.placeholder = "Key active in this tab only (hidden)";
-    clearAlert();
-    updateQuotaUi();
+    elBtnSaveKey.disabled = true;
+    const origText = elBtnSaveKey.textContent;
+    elBtnSaveKey.textContent = "Saving…";
+    try {
+      const res = await window.MlpAuth.saveGeminiKey(k);
+      if (res?.ok) {
+        tabScopedGeminiKey = "";
+        tabCachedModels = [];
+        elByokInput.value = "";
+        elByokInput.placeholder = "Encrypted key saved to your account";
+        clearAlert();
+        updateQuotaUi();
+      } else {
+        showFriendlyAlert(res?.error || "Could not save Gemini key to your account.", "error");
+      }
+    } catch {
+      showFriendlyAlert("Network error while saving your Gemini key.", "error");
+    } finally {
+      elBtnSaveKey.disabled = false;
+      elBtnSaveKey.textContent = origText;
+    }
   });
 
-  elBtnClearKey.addEventListener("click", () => {
+  elBtnClearKey.addEventListener("click", async () => {
     tabScopedGeminiKey = "";
     tabCachedModels = [];
     elByokInput.value = "";
-    elByokInput.placeholder = "AIza... (optional, this tab only)";
+    elByokInput.placeholder = "AIza... (encrypted in your account)";
+    const acctUser = window.MlpAuth?.getState?.()?.user;
+    if (acctUser?.hasSavedKey && window.MlpAuth?.clearGeminiKey) {
+      await window.MlpAuth.clearGeminiKey();
+    }
     clearAlert();
     updateQuotaUi();
   });
@@ -1270,11 +1297,21 @@ function extractGeminiTextLocal(data) {
             },
           },
         ];
-        if (!tabScopedGeminiKey) {
+        if (!tabScopedGeminiKey && !window.MlpAuth?.getState?.()?.user?.hasSavedKey) {
           actions.push({
-            label: "Paste My Key (This Tab Only)",
+            label: window.MlpAuth?.getState?.()?.user
+              ? "Save My Own Gemini Key"
+              : "Sign In to Use Own Key",
             onClick: () => {
               setEngine("vision");
+              if (!window.MlpAuth?.getState?.()?.user) {
+                window.MlpAuth?.openModal?.({
+                  pendingOpenByok: true,
+                  gateMessage:
+                    "Sign in with Google or Email (3 sec) to save & use your own Gemini API key.",
+                });
+                return;
+              }
               elByokBar.style.display = "flex";
               if (elToggleByok) elToggleByok.textContent = "Hide custom key";
               elByokInput.focus();
@@ -1443,7 +1480,12 @@ function extractGeminiTextLocal(data) {
 
   window.addEventListener("mlp:auth-changed", (e) => {
     const user = e.detail?.user;
-    if (user?.prefs && !state.isProcessing && state.queue.length === 0) {
+    if (!user) {
+      tabScopedGeminiKey = "";
+      tabCachedModels = [];
+      if (elByokBar) elByokBar.style.display = "none";
+      if (elToggleByok) elToggleByok.textContent = "Use your own Gemini key";
+    } else if (user.prefs && !state.isProcessing && state.queue.length === 0) {
       if (user.prefs.outputFormat && user.prefs.outputFormat !== state.outputFormat) {
         state.outputFormat = user.prefs.outputFormat;
         elFormatBtns.forEach((b) =>

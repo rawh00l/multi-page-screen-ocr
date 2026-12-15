@@ -113,12 +113,12 @@
           </div>
           <div id="byokBar" class="byok-bar" style="display: none;">
             <div>
-              <strong>Optional Own Gemini Key (This Tab Only)</strong>
-              <div id="byokStatus" style="color: var(--text-muted);">Paste your own Gemini key for handwritten PDF pages (wiped on tab close).</div>
+              <strong>Personal Gemini API Key (Account Required · Encrypted Sync)</strong>
+              <div id="byokStatus" style="color: var(--text-muted);">Sign in with Google or Email to encrypt &amp; save your own Gemini key.</div>
             </div>
             <div class="byok-controls">
-              <input id="inputTabKey" type="password" class="input" autocomplete="off" placeholder="AIza... (optional, this tab only)" />
-              <button id="btnSaveTabKey" type="button" class="btn btn-sm btn-primary">Use in Tab</button>
+              <input id="inputTabKey" type="password" class="input" autocomplete="off" placeholder="AIza... (saved encrypted)" />
+              <button id="btnSaveTabKey" type="button" class="btn btn-sm btn-primary">Save &amp; Use Key</button>
               <button id="btnClearTabKey" type="button" class="btn btn-sm btn-danger-outline" style="display: none;">Clear Key</button>
             </div>
           </div>
@@ -242,7 +242,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script defer>window.addEventListener("DOMContentLoaded",function(){if(window.pdfjsLib)window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";});</script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="/assets/js/site.js?v=1.8.1c" defer></script>
-  <script src="/assets/js/ocr-web.js?v=1.8.1" defer></script>
+  <script src="/assets/js/site.js?v=1.8.1d" defer></script>
+  <script src="/assets/js/ocr-web.js?v=1.8.1d" defer></script>
 </body>
 </html>
