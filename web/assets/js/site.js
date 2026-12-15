@@ -192,10 +192,10 @@
     if (!authNavBtn) return;
     if (authState.user) {
       const shortName = String(authState.user.name || authState.user.email || "Account").slice(0, 14);
-      authNavBtn.textContent = `Account: ${shortName}`;
+      authNavBtn.textContent = `${shortName} ▾`;
       authNavBtn.classList.add("btn-primary");
     } else {
-      authNavBtn.textContent = "Sign In";
+      authNavBtn.textContent = "Sign In ▾";
       authNavBtn.classList.remove("btn-primary");
     }
   }
@@ -206,7 +206,7 @@
     authNavBtn.id = "btnAuthNav";
     authNavBtn.type = "button";
     authNavBtn.className = "btn btn-sm nav-auth-btn";
-    authNavBtn.textContent = "Sign In";
+    authNavBtn.textContent = "Sign In ▾";
     if (themeBtn && themeBtn.parentNode === navContainer) {
       navContainer.insertBefore(authNavBtn, themeBtn);
     } else {
@@ -314,34 +314,6 @@
             <div id="acctStatus" class="auth-status"></div>
           </form>
 
-          <details class="account-section" style="padding:8px 12px;">
-            <summary style="cursor:pointer;font-size:0.8rem;font-weight:700;list-style:none;display:flex;justify-content:space-between;align-items:center;">
-              <span>Manage Preferences &amp; Sync</span>
-              <span style="color:var(--text-muted);font-size:0.75rem;">▾</span>
-            </summary>
-            <form id="acctPrefsForm" style="display:grid;gap:7px;margin-top:8px;">
-              <div>
-                <label class="fb-label" for="acctPrefFormat">Default Output Format</label>
-                <select id="acctPrefFormat" class="auth-input" style="padding:5px 8px;">
-                  <option value="unicode">Normal Text</option>
-                  <option value="markdown">Markdown (.md)</option>
-                  <option value="table">Table (Excel/CSV)</option>
-                  <option value="latex">LaTeX Math</option>
-                </select>
-              </div>
-              <label style="font-size:0.78rem;display:flex;gap:6px;align-items:center;cursor:pointer;">
-                <input type="checkbox" id="acctPrefBoost" /> Boost faded ink
-              </label>
-              <label style="font-size:0.78rem;display:flex;gap:6px;align-items:center;cursor:pointer;">
-                <input type="checkbox" id="acctPrefUpscale" /> 2x Upscale (Print)
-              </label>
-              <label style="font-size:0.78rem;display:flex;gap:6px;align-items:center;cursor:pointer;">
-                <input type="checkbox" id="acctPrefLabels" /> Include filenames
-              </label>
-              <button type="submit" class="btn btn-primary btn-sm">Save Preferences</button>
-            </form>
-          </details>
-
           <div class="account-actions-footer">
             <button type="button" id="btnAddSwitchAccount" class="btn btn-sm">+ Add / Switch Account</button>
             <button type="button" id="btnAuthLogout" class="btn btn-sm btn-danger-outline">Log Out</button>
@@ -394,7 +366,6 @@
     const acctProfileForm = document.getElementById("acctProfileForm");
     const btnEditProfileToggle = document.getElementById("btnEditProfileToggle");
     const btnCancelProfileEdit = document.getElementById("btnCancelProfileEdit");
-    const acctPrefsForm = document.getElementById("acctPrefsForm");
     const btnAddSwitchAccount = document.getElementById("btnAddSwitchAccount");
     const btnBackToAcct = document.getElementById("btnBackToAcct");
     const logoutBtn = document.getElementById("btnAuthLogout");
@@ -431,21 +402,6 @@
           acctStatusEl.textContent = "Display name updated!";
         }
       } catch {}
-    });
-
-    acctPrefsForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const prefs = {
-        outputFormat: document.getElementById("acctPrefFormat").value,
-        boostInk: document.getElementById("acctPrefBoost").checked,
-        upscale: document.getElementById("acctPrefUpscale").checked,
-        pageLabels: document.getElementById("acctPrefLabels").checked,
-      };
-      const updated = await window.MlpAuth.savePrefs(prefs);
-      if (updated) {
-        acctStatusEl.className = "auth-status ok";
-        acctStatusEl.textContent = "Preferences synced across sessions!";
-      }
     });
 
     acctCancelEditKeyBtn.addEventListener("click", () => {
@@ -789,17 +745,6 @@
         saveKeyBtn.className = "btn btn-primary btn-sm";
         cancelKeyBtn.style.display = "none";
         clearBtn.style.display = "none";
-      }
-
-      if (authState.user.prefs) {
-        const pf = document.getElementById("acctPrefFormat");
-        const pb = document.getElementById("acctPrefBoost");
-        const pu = document.getElementById("acctPrefUpscale");
-        const pl = document.getElementById("acctPrefLabels");
-        if (pf) pf.value = authState.user.prefs.outputFormat || "unicode";
-        if (pb) pb.checked = authState.user.prefs.boostInk !== false;
-        if (pu) pu.checked = authState.user.prefs.upscale !== false;
-        if (pl) pl.checked = Boolean(authState.user.prefs.pageLabels);
       }
     } else {
       if (titleEl) {

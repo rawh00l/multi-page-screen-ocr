@@ -1249,7 +1249,7 @@ html[data-theme="light"] .compare-col-highlight {
   position: fixed;
   inset: 0;
   z-index: 120;
-  background: rgba(2, 4, 10, 0.24);
+  background: rgba(2, 4, 10, 0.36);
   display: none;
 }
 .auth-overlay.open {
@@ -1262,12 +1262,17 @@ html[data-theme="light"] .compare-col-highlight {
   width: min(376px, calc(100vw - 24px));
   max-height: calc(100vh - 72px);
   overflow-y: auto;
-  background: var(--glass);
-  border: 1px solid var(--border-strong);
+  background: #101420;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 16px;
   padding: 16px 18px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
   color: var(--text);
+}
+html[data-theme="light"] .auth-modal {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.16);
+  box-shadow: 0 22px 54px rgba(15, 23, 42, 0.2);
 }
 .auth-modal-head {
   display: flex;
