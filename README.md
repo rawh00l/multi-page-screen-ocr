@@ -15,7 +15,7 @@ Extract text from **multi-page slides, scrolling web documents, local PDFs, imag
 
 🌐 **Use Instantly Online (`rahool.me`):** [MLPocr Web Studio](https://rahool.me) • [Handwriting to Text](https://rahool.me/handwriting-to-text) • [Image to Text](https://rahool.me/image-to-text) • [PDF Text Extractor](https://rahool.me/pdf-text-extractor) • [Screenshot OCR](https://rahool.me/screenshot-ocr)
 
-[Web App (`rahool.me`)](https://rahool.me) • [Downloads & Release History](DOWNLOADS.md) • [All GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases) • [Privacy Policy](PRIVACY.md) • [Terms of Service](TERMS.md) • [Changelog](CHANGELOG.md) • [User Guide](GUIDE.md) • [Support (`support@rahool.me`)](https://rahool.me/contact)
+[Web App (`rahool.me`)](https://rahool.me) • [Downloads & Release History](DOWNLOADS.md) • [All GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases) • [Privacy Policy](PRIVACY.md) • [Terms of Service](TERMS.md) • [Changelog](CHANGELOG.md) • [User Guide](GUIDE.md) • [Support (`mlpocr-support@googlegroups.com`)](https://rahool.me/contact)
 
 </div>
 

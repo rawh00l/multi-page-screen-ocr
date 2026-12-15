@@ -57,9 +57,9 @@
         <div class="card" style="display: flex; flex-direction: column; justify-content: space-between; gap: 12px;">
           <div>
             <h3 style="margin: 0 0 6px;">Email Support</h3>
-            <p style="margin: 0;">For privacy inquiries, AdSense/advertising notices, or direct feedback, email: <strong>support@rahool.me</strong> (or reach via GitHub profile <code>@rawh00l</code>).</p>
+            <p style="margin: 0;">For privacy inquiries, AdSense/advertising notices, or direct feedback, email: <strong>mlpocr-support@googlegroups.com</strong> (or reach via GitHub profile <code>@rawh00l</code>).</p>
           </div>
-          <button id="btnCopyEmail" type="button" class="btn btn-sm">Copy support@rahool.me</button>
+          <button id="btnCopyEmail" type="button" class="btn btn-sm">Copy Support Email</button>
         </div>
       </div>
 
@@ -102,9 +102,9 @@
       if (copyBtn) {
         copyBtn.addEventListener("click", async function () {
           try {
-            await navigator.clipboard.writeText("support@rahool.me");
+            await navigator.clipboard.writeText("mlpocr-support@googlegroups.com");
             copyBtn.textContent = "Copied Email!";
-            setTimeout(() => (copyBtn.textContent = "Copy support@rahool.me"), 1500);
+            setTimeout(() => (copyBtn.textContent = "Copy Support Email"), 1500);
           } catch {}
         });
       }
@@ -113,7 +113,7 @@
       btn.addEventListener("click", function () {
         const sub = encodeURIComponent(document.getElementById("contactSubject").value.trim() || "MLPocr Feedback");
         const body = encodeURIComponent(document.getElementById("contactBody").value.trim());
-        window.location.href = `mailto:support@rahool.me?subject=${sub}&body=${body}`;
+        window.location.href = `mailto:mlpocr-support@googlegroups.com?subject=${sub}&body=${body}`;
       });
     });
   </script>

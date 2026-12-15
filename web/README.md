@@ -60,7 +60,7 @@ When you build future tools (PDF compressor, notes app, campus projects):
 
 ## Step 5: Google Search Console & AdSense Checklist
 1. **Google Search Console:** Verify `rahool.me` via Cloudflare DNS and submit `https://rahool.me/sitemap.xml`.
-2. **Email Contact:** Optionally turn on free **Cloudflare Email Routing** (`support@rahool.me` → forwards to your Gmail) so the address on `contact.html` and `privacy.html` actively receives mail!
+2. **Email Contact:** Public support routes cleanly to `mlpocr-support@googlegroups.com` (Google Group with owner-only member visibility) across `contact.html`, `privacy.html`, and `index.html`.
 3. **Apply for Google AdSense (`rahool.me`):**
    - Wait 1–2 weeks after indexing + optionally add 2–3 more tutorials in `guide.html`.
    - Submit `https://rahool.me` in Google AdSense.
