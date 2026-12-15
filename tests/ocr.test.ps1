@@ -19,7 +19,7 @@ $scriptText = Get-Content -Raw -Path $multiPagePath
 if ($scriptText -match '(?s)\[xml\]\$xaml\s*=\s*@[''"]\r?\n(.*?)\r?\n[''"]@') {
     [xml]$parsedXaml = $Matches[1]
     $wpfWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $parsedXaml))
-    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnWhatsNew") -or -not $wpfWin.FindName("BtnMenu") -or -not $wpfWin.FindName("BtnTheme") -or -not $wpfWin.FindName("BtnClearText") -or -not $wpfWin.FindName("BtnLoadPdf") -or -not $wpfWin.FindName("CmbOcrEngine") -or -not $wpfWin.FindName("BtnSetupVision") -or -not $wpfWin.FindName("PanelUpdateBanner") -or -not $wpfWin.FindName("MenuUpdateNotify") -or -not $wpfWin.FindName("MenuWhatsNew") -or -not $wpfWin.FindName("MenuReleaseHistory") -or -not $wpfWin.FindName("ChkBoostInk") -or -not $wpfWin.FindName("ChkIncludeHeaders") -or -not $wpfWin.FindName("BtnFmtNormal") -or -not $wpfWin.FindName("BtnFmtTable") -or -not $wpfWin.FindName("BtnFmtLatex") -or -not $wpfWin.FindName("BtnToggleAdvOpts") -or -not $wpfWin.FindName("PanelAdvOptions") -or -not $wpfWin.FindName("PanelOutputActions") -or -not $wpfWin.FindName("BtnToggleCompare") -or -not $wpfWin.FindName("BtnCopyExcel") -or -not $wpfWin.FindName("BtnSaveCsv") -or -not $wpfWin.FindName("LblNextStep") -or -not $wpfWin.FindName("BtnSaveQueuePng") -or -not $wpfWin.FindName("BtnSaveQueuePdf") -or -not $wpfWin.FindName("PanelQueuePreview") -or -not $wpfWin.FindName("PbOcrProgress")) {
+    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnWhatsNew") -or -not $wpfWin.FindName("BtnMenu") -or -not $wpfWin.FindName("BtnTheme") -or -not $wpfWin.FindName("BtnClearText") -or -not $wpfWin.FindName("BtnLoadPdf") -or -not $wpfWin.FindName("CmbOcrEngine") -or -not $wpfWin.FindName("BtnSetupVision") -or -not $wpfWin.FindName("PanelUpdateBanner") -or -not $wpfWin.FindName("MenuUpdateNotify") -or -not $wpfWin.FindName("MenuWhatsNew") -or -not $wpfWin.FindName("MenuReleaseHistory") -or -not $wpfWin.FindName("ChkBoostInk") -or -not $wpfWin.FindName("ChkIncludeHeaders") -or -not $wpfWin.FindName("BtnFmtNormal") -or -not $wpfWin.FindName("BtnFmtMarkdown") -or -not $wpfWin.FindName("BtnFmtTable") -or -not $wpfWin.FindName("BtnFmtLatex") -or -not $wpfWin.FindName("BtnToggleAdvOpts") -or -not $wpfWin.FindName("PanelAdvOptions") -or -not $wpfWin.FindName("PanelOutputActions") -or -not $wpfWin.FindName("BtnToggleCompare") -or -not $wpfWin.FindName("BtnCopyExcel") -or -not $wpfWin.FindName("BtnSaveCsv") -or -not $wpfWin.FindName("BtnSaveMd") -or -not $wpfWin.FindName("LblNextStep") -or -not $wpfWin.FindName("BtnSaveQueuePng") -or -not $wpfWin.FindName("BtnSaveQueuePdf") -or -not $wpfWin.FindName("PanelQueuePreview") -or -not $wpfWin.FindName("PbOcrProgress")) {
         throw "Missing expected WPF controls."
     }
     $wpfWin.Close()
@@ -268,6 +268,13 @@ if ($csvOut -notmatch '"Score, Total"' -or $csvOut -notmatch '"""A\+"""' -or ($c
 }
 if ($tsvOut -notmatch "Rahul`t95,5`tTop") {
     throw "Convert-TableTextToDelimited TSV output failed: [$tsvOut]"
+}
+
+# 15. Verify Markdown Note formatter (v1.8.1)
+$mdSample = "``````markdown`n# Lecture 1`n• First bullet`n`n`n• Second bullet`n``````"
+$mdOut = Convert-TextToMarkdownNote -Text $mdSample
+if ($mdOut -notmatch "^# Lecture 1" -or $mdOut -notmatch "- First bullet" -or $mdOut -match "``````") {
+    throw "Convert-TextToMarkdownNote failed: [$mdOut]"
 }
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

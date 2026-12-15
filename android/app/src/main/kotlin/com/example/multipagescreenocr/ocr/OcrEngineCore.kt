@@ -582,4 +582,29 @@ object OcrEngineCore {
       }
     }
   }
+
+  fun formatAsMarkdownNote(text: String): String {
+    if (text.isBlank()) return ""
+    var s = text.trim()
+    val fenceMatch = Regex("""(?is)^```(?:markdown|md)?\s*\r?\n([\s\S]*?)\r?\n```$""").matchEntire(s)
+    if (fenceMatch != null) s = fenceMatch.groupValues[1].trim()
+    val out = mutableListOf<String>()
+    var blankRun = 0
+    for (raw in s.lines()) {
+      val t = raw.trim()
+      if (t.isEmpty()) {
+        blankRun++
+        if (blankRun <= 1 && out.isNotEmpty()) out.add("")
+        continue
+      }
+      blankRun = 0
+      val bullet = Regex("""^[•◦▪●]\s+(.+)$""").matchEntire(t)
+      if (bullet != null) {
+        out.add("- ${bullet.groupValues[1].trim()}")
+      } else {
+        out.add(raw.trimEnd())
+      }
+    }
+    return out.joinToString("\n").trim()
+  }
 }

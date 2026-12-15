@@ -4,12 +4,14 @@ pages_build_output_dir = "."
 
 # Deploy via Cloudflare Pages:
 # 1. Connect GitHub repo rawh00l/multi-page-screen-ocr with Root Directory = "web"
-# 2. Add Encrypted Environment Variable in Cloudflare Dashboard:
-#      GEMINI_API_KEY = <your Gemini API key>
+# 2. Add Encrypted Environment Variables in Cloudflare Dashboard:
+#      GEMINI_API_KEY   = <your Gemini API key>
+#      AUTH_SECRET      = <32+ char random secret for session HMAC & encrypted saved keys>
 #    Optional overrides:
 #      FREE_DAILY_LIMIT = "5"
+#      GOOGLE_CLIENT_ID = <Google Cloud OAuth 2.0 Web Client ID for "Continue with Google">
 #      TURNSTILE_SECRET_KEY = <optional anti-bot secret>
-# 3. Optional KV Namespace Binding for global daily quota & persistent user feedback:
-#      Variable name: RATE_LIMIT_KV (or dedicated FEEDBACK_KV)
+# 3. KV Namespace Binding for global daily quota, feedback wall & user accounts:
+#      Variable name: RATE_LIMIT_KV (or dedicated USERS_KV / FEEDBACK_KV)
 # 4. Optional real-time webhook URL (Discord/Slack) for new reviews & feature requests:
 #      FEEDBACK_WEBHOOK_URL = <webhook url>

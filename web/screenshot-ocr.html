@@ -19,7 +19,7 @@
   <meta property="og:url" content="https://rahool.me/screenshot-ocr" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.8.0d" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.8.1" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -145,6 +145,7 @@
               <div class="format-bar">
                 <div class="segmented segmented-sm" role="radiogroup" aria-label="Output format">
                   <button type="button" class="seg-btn selected" data-format="unicode">Normal Text</button>
+                  <button type="button" class="seg-btn" data-format="markdown">Markdown (.md)</button>
                   <button type="button" class="seg-btn" data-format="table">Table (Excel/CSV)</button>
                   <button type="button" class="seg-btn" data-format="latex">LaTeX Math</button>
                 </div>
@@ -190,6 +191,7 @@
                   <button id="btnCopyOutput" type="button" class="btn btn-sm btn-primary">Copy All</button>
                   <button id="btnCopyExcel" type="button" class="btn btn-sm">Copy for Excel</button>
                   <button id="btnDownloadCsv" type="button" class="btn btn-sm">Save .csv</button>
+                  <button id="btnDownloadMd" type="button" class="btn btn-sm">Save .md</button>
                   <button id="btnDownloadTxt" type="button" class="btn btn-sm">Save .txt</button>
                   <button id="btnCleanText" type="button" class="btn btn-sm btn-quiet">Clean</button>
                   <button id="btnClearOutput" type="button" class="btn btn-sm btn-danger-outline">Clear</button>
@@ -203,7 +205,7 @@
       <article class="glass-editorial" style="margin-top: 38px;">
         <h2>Need Automatic Multi-Page Screen Capture Without Pressing Ctrl+V?</h2>
         <p style="margin-bottom: 16px;">
-          For long lecture slide decks or protected browser readers, download <a href="/#downloads">MLPocr v1.8.0 for Windows or Android</a>. On Windows, select any screen region once and let MLPocr automatically press Page Down, Arrow, or Scroll until the final page while stripping repeated headers. On Android, keep the Floating Capture Bubble hovering over any study app with custom Area Crop.
+          For long lecture slide decks or protected browser readers, download <a href="/#downloads">MLPocr v1.8.1 for Windows or Android</a>. On Windows, select any screen region once and let MLPocr automatically press Page Down, Arrow, or Scroll until the final page while stripping repeated headers. On Android, keep the Floating Capture Bubble hovering over any study app with custom Area Crop.
         </p>
         <h3>Frequently Asked Questions</h3>
         <p><strong>How do I paste multiple screenshots into MLPocr without saving files?</strong><br />Take any screenshot with Win+Shift+S, PrintScreen, or Cmd+Shift+4, click anywhere on the MLPocr screenshot page, and press Ctrl+V to stack each snip into the extraction queue.</p>
@@ -237,7 +239,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script defer>window.addEventListener("DOMContentLoaded",function(){if(window.pdfjsLib)window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";});</script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="/assets/js/site.js?v=1.8.0d" defer></script>
-  <script src="/assets/js/ocr-web.js?v=1.8.0d" defer></script>
+  <script src="/assets/js/site.js?v=1.8.1" defer></script>
+  <script src="/assets/js/ocr-web.js?v=1.8.1" defer></script>
 </body>
 </html>

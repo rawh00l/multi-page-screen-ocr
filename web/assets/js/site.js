@@ -136,21 +136,515 @@
     const linkEl = recEl.querySelector("[data-rec-link]");
 
     if (isAndroid && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.8.0 (ARM64)";
+      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.8.1 (ARM64)";
       subEl.textContent =
-        "Obsidian Fluent UI, floating capture bubble, Table-to-CSV/Excel export, ML Kit offline print OCR, and AI Vision (7.7 MB APK).";
-      linkEl.href =
-        "https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.0/MultiPageScreenOCR-arm64-v8a.apk";
-      linkEl.textContent = "Download APK (7.7 MB)";
+        "Markdown (.md) Notion/Obsidian export, floating capture bubble, Table-to-CSV/Excel, ML Kit offline print OCR, and AI Vision.";
+      linkEl.href = "/api/download?asset=arm64";
+      linkEl.setAttribute("data-download-asset", "arm64");
+      linkEl.textContent = "Download APK (v1.8.1)";
     } else if (isWin && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for your Windows PC — MLPocr v1.8.0 Desktop";
+      titleEl.textContent = "Recommended for your Windows PC — MLPocr v1.8.1 Desktop";
       subEl.textContent =
-        "Terminal-free MLPocr.exe, auto-slide capture, Table-to-CSV/Excel export, animated OCR progress, PDF queue, and AI Vision.";
-      linkEl.href =
-        "https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.0/Multi-Page-Screen-OCR-win.zip";
-      linkEl.textContent = "Download Windows ZIP";
+        "Terminal-free MLPocr.exe, Markdown (.md) export, auto-slide capture, Table-to-CSV/Excel, animated OCR progress, PDF queue, and AI Vision.";
+      linkEl.href = "/api/download?asset=win";
+      linkEl.setAttribute("data-download-asset", "win");
+      linkEl.textContent = "Download Windows v1.8.1";
     }
   }
+
+  // Optional Account Auth (Minimal Signup/Login, Google Sign-In, App Download Gate & Saved Key Sync)
+  const authState = {
+    loaded: false,
+    user: null,
+    googleClientId: "",
+    persistentAuth: true,
+    pendingDownloadAsset: "",
+  };
+  let authNavBtn = null;
+  let authOverlay = null;
+  let gsiScriptLoading = false;
+
+  function emitAuthChanged() {
+    window.dispatchEvent(new CustomEvent("mlp:auth-changed", { detail: { ...authState } }));
+  }
+
+  function syncNavAuthLabel() {
+    if (!authNavBtn) return;
+    if (authState.user) {
+      const shortName = String(authState.user.name || authState.user.email || "Account").slice(0, 14);
+      authNavBtn.textContent = `Account: ${shortName}`;
+      authNavBtn.classList.add("btn-primary");
+    } else {
+      authNavBtn.textContent = "Sign In";
+      authNavBtn.classList.remove("btn-primary");
+    }
+  }
+
+  const navContainer = document.querySelector(".nav-links");
+  if (navContainer) {
+    authNavBtn = document.createElement("button");
+    authNavBtn.id = "btnAuthNav";
+    authNavBtn.type = "button";
+    authNavBtn.className = "btn btn-sm nav-auth-btn";
+    authNavBtn.textContent = "Sign In";
+    if (themeBtn && themeBtn.parentNode === navContainer) {
+      navContainer.insertBefore(authNavBtn, themeBtn);
+    } else {
+      navContainer.appendChild(authNavBtn);
+    }
+    authNavBtn.addEventListener("click", () => openAuthModal({ tab: authState.user ? "account" : "signup" }));
+  }
+
+  function ensureAuthModalDom() {
+    if (authOverlay) return;
+    authOverlay = document.createElement("div");
+    authOverlay.id = "mlpAuthOverlay";
+    authOverlay.className = "auth-overlay";
+    authOverlay.setAttribute("role", "dialog");
+    authOverlay.setAttribute("aria-modal", "true");
+    authOverlay.setAttribute("aria-labelledby", "authModalTitle");
+
+    authOverlay.innerHTML = `
+      <div class="auth-modal">
+        <div class="auth-modal-head">
+          <div>
+            <h2 id="authModalTitle">MLPocr Account</h2>
+            <div style="font-size:0.82rem;color:var(--text-muted);margin-top:2px;">Free account to install apps &amp; optionally save your API key</div>
+          </div>
+          <button type="button" class="auth-close" id="btnCloseAuthModal" aria-label="Close">×</button>
+        </div>
+
+        <div id="authGateBanner" class="auth-banner" style="display:none;"></div>
+        <div id="authPersistWarn" class="auth-banner" style="display:none;border-color:#f59e0b;color:#f59e0b;"></div>
+
+        <div id="authGuestPane">
+          <div id="authGoogleWrap" class="auth-google-wrap"></div>
+          <div class="auth-divider">or continue with email</div>
+
+          <div class="auth-tabs" role="tablist">
+            <button type="button" class="auth-tab active" id="tabAuthSignup" data-auth-tab="signup">Create Account</button>
+            <button type="button" class="auth-tab" id="tabAuthLogin" data-auth-tab="login">Log In</button>
+          </div>
+
+          <form id="authEmailForm" style="display:grid;gap:10px;">
+            <div id="authNameWrap">
+              <label class="fb-label" for="authInputName">Name (optional)</label>
+              <input id="authInputName" type="text" maxlength="48" class="feedback-field" placeholder="Rahul" autocomplete="name" />
+            </div>
+            <div>
+              <label class="fb-label" for="authInputEmail">Email</label>
+              <input id="authInputEmail" type="email" maxlength="120" required class="feedback-field" placeholder="you@example.com" autocomplete="email" />
+            </div>
+            <div>
+              <label class="fb-label" for="authInputPassword">Password</label>
+              <input id="authInputPassword" type="password" minlength="6" maxlength="128" required class="feedback-field" placeholder="Minimum 6 characters" autocomplete="current-password" />
+            </div>
+            <div id="authFormStatus" class="auth-status"></div>
+            <button id="authSubmitBtn" type="submit" class="btn btn-primary">Create Free Account</button>
+          </form>
+        </div>
+
+        <div id="authAccountPane" style="display:none;">
+          <div class="account-card-row">
+            <div style="font-weight:700;font-size:0.98rem;" id="acctDisplayName">User</div>
+            <div style="font-size:0.82rem;color:var(--text-muted);" id="acctDisplayEmail"></div>
+          </div>
+
+          <form id="acctKeyForm" style="display:grid;gap:10px;">
+            <div>
+              <label class="fb-label" for="acctGeminiKey">Saved Personal Gemini API Key (Encrypted, Optional)</label>
+              <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:6px;" id="acctKeyHint">
+                No personal key saved yet — save once so you don't need to re-paste across sessions.
+              </div>
+              <input id="acctGeminiKey" type="password" class="feedback-field" autocomplete="off" spellcheck="false" placeholder="AIza... (paste to save or update)" />
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="submit" class="btn btn-primary btn-sm" id="acctSaveKeyBtn">Save Key &amp; Sync</button>
+              <button type="button" class="btn btn-sm btn-danger-outline" id="acctClearKeyBtn" style="display:none;">Remove Saved Key</button>
+            </div>
+            <div id="acctStatus" class="auth-status"></div>
+          </form>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:12px;border-top:1px solid var(--border);gap:10px;">
+            <span style="font-size:0.78rem;color:var(--text-muted);">Encrypted on server for your account</span>
+            <button type="button" id="btnAuthLogout" class="btn btn-sm">Log Out</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(authOverlay);
+
+    let activeAuthTab = "signup";
+    const closeBtn = document.getElementById("btnCloseAuthModal");
+    const tabSignup = document.getElementById("tabAuthSignup");
+    const tabLogin = document.getElementById("tabAuthLogin");
+    const nameWrap = document.getElementById("authNameWrap");
+    const passEl = document.getElementById("authInputPassword");
+    const submitBtn = document.getElementById("authSubmitBtn");
+    const formEl = document.getElementById("authEmailForm");
+    const statusEl = document.getElementById("authFormStatus");
+    const acctKeyForm = document.getElementById("acctKeyForm");
+    const acctClearBtn = document.getElementById("acctClearKeyBtn");
+    const acctStatusEl = document.getElementById("acctStatus");
+    const logoutBtn = document.getElementById("btnAuthLogout");
+
+    function setTab(mode) {
+      activeAuthTab = mode === "login" ? "login" : "signup";
+      tabSignup.classList.toggle("active", activeAuthTab === "signup");
+      tabLogin.classList.toggle("active", activeAuthTab === "login");
+      nameWrap.style.display = activeAuthTab === "signup" ? "block" : "none";
+      passEl.setAttribute("autocomplete", activeAuthTab === "signup" ? "new-password" : "current-password");
+      submitBtn.textContent = activeAuthTab === "signup" ? "Create Free Account" : "Log In";
+      statusEl.textContent = "";
+      statusEl.className = "auth-status";
+    }
+    tabSignup.addEventListener("click", () => setTab("signup"));
+    tabLogin.addEventListener("click", () => setTab("login"));
+
+    closeBtn.addEventListener("click", closeAuthModal);
+    authOverlay.addEventListener("click", (e) => {
+      if (e.target === authOverlay) closeAuthModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && authOverlay.classList.contains("open")) closeAuthModal();
+    });
+
+    formEl.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("authInputName").value.trim();
+      const email = document.getElementById("authInputEmail").value.trim();
+      const password = passEl.value;
+      submitBtn.disabled = true;
+      statusEl.className = "auth-status";
+      statusEl.textContent = activeAuthTab === "signup" ? "Creating account…" : "Signing in…";
+      try {
+        const res = await fetch("/api/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: activeAuthTab, name, email, password }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          statusEl.className = "auth-status err";
+          statusEl.textContent = data.error || "Could not sign in.";
+          return;
+        }
+        passEl.value = "";
+        onAuthSuccess(data.user);
+      } catch {
+        statusEl.className = "auth-status err";
+        statusEl.textContent = "Network error — please try again.";
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    acctKeyForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const rawKey = document.getElementById("acctGeminiKey").value.trim();
+      if (!rawKey) {
+        acctStatusEl.className = "auth-status err";
+        acctStatusEl.textContent = "Paste your Gemini key (AIza...) first, or click Remove Saved Key.";
+        return;
+      }
+      acctStatusEl.className = "auth-status";
+      acctStatusEl.textContent = "Saving encrypted key…";
+      try {
+        const res = await fetch("/api/account", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ geminiKey: rawKey }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          acctStatusEl.className = "auth-status err";
+          acctStatusEl.textContent = data.error || "Could not save key.";
+          return;
+        }
+        document.getElementById("acctGeminiKey").value = "";
+        authState.user = data.user;
+        renderAuthModalView();
+        syncNavAuthLabel();
+        emitAuthChanged();
+        acctStatusEl.className = "auth-status ok";
+        acctStatusEl.textContent = "Saved! Your AI Vision batches will now use this key automatically.";
+      } catch {
+        acctStatusEl.className = "auth-status err";
+        acctStatusEl.textContent = "Network error while saving key.";
+      }
+    });
+
+    acctClearBtn.addEventListener("click", async () => {
+      acctStatusEl.className = "auth-status";
+      acctStatusEl.textContent = "Removing key…";
+      try {
+        const res = await fetch("/api/account", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ clearKey: true }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          authState.user = data.user;
+          renderAuthModalView();
+          syncNavAuthLabel();
+          emitAuthChanged();
+          acctStatusEl.className = "auth-status ok";
+          acctStatusEl.textContent = "Saved Gemini key removed from your account.";
+        }
+      } catch {}
+    });
+
+    logoutBtn.addEventListener("click", async () => {
+      try {
+        await fetch("/api/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "logout" }),
+        });
+      } catch {}
+      authState.user = null;
+      syncNavAuthLabel();
+      emitAuthChanged();
+      closeAuthModal();
+    });
+  }
+
+  function triggerAuthenticatedDownload(asset) {
+    const clean = String(asset || "win").trim().toLowerCase();
+    window.location.href = `/api/download?asset=${encodeURIComponent(clean)}`;
+  }
+
+  function onAuthSuccess(user) {
+    authState.user = user || null;
+    syncNavAuthLabel();
+    emitAuthChanged();
+    const pending = authState.pendingDownloadAsset;
+    authState.pendingDownloadAsset = "";
+    if (pending) {
+      closeAuthModal();
+      triggerAuthenticatedDownload(pending);
+      return;
+    }
+    renderAuthModalView();
+  }
+
+  function renderGoogleSignInButton() {
+    const wrap = document.getElementById("authGoogleWrap");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+    if (!authState.googleClientId) {
+      const note = document.createElement("div");
+      note.style.cssText =
+        "font-size:0.8rem;color:var(--text-muted);text-align:center;padding:8px 10px;border:1px dashed var(--border);border-radius:10px;";
+      note.textContent = "Google Sign-In activates once Client ID is added • Quick email signup works below";
+      wrap.appendChild(note);
+      return;
+    }
+
+    const slot = document.createElement("div");
+    slot.style.cssText = "display:flex;justify-content:center;min-height:42px;";
+    wrap.appendChild(slot);
+
+    const mountGsi = () => {
+      if (!window.google?.accounts?.id) return false;
+      window.google.accounts.id.initialize({
+        client_id: authState.googleClientId,
+        callback: async (response) => {
+          const statusEl = document.getElementById("authFormStatus");
+          if (statusEl) {
+            statusEl.className = "auth-status";
+            statusEl.textContent = "Verifying Google sign-in…";
+          }
+          try {
+            const res = await fetch("/api/auth", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "google", credential: response?.credential || "" }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+              if (statusEl) {
+                statusEl.className = "auth-status err";
+                statusEl.textContent = data.error || "Google sign-in failed.";
+              }
+              return;
+            }
+            onAuthSuccess(data.user);
+          } catch {
+            if (statusEl) {
+              statusEl.className = "auth-status err";
+              statusEl.textContent = "Network error during Google sign-in.";
+            }
+          }
+        },
+      });
+      window.google.accounts.id.renderButton(slot, {
+        theme: document.documentElement.getAttribute("data-theme") === "light" ? "outline" : "filled_black",
+        size: "large",
+        shape: "pill",
+        width: 360,
+        text: "continue_with",
+      });
+      return true;
+    };
+
+    if (!mountGsi() && !gsiScriptLoading) {
+      gsiScriptLoading = true;
+      const sc = document.createElement("script");
+      sc.src = "https://accounts.google.com/gsi/client";
+      sc.async = true;
+      sc.defer = true;
+      sc.onload = () => mountGsi();
+      document.head.appendChild(sc);
+    }
+  }
+
+  function renderAuthModalView() {
+    ensureAuthModalDom();
+    const guestPane = document.getElementById("authGuestPane");
+    const acctPane = document.getElementById("authAccountPane");
+    const persistWarn = document.getElementById("authPersistWarn");
+    if (persistWarn) {
+      if (!authState.persistentAuth) {
+        persistWarn.style.display = "block";
+        persistWarn.textContent = "Note: Bind RATE_LIMIT_KV in Cloudflare Pages for permanent cross-session account storage.";
+      } else {
+        persistWarn.style.display = "none";
+      }
+    }
+
+    if (authState.user) {
+      guestPane.style.display = "none";
+      acctPane.style.display = "block";
+      document.getElementById("acctDisplayName").textContent = authState.user.name || "MLPocr User";
+      document.getElementById("acctDisplayEmail").textContent =
+        `${authState.user.email} • ${authState.user.provider === "google" ? "Google Account" : "Email Account"}`;
+      const hintEl = document.getElementById("acctKeyHint");
+      const clearBtn = document.getElementById("acctClearKeyBtn");
+      if (authState.user.hasSavedKey) {
+        hintEl.textContent = `Active saved key (${authState.user.keyHint || "AIza...saved"}) — used automatically when running AI Vision.`;
+        clearBtn.style.display = "inline-flex";
+      } else {
+        hintEl.textContent = "No personal key saved yet — save once so you don't need to re-paste across sessions.";
+        clearBtn.style.display = "none";
+      }
+    } else {
+      guestPane.style.display = "block";
+      acctPane.style.display = "none";
+      renderGoogleSignInButton();
+    }
+  }
+
+  function openAuthModal(opts = {}) {
+    ensureAuthModalDom();
+    if (opts.pendingAsset) {
+      authState.pendingDownloadAsset = opts.pendingAsset;
+    }
+    const banner = document.getElementById("authGateBanner");
+    if (banner) {
+      if (opts.gateMessage) {
+        banner.style.display = "block";
+        banner.textContent = opts.gateMessage;
+      } else {
+        banner.style.display = "none";
+      }
+    }
+    renderAuthModalView();
+    authOverlay.classList.add("open");
+  }
+
+  function closeAuthModal() {
+    if (authOverlay) authOverlay.classList.remove("open");
+    authState.pendingDownloadAsset = "";
+  }
+
+  document.addEventListener("click", (e) => {
+    const trigger = e.target.closest("[data-download-asset], a[href*='/api/download']");
+    if (!trigger) return;
+    let asset = trigger.getAttribute("data-download-asset") || "";
+    if (!asset && trigger.href) {
+      try {
+        asset = new URL(trigger.href, window.location.origin).searchParams.get("asset") || "win";
+      } catch {
+        asset = "win";
+      }
+    }
+    if (!authState.user) {
+      e.preventDefault();
+      openAuthModal({
+        pendingAsset: asset || "win",
+        gateMessage:
+          "Sign in or create a free account (Google or Email) to download MLPocr Windows & Android apps. Online Web OCR remains free with zero login required.",
+      });
+    }
+  });
+
+  async function loadAuthSession() {
+    try {
+      const res = await fetch("/api/auth", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        authState.user = data.user || null;
+        authState.googleClientId = data.googleClientId || "";
+        authState.persistentAuth = data.persistentAuth !== false;
+      }
+    } catch {}
+    authState.loaded = true;
+    syncNavAuthLabel();
+    emitAuthChanged();
+
+    try {
+      const sp = new URLSearchParams(window.location.search || "");
+      if (sp.get("auth") === "required" && !authState.user) {
+        openAuthModal({
+          pendingAsset: sp.get("asset") || "win",
+          gateMessage:
+            "Sign in or create a free account to download MLPocr Windows & Android installers.",
+        });
+      }
+    } catch {}
+  }
+
+  window.MlpAuth = {
+    getState: () => ({ ...authState }),
+    openModal: openAuthModal,
+    refresh: loadAuthSession,
+    savePrefs: async (prefs) => {
+      if (!authState.user) return null;
+      try {
+        const res = await fetch("/api/account", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prefs }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          authState.user = data.user;
+          emitAuthChanged();
+          return data.user;
+        }
+      } catch {}
+      return null;
+    },
+    saveGeminiKey: async (geminiKey) => {
+      if (!authState.user) return { ok: false, error: "Sign in required." };
+      const res = await fetch("/api/account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ geminiKey }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        authState.user = data.user;
+        syncNavAuthLabel();
+        emitAuthChanged();
+      }
+      return data;
+    },
+  };
+
+  loadAuthSession();
 
   // Reviews & Daily Feature Request Board (/api/feedback)
   const fbForm = document.getElementById("feedbackForm");

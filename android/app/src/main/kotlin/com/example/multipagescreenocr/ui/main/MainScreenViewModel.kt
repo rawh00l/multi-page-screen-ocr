@@ -81,6 +81,7 @@ data class OcrUiState(
   val appendOutput: Boolean = false,
   val mathLatex: Boolean = false,
   val tableMode: Boolean = false,
+  val markdownMode: Boolean = false,
   val savePngs: Boolean = false,
   val autoIntervalMs: Long = 2000L,
   val maxAutoPages: Int = 15,
@@ -108,6 +109,7 @@ private data class CoreFlags(
   val appendOutput: Boolean,
   val mathLatex: Boolean,
   val tableMode: Boolean,
+  val markdownMode: Boolean,
   val savePngs: Boolean
 )
 
@@ -152,6 +154,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private val _appendOutput = MutableStateFlow(false)
   private val _mathLatex = MutableStateFlow(prefs.getBoolean("math_latex", false))
   private val _tableMode = MutableStateFlow(prefs.getBoolean("table_mode", false))
+  private val _markdownMode = MutableStateFlow(prefs.getBoolean("markdown_mode", false))
   private val _savePngs = MutableStateFlow(prefs.getBoolean("save_pngs", false))
   private val _autoIntervalMs = MutableStateFlow(2000L)
   private val _maxAutoPages = MutableStateFlow(15)
@@ -205,7 +208,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   }
 
   private val coreFlagsFlow = combine(
-    listOf(_upscale2x, _boostInk, _includePageHeaders, _stripWatermarks, _skipDuplicates, _autoResetQueue, _appendOutput, _mathLatex, _tableMode, _savePngs)
+    listOf(_upscale2x, _boostInk, _includePageHeaders, _stripWatermarks, _skipDuplicates, _autoResetQueue, _appendOutput, _mathLatex, _tableMode, _markdownMode, _savePngs)
   ) { arr ->
     CoreFlags(
       upscale2x = arr[0],
@@ -217,7 +220,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       appendOutput = arr[6],
       mathLatex = arr[7],
       tableMode = arr[8],
-      savePngs = arr[9]
+      markdownMode = arr[9],
+      savePngs = arr[10]
     )
   }
 
@@ -293,6 +297,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       appendOutput = flags.appendOutput,
       mathLatex = flags.mathLatex,
       tableMode = flags.tableMode,
+      markdownMode = flags.markdownMode,
       savePngs = flags.savePngs,
       autoIntervalMs = cap[0] as Long,
       maxAutoPages = cap[1] as Int,
@@ -333,6 +338,10 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         _tableMode.value = false
         prefs.edit().putBoolean("table_mode", false).apply()
       }
+      if (_markdownMode.value) {
+        _markdownMode.value = false
+        prefs.edit().putBoolean("markdown_mode", false).apply()
+      }
       if (_ocrMode.value == OcrEngineMode.STANDARD_PRINT) {
         setOcrMode(OcrEngineMode.AI_VISION)
       }
@@ -345,6 +354,27 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       if (_mathLatex.value) {
         _mathLatex.value = false
         prefs.edit().putBoolean("math_latex", false).apply()
+      }
+      if (_markdownMode.value) {
+        _markdownMode.value = false
+        prefs.edit().putBoolean("markdown_mode", false).apply()
+      }
+      if (_ocrMode.value == OcrEngineMode.STANDARD_PRINT) {
+        setOcrMode(OcrEngineMode.AI_VISION)
+      }
+    }
+  }
+  fun setMarkdownMode(enabled: Boolean) {
+    _markdownMode.value = enabled
+    prefs.edit().putBoolean("markdown_mode", enabled).apply()
+    if (enabled) {
+      if (_mathLatex.value) {
+        _mathLatex.value = false
+        prefs.edit().putBoolean("math_latex", false).apply()
+      }
+      if (_tableMode.value) {
+        _tableMode.value = false
+        prefs.edit().putBoolean("table_mode", false).apply()
       }
       if (_ocrMode.value == OcrEngineMode.STANDARD_PRINT) {
         setOcrMode(OcrEngineMode.AI_VISION)
@@ -720,6 +750,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
               customModel = _visionModel.value,
               mathFormat = when {
                 _tableMode.value -> MathFormat.TABLE
+                _markdownMode.value -> MathFormat.MARKDOWN
                 _mathLatex.value -> MathFormat.LATEX
                 else -> MathFormat.UNICODE
               }

@@ -1,6 +1,6 @@
 # Downloads & Release History — Multi-Page Screen & Image OCR
 
-Choose the package tailored for your device below. **All previous versions (`v1.0.0` – `v1.8.0`) remain permanently archived and downloadable on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases)** for rollback, legacy hardware, or testing.
+Choose the package tailored for your device below. **All previous versions (`v1.0.0` – `v1.8.1`) remain permanently archived and downloadable on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases)** for rollback, legacy hardware, or testing.
 
 ---
 
@@ -9,7 +9,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.8.0 (Latest)** | 2026-12-14 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.0/Multi-Page-Screen-OCR-win.zip) | ~294 KB | **Day 1 Rollout:** **`Table Mode`**, **`Copy Excel`** (TSV), **`Save .csv`** (UTF-8 BOM), terminal-free **`MLPocr.exe`** Taskbar icon host, & Windows Installed apps registration. |
+| **v1.8.1 (Latest)** | 2026-12-15 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.1/Multi-Page-Screen-OCR-win.zip) | ~262 KB | **Day 2 Rollout:** **`Markdown (.md)`** Notion/Obsidian formatter + **`Save .md...`** export (`Convert-TextToMarkdownNote`) alongside Table `.csv`/Excel, `MLPocr.exe`, & smart highlights. |
+| **v1.8.0** | 2026-12-14 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.0/Multi-Page-Screen-OCR-win.zip) | ~262 KB | **Day 1 Rollout:** **`Table Mode`**, **`Copy Excel`** (TSV), **`Save .csv`** (UTF-8 BOM), terminal-free **`MLPocr.exe`** Taskbar icon host, & Windows Installed apps registration. |
 | **v1.7.5** | 2026-12-14 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.5/Multi-Page-Screen-OCR-win.zip) | ~152 KB | Version alignment (`v1.7.5`) matching Android self-capture fix release. |
 | **v1.7.4** | 2026-12-12 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.4/Multi-Page-Screen-OCR-win.zip) | ~152 KB | Enforced pure-Unicode multi-line matrix alignment (`⎡ ... ⎤`) and automatic `$`/`\begin{bmatrix}` cleanup when `LaTeX Math` is unchecked. |
 | **v1.7.3** | 2026-12-12 | [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.3/Multi-Page-Screen-OCR-win.zip) | ~150 KB | Added direct **`Save PNGs...`** & multi-page **`Save PDF...`** (`Export-BitmapsToPdf`) buttons to export queued screenshots as PNG or PDF. |
@@ -40,7 +41,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.8.0 (Latest)** | 2026-12-14 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.0/MultiPageScreenOCR-arm64-v8a.apk) | 7.7 MB | **Day 1 Rollout:** Added **`Table Mode`** (Markdown pipe tables) + **`Copy Excel`** (TSV) & **`Save .csv`** export buttons. |
+| **v1.8.1 (Latest)** | 2026-12-15 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.1/MultiPageScreenOCR-arm64-v8a.apk) | 7.7 MB | **Day 2 Rollout:** Added **`Markdown (.md)`** Notion/Obsidian formatter + **`Save .md`** export button alongside `Copy Excel` & `Save .csv`. |
+| **v1.8.0** | 2026-12-14 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.0/MultiPageScreenOCR-arm64-v8a.apk) | 7.7 MB | **Day 1 Rollout:** Added **`Table Mode`** (Markdown pipe tables) + **`Copy Excel`** (TSV) & **`Save .csv`** export buttons. |
 | **v1.7.5** | 2026-12-14 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.5/MultiPageScreenOCR-arm64-v8a.apk) | 7.7 MB | Fixed Android 14+ self-capture bug (`MediaProjectionConfig` default display + transition frame guard + stale buffer drain). |
 | **v1.7.4** | 2026-12-12 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.4/MultiPageScreenOCR-arm64-v8a.apk) | 7.7 MB | Enforced pure-Unicode multi-line matrix alignment (`⎡ ... ⎤`) and automatic `$`/`\begin{bmatrix}` cleanup when `LaTeX Math` is unchecked. |
 | **v1.7.3** | 2026-12-12 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.3/MultiPageScreenOCR-arm64-v8a.apk) | 7.7 MB | Fixed mobile screen capture / cutout `Area` crop / clipboard copy, added **Dark-Mode auto-inversion OCR**, 1-tap `OCR (0)`, and **Save Screenshots as PNG / PDF**. |
@@ -69,7 +71,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.8.0 (Latest)** | 2026-12-14 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.0/MultiPageScreenOCR-armeabi-v7a.apk) | 6.9 MB | **Day 1 Rollout:** Added **`Table Mode`** (Markdown pipe tables) + **`Copy Excel`** (TSV) & **`Save .csv`** export buttons. |
+| **v1.8.1 (Latest)** | 2026-12-15 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.1/MultiPageScreenOCR-armeabi-v7a.apk) | 6.9 MB | **Day 2 Rollout:** Added **`Markdown (.md)`** Notion/Obsidian formatter + **`Save .md`** export button alongside `Copy Excel` & `Save .csv`. |
+| **v1.8.0** | 2026-12-14 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.0/MultiPageScreenOCR-armeabi-v7a.apk) | 6.9 MB | **Day 1 Rollout:** Added **`Table Mode`** (Markdown pipe tables) + **`Copy Excel`** (TSV) & **`Save .csv`** export buttons. |
 | **v1.7.5** | 2026-12-14 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.5/MultiPageScreenOCR-armeabi-v7a.apk) | 6.9 MB | Fixed Android 14+ self-capture bug (`MediaProjectionConfig` default display + transition frame guard + stale buffer drain). |
 | **v1.7.4** | 2026-12-12 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.4/MultiPageScreenOCR-armeabi-v7a.apk) | 6.9 MB | Enforced pure-Unicode multi-line matrix alignment (`⎡ ... ⎤`) and automatic `$`/`\begin{bmatrix}` cleanup when `LaTeX Math` is unchecked. |
 | **v1.7.3** | 2026-12-12 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.3/MultiPageScreenOCR-armeabi-v7a.apk) | 6.9 MB | Fixed mobile screen capture / cutout `Area` crop / clipboard copy, added **Dark-Mode auto-inversion OCR**, and **Save Screenshots as PNG / PDF**. |
@@ -98,7 +101,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.8.0 (Latest)** | 2026-12-14 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.0/MultiPageScreenOCR-x86_64.apk) | 7.8 MB | **Day 1 Rollout:** Added **`Table Mode`** (Markdown pipe tables) + **`Copy Excel`** (TSV) & **`Save .csv`** export buttons. |
+| **v1.8.1 (Latest)** | 2026-12-15 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.1/MultiPageScreenOCR-x86_64.apk) | 7.8 MB | **Day 2 Rollout:** Added **`Markdown (.md)`** Notion/Obsidian formatter + **`Save .md`** export button alongside `Copy Excel` & `Save .csv`. |
+| **v1.8.0** | 2026-12-14 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.0/MultiPageScreenOCR-x86_64.apk) | 7.8 MB | **Day 1 Rollout:** Added **`Table Mode`** (Markdown pipe tables) + **`Copy Excel`** (TSV) & **`Save .csv`** export buttons. |
 | **v1.7.5** | 2026-12-14 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.5/MultiPageScreenOCR-x86_64.apk) | 7.8 MB | Fixed Android 14+ self-capture bug (`MediaProjectionConfig` default display + transition frame guard + stale buffer drain). |
 | **v1.7.4** | 2026-12-12 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.4/MultiPageScreenOCR-x86_64.apk) | 7.8 MB | Enforced pure-Unicode multi-line matrix alignment (`⎡ ... ⎤`) and automatic `$`/`\begin{bmatrix}` cleanup when `LaTeX Math` is unchecked. |
 | **v1.7.3** | 2026-12-12 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.7.3/MultiPageScreenOCR-x86_64.apk) | 7.8 MB | Fixed mobile screen capture / cutout `Area` crop / clipboard copy, added **Dark-Mode auto-inversion OCR**, and **Save Screenshots as PNG / PDF**. |

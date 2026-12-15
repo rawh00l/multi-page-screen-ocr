@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.8.0"
+$script:AppVersion = "1.8.1"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:LastSnapshots = New-Object System.Collections.Generic.List[hashtable]
 $script:CompareIdx = 0
@@ -33,6 +33,7 @@ $script:SavedBoostInk = $false
 $script:SavedIncludeHeaders = $false
 $script:SavedMathLatex = $false
 $script:SavedTableMode = $false
+$script:SavedMarkdownMode = $false
 $script:VisionProvider = "Gemini"
 $script:VisionApiKey = ""
 $script:VisionEndpoint = "http://localhost:11434/v1/chat/completions"
@@ -59,6 +60,7 @@ if (Test-Path $script:ConfigPath) {
         if ($null -ne $cfg.includeHeaders) { $script:SavedIncludeHeaders = [bool]$cfg.includeHeaders }
         if ($null -ne $cfg.mathLatex) { $script:SavedMathLatex = [bool]$cfg.mathLatex }
         if ($null -ne $cfg.tableMode) { $script:SavedTableMode = [bool]$cfg.tableMode }
+        if ($null -ne $cfg.markdownMode) { $script:SavedMarkdownMode = [bool]$cfg.markdownMode }
         if (-not [string]::IsNullOrWhiteSpace($cfg.visionEndpoint)) { $script:VisionEndpoint = [string]$cfg.visionEndpoint }
         if (-not [string]::IsNullOrWhiteSpace($cfg.visionModel)) { $script:VisionModel = [string]$cfg.visionModel }
         if ($null -ne $cfg.updateNotify) { $script:UpdateNotifyEnabled = [bool]$cfg.updateNotify }
@@ -78,6 +80,7 @@ function Save-AppSettings {
             includeHeaders      = $script:SavedIncludeHeaders
             mathLatex           = $script:SavedMathLatex
             tableMode           = $script:SavedTableMode
+            markdownMode        = $script:SavedMarkdownMode
             visionProvider      = $script:VisionProvider
             visionKey           = $script:VisionApiKey
             visionEndpoint      = $script:VisionEndpoint
@@ -303,12 +306,12 @@ function Select-ScreenRegion {
           </StackPanel>
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-          <Button x:Name="BtnWhatsNew" Content="What's New v1.8.0" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
+          <Button x:Name="BtnWhatsNew" Content="What's New v1.8.1" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
           <Button x:Name="BtnTheme" Content="Theme: Auto" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
           <Button x:Name="BtnMenu" Content="Menu  ▾" Style="{StaticResource BtnNav}" Padding="14,6">
             <Button.ContextMenu>
               <ContextMenu x:Name="HeaderContextMenu" FontFamily="Segoe UI" FontSize="13">
-                <MenuItem x:Name="MenuWhatsNew" Header="What's New in v1.8.0"/>
+                <MenuItem x:Name="MenuWhatsNew" Header="What's New in v1.8.1"/>
                 <MenuItem x:Name="MenuGuide" Header="How to Use (All Features)  [F1]"/>
                 <MenuItem x:Name="MenuShortcuts" Header="Keyboard Shortcuts"/>
                 <MenuItem x:Name="MenuHelp" Header="Help &amp; Support"/>
@@ -441,7 +444,8 @@ function Select-ScreenRegion {
             <Border Background="{DynamicResource SubBg}" CornerRadius="16" Padding="3">
               <StackPanel Orientation="Horizontal">
                 <Button x:Name="BtnFmtNormal" Content="Normal Text" Style="{StaticResource BtnPrimary}" Padding="12,4" FontSize="12"/>
-                <Button x:Name="BtnFmtTable" Content="Table (Excel/CSV)" Style="{StaticResource BtnNav}" Padding="12,4" FontSize="12" Margin="3,0"/>
+                <Button x:Name="BtnFmtMarkdown" Content="Markdown (.md)" Style="{StaticResource BtnNav}" Padding="12,4" FontSize="12" Margin="3,0"/>
+                <Button x:Name="BtnFmtTable" Content="Table (Excel/CSV)" Style="{StaticResource BtnNav}" Padding="12,4" FontSize="12" Margin="0,0,3,0"/>
                 <Button x:Name="BtnFmtLatex" Content="LaTeX Math" Style="{StaticResource BtnNav}" Padding="12,4" FontSize="12"/>
               </StackPanel>
             </Border>
@@ -546,6 +550,7 @@ function Select-ScreenRegion {
             <Button x:Name="BtnCopyAll" Content="Copy All Text" Style="{StaticResource BtnPrimary}" Margin="0,0,8,0"/>
             <Button x:Name="BtnCopyExcel" Content="Copy Excel" Style="{StaticResource BtnBase}" Margin="0,0,8,0" ToolTip="Copy extracted tables as spreadsheet columns (TSV) to paste directly into Excel or Google Sheets"/>
             <Button x:Name="BtnSaveCsv" Content="Save .csv..." Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
+            <Button x:Name="BtnSaveMd" Content="Save .md..." Style="{StaticResource BtnBase}" Margin="0,0,8,0" ToolTip="Save clean Markdown note (.md) for Notion or Obsidian"/>
             <Button x:Name="BtnSaveTxt" Content="Save .txt..." Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
             <Button x:Name="BtnCleanText" Content="Clean" Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
             <Button x:Name="BtnClearText" Content="Clear" Style="{StaticResource BtnDanger}"/>
@@ -619,6 +624,7 @@ $BtnLoadPdf       = $window.FindName("BtnLoadPdf")
 $CmbOcrEngine     = $window.FindName("CmbOcrEngine")
 $BtnSetupVision   = $window.FindName("BtnSetupVision")
 $BtnFmtNormal     = $window.FindName("BtnFmtNormal")
+$BtnFmtMarkdown   = $window.FindName("BtnFmtMarkdown")
 $BtnFmtTable      = $window.FindName("BtnFmtTable")
 $BtnFmtLatex      = $window.FindName("BtnFmtLatex")
 $BtnToggleAdvOpts = $window.FindName("BtnToggleAdvOpts")
@@ -654,6 +660,7 @@ $BtnClearText     = $window.FindName("BtnClearText")
 $BtnCopyAll       = $window.FindName("BtnCopyAll")
 $BtnCopyExcel     = $window.FindName("BtnCopyExcel")
 $BtnSaveCsv       = $window.FindName("BtnSaveCsv")
+$BtnSaveMd        = $window.FindName("BtnSaveMd")
 $BtnSaveTxt       = $window.FindName("BtnSaveTxt")
 
 $LblRegion.Text = "Area: Full Primary Screen ($($script:SelectedRegion.Width)x$($script:SelectedRegion.Height))"
@@ -831,20 +838,26 @@ function ConvertTo-WpfThumb {
 function Update-FormatPillsUI {
     $primaryStyle = $window.Resources["BtnPrimary"]
     $navStyle = $window.Resources["BtnNav"]
-    if ($BtnFmtNormal) { $BtnFmtNormal.Style = if (-not $script:SavedTableMode -and -not $script:SavedMathLatex) { $primaryStyle } else { $navStyle } }
-    if ($BtnFmtTable)  { $BtnFmtTable.Style  = if ($script:SavedTableMode) { $primaryStyle } else { $navStyle } }
-    if ($BtnFmtLatex)  { $BtnFmtLatex.Style  = if ($script:SavedMathLatex) { $primaryStyle } else { $navStyle } }
+    if ($BtnFmtNormal)   { $BtnFmtNormal.Style   = if (-not $script:SavedTableMode -and -not $script:SavedMathLatex -and -not $script:SavedMarkdownMode) { $primaryStyle } else { $navStyle } }
+    if ($BtnFmtMarkdown) { $BtnFmtMarkdown.Style = if ($script:SavedMarkdownMode) { $primaryStyle } else { $navStyle } }
+    if ($BtnFmtTable)    { $BtnFmtTable.Style    = if ($script:SavedTableMode) { $primaryStyle } else { $navStyle } }
+    if ($BtnFmtLatex)    { $BtnFmtLatex.Style    = if ($script:SavedMathLatex) { $primaryStyle } else { $navStyle } }
 }
 
 function Set-OutputFormatMode {
-    param([ValidateSet("unicode", "table", "latex")][string]$Mode)
+    param([ValidateSet("unicode", "markdown", "table", "latex")][string]$Mode)
+    $script:SavedMarkdownMode = ($Mode -eq "markdown")
     $script:SavedTableMode = ($Mode -eq "table")
     $script:SavedMathLatex = ($Mode -eq "latex")
     if ($Mode -ne "unicode" -and $CmbOcrEngine.SelectedIndex -ne 1) {
         $CmbOcrEngine.SelectedIndex = 1
         $script:SavedEngineMode = "Vision"
         Update-VisionStatusUI
-        $LblStatus.Text = if ($Mode -eq "table") { "Table format active — switched to AI Vision." } else { "LaTeX Math active — switched to AI Vision." }
+        $LblStatus.Text = switch ($Mode) {
+            "table"    { "Table format active — switched to AI Vision." }
+            "markdown" { "Markdown (.md) active — switched to AI Vision for Notion/Obsidian notes." }
+            default    { "LaTeX Math active — switched to AI Vision." }
+        }
     }
     Update-FormatPillsUI
     Save-AppSettings
@@ -878,7 +891,7 @@ function Update-ComparePhotoUI {
 }
 
 function Update-GuidedHighlight {
-    $allTargets = @($BtnRegion, $BtnAutoCapture, $BtnSnapAdd, $BtnLoadFiles, $BtnSetupVision, $BtnRunQueue, $BtnCopyAll, $BtnCopyExcel, $BtnSaveCsv, $BtnSaveTxt)
+    $allTargets = @($BtnRegion, $BtnAutoCapture, $BtnSnapAdd, $BtnLoadFiles, $BtnSetupVision, $BtnRunQueue, $BtnCopyAll, $BtnCopyExcel, $BtnSaveCsv, $BtnSaveMd, $BtnSaveTxt)
     $skyBrush = (New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromRgb(56, 189, 248)))
     foreach ($ctrl in $allTargets) {
         if ($null -eq $ctrl) { continue }
@@ -898,6 +911,7 @@ function Update-GuidedHighlight {
     $useVision = ($CmbOcrEngine.SelectedIndex -eq 1)
     $needsVisionKey = ($useVision -and $script:VisionProvider -eq "Gemini" -and [string]::IsNullOrWhiteSpace($script:VisionApiKey))
     $isTableOut = ([bool]$script:SavedTableMode) -or (($outTxt -match '\|[^\r\n]+\|') -and ($outTxt -match '(?m)^\|?\s*-{2,}'))
+    $isMarkdownOut = ([bool]$script:SavedMarkdownMode) -and (-not $isTableOut)
 
     # Contextual Output Action Bar + One Primary CTA
     if ($PanelOutputActions) {
@@ -906,6 +920,9 @@ function Update-GuidedHighlight {
     if ($BtnCopyAll -and $BtnCopyExcel) {
         $BtnCopyAll.Style = if ($isTableOut) { $window.Resources["BtnBase"] } else { $window.Resources["BtnPrimary"] }
         $BtnCopyExcel.Style = if ($isTableOut) { $window.Resources["BtnPrimary"] } else { $window.Resources["BtnBase"] }
+    }
+    if ($BtnSaveMd) {
+        $BtnSaveMd.Style = if ($isMarkdownOut) { $window.Resources["BtnPrimary"] } else { $window.Resources["BtnBase"] }
     }
 
     if ($qCount -gt 0 -and $needsVisionKey) {
@@ -922,6 +939,9 @@ function Update-GuidedHighlight {
         if ($isTableOut) {
             & $applyGlow $BtnCopyExcel
             if ($LblNextStep) { $LblNextStep.Text = "Step 3/3 → Click 'Copy Excel' (Ctrl+V into Sheets) or 'Save .csv...'" }
+        } elseif ($isMarkdownOut) {
+            & $applyGlow $BtnSaveMd
+            if ($LblNextStep) { $LblNextStep.Text = "Step 3/3 → Markdown ready! Click 'Copy All Text' or 'Save .md...'" }
         } else {
             & $applyGlow $BtnCopyAll
             if ($LblNextStep) { $LblNextStep.Text = "Step 3/3 → Copied! Paste anywhere or click 'Save .txt...'" }
@@ -1340,7 +1360,7 @@ function Run-OcrOnQueue {
         Update-ComparePhotoUI
 
         $boost = [bool]$ChkBoostInk.IsChecked
-        $mathFormat = if ($script:SavedTableMode) { "table" } elseif ($script:SavedMathLatex) { "latex" } else { "unicode" }
+        $mathFormat = if ($script:SavedTableMode) { "table" } elseif ($script:SavedMarkdownMode) { "markdown" } elseif ($script:SavedMathLatex) { "latex" } else { "unicode" }
         for ($i = 0; $i -lt $total; $i++) {
             $item = $script:Queue[$i]
             $pct = [Math]::Round(($i / [double][Math]::Max(1, $total)) * 100)
@@ -1634,6 +1654,7 @@ $ChkBoostInk.Add_Unchecked({ $script:SavedBoostInk = $false; Save-AppSettings })
 $ChkIncludeHeaders.Add_Checked({ $script:SavedIncludeHeaders = $true; Save-AppSettings })
 $ChkIncludeHeaders.Add_Unchecked({ $script:SavedIncludeHeaders = $false; Save-AppSettings })
 $BtnFmtNormal.Add_Click({ Set-OutputFormatMode -Mode "unicode" })
+if ($BtnFmtMarkdown) { $BtnFmtMarkdown.Add_Click({ Set-OutputFormatMode -Mode "markdown" }) }
 $BtnFmtTable.Add_Click({ Set-OutputFormatMode -Mode "table" })
 $BtnFmtLatex.Add_Click({ Set-OutputFormatMode -Mode "latex" })
 $BtnToggleAdvOpts.Add_Click({
@@ -1768,6 +1789,24 @@ $BtnSaveCsv.Add_Click({
     $dlg.Dispose()
 })
 
+if ($BtnSaveMd) {
+    $BtnSaveMd.Add_Click({
+        if ([string]::IsNullOrWhiteSpace($TxtOut.Text)) {
+            [System.Windows.MessageBox]::Show($window, "Nothing to export yet! Run OCR first.", "Save Markdown", "OK", "Information") | Out-Null
+            return
+        }
+        $md = Convert-TextToMarkdownNote -Text $TxtOut.Text
+        $dlg = New-Object System.Windows.Forms.SaveFileDialog
+        $dlg.Filter = "Markdown Note (*.md)|*.md"
+        $dlg.FileName = "mlpocr-note-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".md"
+        if ($dlg.ShowDialog() -eq "OK") {
+            [System.IO.File]::WriteAllText($dlg.FileName, $md, [System.Text.Encoding]::UTF8)
+            $LblStatus.Text = "Saved Markdown note to $($dlg.FileName)"
+        }
+        $dlg.Dispose()
+    })
+}
+
 $BtnSaveTxt.Add_Click({
     $dlg = New-Object System.Windows.Forms.SaveFileDialog
     $dlg.Filter = "Text File (*.txt)|*.txt"
@@ -1820,16 +1859,16 @@ $BtnGuide.Add_Click({
 function Show-WhatsNewDialog {
     Show-FormattedDialog -Title "What's New in MLPocr v$($script:AppVersion)" -Subtitle "Latest Features & Improvements • rahool.me" -Sections @(
         @{
-            Heading = "1. Table Mode -> Copy Excel & Save .csv"
-            Body = "Tick 'Table Mode (Excel/CSV)' to extract bills, marksheets, and grids as clean Markdown tables, then click 'Copy Excel' (TSV) or 'Save .csv...' (UTF-8 BOM) cleanly."
+            Heading = "1. Markdown (.md) & Notion / Obsidian Formatter (New in v1.8.1)"
+            Body = "Select 'Markdown (.md)' in Output format pills to extract notes with # headings, lists, code fences, tables, and `$...$` / `$$...$$` math — then click 'Save .md...'."
         },
         @{
-            Heading = "2. Native WinGUI MLPocr.exe (Zero Terminal & Custom Taskbar Icon)"
-            Body = "MLPocr now hosts its desktop UI directly inside MLPocr.exe with zero terminal popup, shows the MLPocr icon in the Taskbar, and registers in Windows Settings -> Installed apps."
+            Heading = "2. Table Mode -> Copy Excel & Save .csv"
+            Body = "Select 'Table (Excel/CSV)' to extract bills, marksheets, and grids as clean Markdown tables, then click 'Copy Excel' (TSV) or 'Save .csv...' (UTF-8 BOM)."
         },
         @{
-            Heading = "3. Smart Next-Step Highlight, Shortcuts & Release History"
-            Body = "Buttons glow automatically to guide your next step after selecting an area, queuing pages, or finishing OCR. Use Ctrl+Enter to run OCR, F1 for this guide, and Menu -> Download & Release History for all versions (v1.0.0–v1.8.0)."
+            Heading = "3. Terminal-Free MLPocr.exe, Smart Highlights & Shortcuts"
+            Body = "Direct WinGUI host with custom Taskbar icon, Windows Installed apps registration, glowing next-step buttons, Ctrl+Enter OCR, F1 Guide, and Menu -> Download & Release History."
         }
     )
 }
@@ -2040,7 +2079,7 @@ $window.Add_ContentRendered({
         Save-AppSettings
         $window.Dispatcher.BeginInvoke([Action]{
             try {
-                if ([System.Windows.MessageBox]::Show($window, "MLPocr upgraded to v$($script:AppVersion)!`n`n• Table Mode -> Copy Excel & Save .csv`n• Native terminal-free MLPocr.exe + Installed apps`n• Smart Next-Step button highlight & F1 Guide`n`nOpen 'What's New' & Guide now?", "Welcome to MLPocr v$($script:AppVersion)", "YesNo", "Information") -eq "Yes") {
+                if ([System.Windows.MessageBox]::Show($window, "MLPocr upgraded to v$($script:AppVersion)!`n`n• Markdown (.md) Export & Notion/Obsidian Formatter`n• Table Mode -> Copy Excel & Save .csv`n• Terminal-free MLPocr.exe & Smart Next-Step Highlights`n`nOpen 'What's New' & Guide now?", "Welcome to MLPocr v$($script:AppVersion)", "YesNo", "Information") -eq "Yes") {
                     Show-WhatsNewDialog
                 }
             } catch {}

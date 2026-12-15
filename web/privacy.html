@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
   <meta name="google-adsense-account" content="ca-pub-8466864843013706" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8466864843013706" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.8.0d" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.8.1" />
 </head>
 <body>
   <header class="site-header">
@@ -57,7 +57,7 @@
 
       <h2>4. Google AdSense &amp; Third-Party Cookies</h2>
       <p>
-        <code>rahool.me</code> uses (or plans to use) <strong>Google AdSense</strong> to support free hosting and AI scan costs. No cookies are set by MLPocr's own client-side OCR engine (which uses browser storage only for theme preference and community upvote deduplication).
+        <code>rahool.me</code> uses (or plans to use) <strong>Google AdSense</strong> to support free hosting and AI scan costs. Client-side OCR itself requires no login cookies (and uses local browser storage only for theme preference and feedback upvote deduplication). If you optionally sign in for native app downloads or key sync, a single <code>HttpOnly</code> session cookie (<code>mlpocr_session</code>) keeps you signed in.
       </p>
       <ul>
         <li>If Google AdSense serves ads in your region, third-party vendors including Google may use cookies or local signals according to Google's consent/privacy policies to serve ads.</li>
@@ -65,12 +65,17 @@
         <li>You may opt out of personalized advertising anytime by visiting <a href="https://adssettings.google.com" target="_blank" rel="noopener">Google Ads Settings</a> or <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener">aboutads.info</a>.</li>
       </ul>
 
-      <h2>5. Community Feedback &amp; Feature Board</h2>
+      <h2>5. Optional Accounts, Google Sign-In &amp; Encrypted Key Sync</h2>
       <p>
-        When you post a review, bug report, or feature request via the feedback form on <code>rahool.me</code> (<code>/api/feedback</code>), the submitted category, platform, optional display name (defaults to Anonymous User), optional star rating, and message are stored in Cloudflare KV / edge cache (retaining up to the latest 150 posts) and displayed publicly on the community feedback wall. We enforce daily spam/upvote limits using temporary IP-scoped keys that expire within 24 hours; caller IP addresses are never stored on posts or shown publicly. To request removal of a post, contact <strong>support@rahool.me</strong>.
+        Web OCR on <code>rahool.me</code> does not require registration. Creating a free account (via Email/Password or <strong>Sign in with Google</strong>) is required only to download native Windows/Android installers or to optionally sync your preferences and personal Gemini API key across visits. Passwords are salted and PBKDF2-SHA256 hashed, and any personal Gemini API key you choose to save in Account Settings is AES-GCM encrypted at rest and never exposed back into browser DOM or logs.
       </p>
 
-      <h2>6. Contact Regarding Privacy</h2>
+      <h2>6. Community Feedback &amp; Feature Board</h2>
+      <p>
+        When you post a review, bug report, or feature request via the feedback form on <code>rahool.me</code> (<code>/api/feedback</code>), the submitted category, platform, optional display name (defaults to Anonymous User), optional star rating, and message are stored in Cloudflare KV / edge cache (retaining up to the latest 150 posts) and displayed publicly on the community feedback wall. We enforce daily spam/upvote limits using temporary IP-scoped keys that expire within 24 hours; caller IP addresses are never stored on posts or shown publicly. To request removal of a post or account deletion, contact <strong>support@rahool.me</strong>.
+      </p>
+
+      <h2>7. Contact Regarding Privacy</h2>
       <p>
         If you have questions about this Privacy Policy or wish to request support, contact us via <a href="/contact">Contact &amp; Support</a> or email <strong>support@rahool.me</strong>.
       </p>
@@ -90,6 +95,6 @@
       </div>
     </div>
   </footer>
-  <script src="/assets/js/site.js?v=1.8.0d" defer></script>
+  <script src="/assets/js/site.js?v=1.8.1" defer></script>
 </body>
 </html>

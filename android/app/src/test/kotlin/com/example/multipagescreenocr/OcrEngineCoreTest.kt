@@ -102,13 +102,24 @@ class OcrEngineCoreTest {
   }
 
   @Test
-  fun buildOcrPrompt_supportsUnicodeLatexAndTableModes() {
+  fun buildOcrPrompt_supportsUnicodeLatexMarkdownAndTableModes() {
     val unicodePrompt = VisionOcrEngine.buildOcrPrompt(MathFormat.UNICODE)
     val latexPrompt = VisionOcrEngine.buildOcrPrompt(MathFormat.LATEX)
     val tablePrompt = VisionOcrEngine.buildOcrPrompt(MathFormat.TABLE)
+    val mdPrompt = VisionOcrEngine.buildOcrPrompt(MathFormat.MARKDOWN)
     assertTrue(unicodePrompt.contains("matrices") && unicodePrompt.contains("NEVER use LaTeX") && unicodePrompt.contains("⎡"))
     assertTrue(latexPrompt.contains("\\begin{bmatrix}") && latexPrompt.contains("$$"))
     assertTrue(tablePrompt.contains("Markdown tables") && tablePrompt.contains("| Column 1 |"))
+    assertTrue(mdPrompt.contains("Notion/Obsidian") && mdPrompt.contains("headings"))
+  }
+
+  @Test
+  fun formatAsMarkdownNote_stripsOuterFenceAndNormalizesBullets() {
+    val raw = "```markdown\n# Notes\n• First item\n\n\n• Second item\n```"
+    val md = OcrEngineCore.formatAsMarkdownNote(raw)
+    assertTrue(md.startsWith("# Notes"))
+    assertTrue(md.contains("- First item") && md.contains("- Second item"))
+    assertFalse(md.contains("```"))
   }
 
   @Test

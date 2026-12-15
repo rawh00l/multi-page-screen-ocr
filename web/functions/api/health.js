@@ -28,6 +28,8 @@ export async function onRequestGet(context) {
       freeAiConfigured: Boolean((env.GEMINI_API_KEY || "").trim()),
       dailyLimit,
       remaining: Math.max(0, dailyLimit - used),
+      googleClientId: (env.GOOGLE_CLIENT_ID || "").trim(),
+      persistentAuth: Boolean(env.USERS_KV || env.RATE_LIMIT_KV || env.FEEDBACK_KV),
     }),
     {
       status: 200,

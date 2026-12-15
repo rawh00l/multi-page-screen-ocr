@@ -19,6 +19,7 @@ enum class VisionProvider(val label: String) {
 
 enum class MathFormat {
   UNICODE,
+  MARKDOWN,
   LATEX,
   TABLE
 }
@@ -34,10 +35,14 @@ object VisionOcrEngine {
   private const val OCR_PROMPT_TABLE =
     "Transcribe EVERY line, heading, and table in this image completely from top to bottom. Represent EVERY table, marksheet, schedule, invoice, or multi-column grid as clean GitHub-Flavored Markdown tables using | Column 1 | Column 2 | rows with a | --- | --- | separator line and one row per line. Preserve empty cells as | | cleanly and keep original Unicode text (English, Hindi, Tamil, currency/math symbols). Output ONLY the transcribed text and Markdown tables with no commentary or markdown code fences."
 
+  private const val OCR_PROMPT_MARKDOWN =
+    "Transcribe EVERY line, heading, list, table, code snippet, and equation in this image completely from top to bottom as clean Notion/Obsidian-ready Markdown. Use # / ## headings for titles and section headers, - or 1. for bullet/numbered lists, fenced ``` code blocks for code, | Column 1 | Column 2 | GitHub-Flavored Markdown tables for any tables, and standard \$...\$ inline / \$\$...\$\$ display LaTeX for mathematical equations and matrices. Preserve original script/language (English, Hindi, Tamil, etc.) verbatim. Output ONLY the Markdown note itself with no conversational preamble and no outer ```markdown wrapper."
+
   fun buildOcrPrompt(mathFormat: MathFormat = MathFormat.UNICODE): String {
     return when (mathFormat) {
       MathFormat.LATEX -> OCR_PROMPT_LATEX
       MathFormat.TABLE -> OCR_PROMPT_TABLE
+      MathFormat.MARKDOWN -> OCR_PROMPT_MARKDOWN
       MathFormat.UNICODE -> OCR_PROMPT_UNICODE
     }
   }
@@ -328,7 +333,11 @@ object VisionOcrEngine {
         }
         if (lastError != null) throw lastError
         val rawText = extractGeminiResponseText(raw)
-        if (mathFormat == MathFormat.LATEX) rawText else convertLatexMathToUnicode(rawText)
+        when (mathFormat) {
+          MathFormat.LATEX -> rawText
+          MathFormat.MARKDOWN -> OcrEngineCore.formatAsMarkdownNote(rawText)
+          else -> convertLatexMathToUnicode(rawText)
+        }
       }
 
       VisionProvider.CUSTOM -> {
@@ -361,7 +370,11 @@ object VisionOcrEngine {
           .getJSONObject("message")
           .optString("content", "")
           .trim()
-        if (mathFormat == MathFormat.LATEX) msgText else convertLatexMathToUnicode(msgText)
+        when (mathFormat) {
+          MathFormat.LATEX -> msgText
+          MathFormat.MARKDOWN -> OcrEngineCore.formatAsMarkdownNote(msgText)
+          else -> convertLatexMathToUnicode(msgText)
+        }
       }
     }
   }

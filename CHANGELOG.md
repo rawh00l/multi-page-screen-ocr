@@ -2,6 +2,14 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.8.1] - 2026-12-15
+### Added & Improved
+- **Day 2 Rollout — Markdown (`.md`) Export & Notion/Obsidian Formatter (Web, Windows & Android):**
+  - Added **`Markdown (.md)`** output format (`MathFormat.MARKDOWN` / `OCR_PROMPT_MARKDOWN`) across `rahool.me`, Windows (`MultiPageOCR.ps1` + `vision-ocr.ps1` + `ocr-core.ps1`), and Android (`VisionOcrEngine.kt` + `OcrEngineCore.kt` + `MainScreen.kt`) to output structured `#` headings, `-` / `1.` lists, code fences, Markdown tables, and Notion/Obsidian `$...$` / `$$...$$` math.
+  - Added 1-click **`Save .md`** / **`Save .md...`** export actions with automatic outer code-fence unwrapping and bullet normalization (`•` → `-`), plus glowing `EXPORT_MARKDOWN` guidance.
+- **Optional Accounts, Google Sign-In, App Download Gate & Encrypted Saved Key Sync (`rahool.me`):**
+  - Web OCR on `rahool.me` remains free with zero login required. Added optional lightweight sign-up/login (Minimal Email/Password + Google Identity Services `/api/auth`), encrypted saved personal Gemini API key & preferences sync (`/api/account`), and gated installer downloads via `/api/download`.
+
 ## [1.8.0] - 2026-12-14
 ### Added & Improved
 - **Day 1 Rollout — Table to CSV / Excel-Paste (`TSV`) & Markdown Table Extractor (Web, Windows & Android):**

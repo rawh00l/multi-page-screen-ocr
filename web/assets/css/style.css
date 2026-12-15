@@ -1239,6 +1239,138 @@ html[data-theme="light"] .compare-col-highlight {
   font-size: 0.88rem;
 }
 
+/* Auth Modal & Account Pill (Minimal Signup, Google Login & Saved Key Sync) */
+.nav-auth-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(2, 4, 10, 0.72);
+  backdrop-filter: blur(10px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+.auth-overlay.open {
+  display: flex;
+}
+.auth-modal {
+  width: 100%;
+  max-width: 440px;
+  background: var(--glass);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  padding: 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  color: var(--text);
+  position: relative;
+}
+.auth-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.auth-modal-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.auth-close {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+}
+.auth-close:hover {
+  color: var(--text);
+  border-color: var(--brand);
+}
+.auth-banner {
+  background: var(--glass-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  margin-bottom: 14px;
+}
+.auth-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  background: var(--glass-subtle);
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+.auth-tab {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+.auth-tab.active {
+  background: var(--brand);
+  color: #ffffff;
+}
+.auth-google-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  margin: 10px 0;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.auth-status {
+  font-size: 0.82rem;
+  min-height: 18px;
+  color: var(--text-secondary);
+}
+.auth-status.err {
+  color: #f87171;
+}
+.auth-status.ok {
+  color: #34d399;
+}
+.account-card-row {
+  background: var(--glass-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
 /* Unobtrusive AdSense Hooks (collapsed visually until AdSense renders inside) */
 .ad-slot-quiet {
   max-width: 760px;

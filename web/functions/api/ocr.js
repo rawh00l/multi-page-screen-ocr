@@ -5,6 +5,8 @@
  * GEMINI_API_KEY secret (never sent to or readable by the browser).
  */
 
+import { decryptSecret, readAuthenticatedUser } from "./auth.js";
+
 const OCR_PROMPT_UNICODE =
   "Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim, preserving original script and language (English, Hindi, Tamil, or other Unicode characters) without translating. Preserve line breaks and list numbers. NEVER use LaTeX syntax, $ dollar signs, \\begin{bmatrix}, \\frac, or backslash commands — output ONLY pure plain Unicode text (e.g., write x², -36, |A|, ±, √, ∫, ∑, ≤, ≥, ≠, ÷, ×). For matrices and determinants, draw aligned multi-line Unicode box brackets (⎡ ... ⎤ / ⎢ ... ⎥ / ⎣ ... ⎦, or | ... | for determinants) with each row on its own line. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.";
 
@@ -14,10 +16,20 @@ const OCR_PROMPT_LATEX =
 const OCR_PROMPT_TABLE =
   "Transcribe EVERY line, heading, and table in this image completely from top to bottom. Represent EVERY table, marksheet, schedule, invoice, or multi-column grid as clean GitHub-Flavored Markdown tables using | Column 1 | Column 2 | rows with a | --- | --- | separator line and one row per line. Preserve empty cells as | | cleanly and keep original Unicode text (English, Hindi, Tamil, currency/math symbols). Output ONLY the transcribed text and Markdown tables with no commentary or markdown code fences.";
 
+const OCR_PROMPT_MARKDOWN =
+  "Transcribe EVERY line, heading, list, table, code snippet, and equation in this image completely from top to bottom as clean Notion/Obsidian-ready Markdown. Use # / ## headings for titles and section headers, - or 1. for bullet/numbered lists, fenced ``` code blocks for code, | Column 1 | Column 2 | GitHub-Flavored Markdown tables for any tables, and standard $...$ inline / $$...$$ display LaTeX for mathematical equations and matrices. Preserve original script/language (English, Hindi, Tamil, etc.) verbatim. Output ONLY the Markdown note itself with no conversational preamble and no outer ```markdown wrapper.";
+
 export function getOcrPrompt(mathFormat = "unicode") {
   if (mathFormat === "latex") return OCR_PROMPT_LATEX;
   if (mathFormat === "table") return OCR_PROMPT_TABLE;
+  if (mathFormat === "markdown") return OCR_PROMPT_MARKDOWN;
   return OCR_PROMPT_UNICODE;
+}
+
+export function stripOuterMarkdownFence(text) {
+  const s = String(text || "").trim();
+  const m = /^```(?:markdown|md)?\s*\r?\n([\s\S]*?)\r?\n```$/i.exec(s);
+  return m ? m[1].trim() : s;
 }
 
 export function convertLatexMathToUnicode(text) {
@@ -282,7 +294,26 @@ async function verifyTurnstile(secret, token, ip) {
 export async function onRequestPost(context) {
   const { request, env } = context;
 
-  const apiKey = (env.GEMINI_API_KEY || "").trim();
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: "Invalid JSON request body." }, 400);
+  }
+
+  let userSavedKey = "";
+  const useSavedAccountKey = Boolean(body?.useSavedAccountKey);
+  if (useSavedAccountKey) {
+    const authUser = await readAuthenticatedUser(request, env);
+    if (authUser?.encryptedGeminiKey) {
+      userSavedKey = (await decryptSecret(authUser.encryptedGeminiKey, env)).trim();
+    }
+  }
+
+  const serverApiKey = (env.GEMINI_API_KEY || "").trim();
+  const apiKey = userSavedKey || serverApiKey;
+  const usingUserSavedKey = Boolean(userSavedKey);
+
   if (!apiKey) {
     return jsonResponse(
       {
@@ -294,17 +325,17 @@ export async function onRequestPost(context) {
     );
   }
 
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse({ error: "Invalid JSON request body." }, 400);
-  }
-
   const imageBase64 = String(body?.imageBase64 || "").replace(/^data:[^;]+;base64,/, "").trim();
   const mimeType = String(body?.mimeType || "image/jpeg").trim().toLowerCase();
   const rawFormat = String(body?.mathFormat || "").trim().toLowerCase();
-  const mathFormat = rawFormat === "latex" ? "latex" : rawFormat === "table" ? "table" : "unicode";
+  const mathFormat =
+    rawFormat === "latex"
+      ? "latex"
+      : rawFormat === "table"
+      ? "table"
+      : rawFormat === "markdown"
+      ? "markdown"
+      : "unicode";
 
   if (!imageBase64 || !ALLOWED_MIMES.has(mimeType)) {
     return jsonResponse({ error: "Please upload a valid PNG, JPG, or WebP image." }, 400);
@@ -318,7 +349,7 @@ export async function onRequestPost(context) {
 
   const ip = getClientIp(request);
 
-  if (env.TURNSTILE_SECRET_KEY) {
+  if (!usingUserSavedKey && env.TURNSTILE_SECRET_KEY) {
     const token = String(body?.turnstileToken || "");
     if (!token || !(await verifyTurnstile(env.TURNSTILE_SECRET_KEY, token, ip))) {
       return jsonResponse(
@@ -330,12 +361,12 @@ export async function onRequestPost(context) {
 
   const dailyLimit = Math.max(1, parseInt(env.FREE_DAILY_LIMIT || "5", 10) || 5);
   const key = getUtcDayKey(ip);
-  const currentCount = await readDailyCount(env, key);
+  const currentCount = usingUserSavedKey ? 0 : await readDailyCount(env, key);
 
-  if (currentCount >= dailyLimit) {
+  if (!usingUserSavedKey && currentCount >= dailyLimit) {
     return jsonResponse(
       {
-        error: `Daily free Handwriting AI limit reached (${dailyLimit} scans/day). Paste your own Gemini API key (kept only in this browser tab) or install the MLPocr Windows/Android app for unlimited batches.`,
+        error: `Daily free Handwriting AI limit reached (${dailyLimit} scans/day). Paste your own Gemini API key or sign in to use a saved key.`,
         code: "QUOTA_EXCEEDED",
         dailyLimit,
         remaining: 0,
@@ -385,16 +416,24 @@ export async function onRequestPost(context) {
         if (resp.ok) {
           const data = await resp.json();
           const rawText = extractGeminiText(data);
-          const text = mathFormat === "latex" ? rawText : convertLatexMathToUnicode(rawText);
+          const text =
+            mathFormat === "latex"
+              ? rawText
+              : mathFormat === "markdown"
+              ? stripOuterMarkdownFence(rawText)
+              : convertLatexMathToUnicode(rawText);
           const finishReason = data?.candidates?.[0]?.finishReason || "";
-          const nextCount = currentCount + 1;
-          await writeDailyCount(env, key, nextCount);
+          const nextCount = usingUserSavedKey ? currentCount : currentCount + 1;
+          if (!usingUserSavedKey) {
+            await writeDailyCount(env, key, nextCount);
+          }
           return jsonResponse({
             text,
             modelUsed: model,
             finishReason,
             dailyLimit,
-            remaining: Math.max(0, dailyLimit - nextCount),
+            remaining: usingUserSavedKey ? null : Math.max(0, dailyLimit - nextCount),
+            usedAccountKey: usingUserSavedKey,
           });
         }
 

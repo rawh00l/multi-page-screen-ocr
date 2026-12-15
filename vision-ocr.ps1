@@ -135,6 +135,9 @@ function Get-VisionOcrPrompt {
     if ($MathFormat -eq "table") {
         return 'Transcribe EVERY line, heading, and table in this image completely from top to bottom. Represent EVERY table, marksheet, schedule, invoice, or multi-column grid as clean GitHub-Flavored Markdown tables using | Column 1 | Column 2 | rows with a | --- | --- | separator line and one row per line. Preserve empty cells as | | cleanly and keep original Unicode text (English, Hindi, Tamil, currency/math symbols). Output ONLY the transcribed text and Markdown tables with no commentary or markdown code fences.'
     }
+    if ($MathFormat -eq "markdown") {
+        return 'Transcribe EVERY line, heading, list, table, code snippet, and equation in this image completely from top to bottom as clean Notion/Obsidian-ready Markdown. Use # / ## headings for titles and section headers, - or 1. for bullet/numbered lists, fenced ``` code blocks for code, | Column 1 | Column 2 | GitHub-Flavored Markdown tables for any tables, and standard $...$ inline / $$...$$ display LaTeX for mathematical equations and matrices. Preserve original script/language (English, Hindi, Tamil, etc.) verbatim. Output ONLY the Markdown note itself with no conversational preamble and no outer ```markdown wrapper.'
+    }
     return 'Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. NEVER use LaTeX syntax, $ dollar signs, \begin{bmatrix}, \frac, or backslash commands — output ONLY pure plain Unicode text (e.g., write x², -36, |A|, ±, √, ∫, ∑, ≤, ≥, ≠, ÷, ×). For matrices and determinants, draw aligned multi-line Unicode box brackets (⎡ ... ⎤ / ⎢ ... ⎥ / ⎣ ... ⎦, or | ... | for determinants) with each row on its own line. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.'
 }
 
@@ -310,6 +313,7 @@ function Invoke-VisionOcrOnBitmap {
                 $resp = Invoke-RestMethod -Uri $url -Method Post -ContentType "application/json" -Body $body -TimeoutSec 28
                 $script:_CachedVisionModel = $m
                 $rawText = Get-GeminiResponseText -Resp $resp
+                if ($MathFormat -eq "markdown") { return (Convert-TextToMarkdownNote -Text $rawText) }
                 if ($MathFormat -ne "latex") { return (Convert-LatexMathToUnicode -Text $rawText) }
                 return $rawText
             } catch {
@@ -323,6 +327,7 @@ function Invoke-VisionOcrOnBitmap {
                     $vUrl = Get-GeminiVisionUrl -ApiKey $ApiKey -Model $vm -UseVertexExpress
                     $resp = Invoke-RestMethod -Uri $vUrl -Method Post -ContentType "application/json" -Body $body -TimeoutSec 28
                     $rawText = Get-GeminiResponseText -Resp $resp
+                    if ($MathFormat -eq "markdown") { return (Convert-TextToMarkdownNote -Text $rawText) }
                     if ($MathFormat -ne "latex") { return (Convert-LatexMathToUnicode -Text $rawText) }
                     return $rawText
                 } catch {
@@ -350,6 +355,7 @@ function Invoke-VisionOcrOnBitmap {
     try {
         $resp = Invoke-RestMethod -Uri $ep -Method Post -Headers $headers -Body $body -TimeoutSec 60
         $rawText = ([string]$resp.choices[0].message.content).Trim()
+        if ($MathFormat -eq "markdown") { return (Convert-TextToMarkdownNote -Text $rawText) }
         if ($MathFormat -ne "latex") { return (Convert-LatexMathToUnicode -Text $rawText) }
         return $rawText
     } catch {

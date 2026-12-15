@@ -31,7 +31,7 @@
   <meta name="twitter:title" content="MLPocr — Free Image, PDF &amp; Handwriting OCR" />
   <meta name="twitter:description" content="Unlimited offline browser PDF/image OCR + free daily AI Handwriting Vision + Windows &amp; Android apps." />
   <meta name="twitter:image" content="https://rahool.me/assets/img/hero-ocr.jpg" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.8.0d" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.8.1" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -44,15 +44,15 @@
           "image": "https://rahool.me/assets/img/hero-ocr.jpg",
           "applicationCategory": "UtilitiesApplication",
           "operatingSystem": "Web, Windows 10, Windows 11, Android 8.0+",
-          "softwareVersion": "1.8.0",
+          "softwareVersion": "1.8.1",
           "downloadUrl": "https://github.com/rawh00l/multi-page-screen-ocr/releases/latest",
           "isAccessibleForFree": true,
           "featureList": [
             "No-paywall client-side image to text extraction (Tesseract.js & PDF.js)",
             "Offline batch PDF text extraction in browser with zero server upload",
-            "Cursive handwriting to LaTeX math, Table CSV/Excel, and Unicode matrix OCR",
+            "Markdown (.md) Notion/Obsidian notes, Table CSV/Excel, and LaTeX/Unicode Math OCR",
             "Instant Ctrl+V clipboard screenshot batch queue",
-            "Optional Personal Gemini API key in volatile tab memory or Local Ollama in desktop/mobile apps",
+            "Optional account sign-in (Email or Google) for native installers and encrypted saved Gemini key sync",
             "Auto-capture scrolling presentation slides and save captures as PNG/PDF"
           ],
           "author": {
@@ -73,7 +73,7 @@
           },
           "sameAs": [
             "https://github.com/rawh00l/multi-page-screen-ocr",
-            "https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.8.0"
+            "https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.8.1"
           ],
           "offers": {
             "@type": "Offer",
@@ -169,7 +169,7 @@
           decoding="async"
         />
         <a href="#downloads" class="hero-frame-pill">
-          MLPocr v1.8.0 for Windows &amp; Android is live &nbsp;›
+          MLPocr v1.8.1 for Windows &amp; Android is live &nbsp;›
         </a>
       </div>
 
@@ -223,8 +223,8 @@
 
           <div class="window-meta">
             <span id="quotaBadge" class="badge badge-brand">Free Daily Quota / Tab Key</span>
-            <button id="btnWhatsNewWeb" type="button" class="btn btn-sm btn-quiet" title="View What's New in v1.8.0 &amp; Keyboard Shortcuts">
-              What's New v1.8.0 • Shortcuts
+            <button id="btnWhatsNewWeb" type="button" class="btn btn-sm btn-quiet" title="View What's New in v1.8.1 &amp; Keyboard Shortcuts">
+              What's New v1.8.1 • Shortcuts
             </button>
             <button id="btnToggleByokDrawer" type="button" class="btn btn-sm btn-quiet" style="display: none;">
               Use your own Gemini key
@@ -235,16 +235,16 @@
         <div class="window-body">
           <div id="whatsNewDrawer" class="whats-new-panel" aria-label="What's New and Shortcuts">
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap;">
-              <strong>✨ What's New in MLPocr v1.8.0 + Quick Shortcuts</strong>
+              <strong>✨ What's New in MLPocr v1.8.1 + Quick Shortcuts</strong>
               <div style="display: flex; gap: 10px; align-items: center;">
                 <a href="/guide" style="font-size: 0.8rem;">Full Step-by-Step Guide ↗</a>
-                <a href="https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md" target="_blank" rel="noopener" style="font-size: 0.8rem;">Release History (v1.0.0–v1.8.0) ↗</a>
+                <a href="https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md" target="_blank" rel="noopener" style="font-size: 0.8rem;">Release History (v1.0.0–v1.8.1) ↗</a>
               </div>
             </div>
             <ul style="margin: 0 0 8px 18px; padding: 0; color: var(--text-secondary);">
+              <li><strong>Markdown (.md) &amp; Notion/Obsidian Export:</strong> Format notes with headings, lists, code blocks, tables &amp; <code>$...$</code> math and export directly with <strong>Save .md</strong>.</li>
               <li><strong>Table Mode (Excel / CSV):</strong> Extract invoices, marksheets &amp; grids cleanly and click <strong>Copy for Excel</strong> or <strong>Save .csv</strong>.</li>
-              <li><strong>Smart Next-Step Highlighting:</strong> The active next action glows automatically as you queue files and finish extraction.</li>
-              <li><strong>Community Reviews &amp; Feature Board:</strong> <a href="#feedback">Vote on daily updates</a> or use shortcuts <span class="kbd-cap">Ctrl+V</span> Paste image · <span class="kbd-cap">Ctrl+Enter</span> Extract &amp; Copy · <span class="kbd-cap">Esc</span> Close panels.</li>
+              <li><strong>Optional Free Account (Email / Google):</strong> Web OCR needs no login; sign in only if you want to install native Windows/Android apps or save your Gemini API key &amp; preferences across sessions. Shortcuts: <span class="kbd-cap">Ctrl+V</span> Paste · <span class="kbd-cap">Ctrl+Enter</span> Extract · <span class="kbd-cap">Esc</span> Close.</li>
             </ul>
           </div>
 
@@ -305,6 +305,7 @@
               <div class="format-bar">
                 <div class="segmented segmented-sm" role="radiogroup" aria-label="Output format">
                   <button type="button" class="seg-btn selected" data-format="unicode">Normal Text</button>
+                  <button type="button" class="seg-btn" data-format="markdown">Markdown (.md)</button>
                   <button type="button" class="seg-btn" data-format="table">Table (Excel/CSV)</button>
                   <button type="button" class="seg-btn" data-format="latex">LaTeX Math</button>
                 </div>
@@ -367,6 +368,7 @@
                   <button id="btnCopyOutput" type="button" class="btn btn-sm btn-primary">Copy All</button>
                   <button id="btnCopyExcel" type="button" class="btn btn-sm">Copy for Excel</button>
                   <button id="btnDownloadCsv" type="button" class="btn btn-sm">Save .csv</button>
+                  <button id="btnDownloadMd" type="button" class="btn btn-sm">Save .md</button>
                   <button id="btnDownloadTxt" type="button" class="btn btn-sm">Save .txt</button>
                   <button id="btnCleanText" type="button" class="btn btn-sm btn-quiet">Clean</button>
                   <button id="btnClearOutput" type="button" class="btn btn-sm btn-danger-outline">Clear</button>
@@ -398,28 +400,28 @@
         <div>
           <h2 class="section-display" style="color: #ffffff;">POWERFUL CHOICES</h2>
           <p class="section-sub" style="color: rgba(255,255,255,0.78);">
-            Go beyond the browser with native MLPocr v1.8.0 utilities built for automated multi-page capture, area cropping, Table-to-CSV export, and offline privacy.
+            Go beyond the browser with native MLPocr v1.8.1 utilities built for automated multi-page capture, Markdown &amp; CSV exports, and offline privacy. Free quick sign-in (Google or Email) unlocks downloads.
           </p>
         </div>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
           <a href="https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md" target="_blank" rel="noopener" class="btn" style="color:#fff; border-color: rgba(255,255,255,0.28);">
-            Release History (v1.0.0–v1.8.0) ↗
+            Release History (v1.0.0–v1.8.1) ↗
           </a>
-          <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.8.0" target="_blank" rel="noopener" class="btn" style="color:#fff; border-color: rgba(255,255,255,0.28);">
-            View GitHub Releases ↗
+          <a href="/api/download?asset=release" data-download-asset="release" class="btn" style="color:#fff; border-color: rgba(255,255,255,0.28);">
+            View v1.8.1 Release ↗
           </a>
         </div>
       </div>
 
       <div id="recommendedDownload" class="download-highlight">
         <div>
-          <strong data-rec-title>Recommended for Your Device — MLPocr v1.8.0</strong>
+          <strong data-rec-title>Recommended for Your Device — MLPocr v1.8.1</strong>
           <div data-rec-sub style="font-size: 0.86rem; color: rgba(255,255,255,0.74); margin-top: 3px;">
-            Capture scrolling slides automatically on Windows or float a crop bubble over any reader app on Android.
+            Capture scrolling slides automatically on Windows or float a crop bubble over any reader app on Android. Free sign-in required for app installers.
           </div>
         </div>
-        <a data-rec-link href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.0/Multi-Page-Screen-OCR-win.zip" class="btn btn-primary" rel="noopener">
-          Download v1.8.0
+        <a data-rec-link href="/api/download?asset=win" data-download-asset="win" class="btn btn-primary">
+          Download v1.8.1
         </a>
       </div>
 
@@ -431,14 +433,14 @@
             <ul class="glass-features">
               <li><strong>Drag Region &amp; Auto-Slide:</strong> Auto-presses Page Down, Arrow, Space, or Scroll with smart end-of-deck stop.</li>
               <li><strong>Multi-Source Queue:</strong> `+ Snap Area (3s)`, `Ctrl+V` clipboard paste, up to 50 images, and local PDF rendering.</li>
-              <li><strong>Dual Engines + Ollama:</strong> Offline `Windows.Media.Ocr` (with watermark strip) + Gemini Auto-Latest / local Ollama.</li>
+              <li><strong>Dual Engines + Exports:</strong> Offline `Windows.Media.Ocr` + Gemini / local Ollama, plus Table `.csv`, Notion/Obsidian `.md`, `.txt`, PNG &amp; PDF.</li>
               <li><strong>Live Progress &amp; Updates:</strong> Animated extracting progress bar + built-in GitHub tray update notifications.</li>
             </ul>
           </div>
           <div>
-            <div class="glass-spec">262 KB ZIP • Terminal-Free EXE, Installer &amp; Portable</div>
+            <div class="glass-spec">ZIP Archive • Terminal-Free EXE, Installer &amp; Portable</div>
             <div style="margin-top: 12px;">
-              <a class="btn btn-primary btn-sm" href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.0/Multi-Page-Screen-OCR-win.zip" rel="noopener">Download Windows</a>
+              <a class="btn btn-primary btn-sm" href="/api/download?asset=win" data-download-asset="win">Download Windows</a>
             </div>
           </div>
         </div>
@@ -451,13 +453,13 @@
               <li><strong>Floating Capture Bubble:</strong> Snap, Auto (1.5s–3.5s), and custom Area Crop over PDFs, slides, and notes.</li>
               <li><strong>Batch Gallery &amp; PDFs:</strong> Pick up to 50 images or local multi-page PDFs with thumbnail confirmation strip.</li>
               <li><strong>On-Device + AI Vision:</strong> Instant ML Kit offline print OCR plus Gemini Auto-Latest / LAN Ollama handwriting OCR.</li>
-              <li><strong>Push Updates &amp; Export:</strong> Auto-clipboard copy, Share, `.txt` export, and toggleable update push alerts.</li>
+              <li><strong>Markdown, CSV &amp; Updates:</strong> Copy Excel, Save `.csv`, `.md` Notion/Obsidian notes, `.txt`, Share &amp; push updates.</li>
             </ul>
           </div>
           <div>
-            <div class="glass-spec">7.7 MB APK • Android 8.0+ Recommended</div>
+            <div class="glass-spec">ARM64 APK • Android 8.0+ Recommended</div>
             <div style="margin-top: 12px;">
-              <a class="btn btn-primary btn-sm" href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.0/MultiPageScreenOCR-arm64-v8a.apk" rel="noopener">Download ARM64</a>
+              <a class="btn btn-primary btn-sm" href="/api/download?asset=arm64" data-download-asset="arm64">Download ARM64</a>
             </div>
           </div>
         </div>
@@ -467,16 +469,16 @@
             <h3>Android — Legacy 32-bit &amp; x86_64</h3>
             <p>Same full floating capture bubble, area crop, PDF queue, and AI Vision capabilities compiled cleanly per ABI.</p>
             <ul class="glass-features">
-              <li><strong>armeabi-v7a (6.9 MB):</strong> Slim 32-bit ARM build for older Android phones.</li>
-              <li><strong>x86_64 (7.8 MB):</strong> Native speed for Android Studio Emulators &amp; x86 tablets.</li>
-              <li><strong>Shared Features:</strong> Auto-Theme, friendly error prompts, and ABI-aware GitHub updater.</li>
+              <li><strong>armeabi-v7a:</strong> Slim 32-bit ARM build for older Android phones.</li>
+              <li><strong>x86_64:</strong> Native speed for Android Studio Emulators &amp; x86 tablets.</li>
+              <li><strong>Shared Features:</strong> Auto-Theme, friendly error prompts, Markdown/CSV exports, and ABI-aware GitHub updater.</li>
             </ul>
           </div>
           <div>
-            <div class="glass-spec">6.9 MB (ARMv7) • 7.8 MB (x86_64)</div>
+            <div class="glass-spec">Split APKs • 32-bit ARMv7 &amp; x86_64</div>
             <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
-              <a class="btn btn-sm" style="color:#fff;" href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.0/MultiPageScreenOCR-armeabi-v7a.apk" rel="noopener">ARMv7 APK</a>
-              <a class="btn btn-sm" style="color:#fff;" href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.0/MultiPageScreenOCR-x86_64.apk" rel="noopener">x86_64 APK</a>
+              <a class="btn btn-sm" style="color:#fff;" href="/api/download?asset=armv7" data-download-asset="armv7">ARMv7 APK</a>
+              <a class="btn btn-sm" style="color:#fff;" href="/api/download?asset=x86_64" data-download-asset="x86_64">x86_64 APK</a>
             </div>
           </div>
         </div>
@@ -621,17 +623,17 @@ Step 4: Click Extract &amp; Copy Text -> Clean .txt export ready</div>
           <div class="stage-panel" data-panel="wf-apps">
             <div class="stage-header">
               <span>NATIVE DESKTOP &amp; MOBILE</span>
-              <span>MLPOCR v1.8.0</span>
+              <span>MLPOCR v1.8.1</span>
             </div>
             <div class="extracted-clean" style="font-size: 0.9rem;">
-Windows App (262 KB ZIP):
+Windows App (ZIP):
   • Select Region -> Auto Page Down / Scroll -> Auto-Stop Duplicate
-  • Ctrl+V Clipboard, 50-Image Batch, Local PDF &amp; Animated Progress Bar
+  • Ctrl+V Clipboard, 50-Image Batch, Local PDF &amp; Save .md / .csv / .txt
   • Offline WinRT Print + Gemini Auto-Latest / Local Ollama + Tray Updates
 
-Android App (7.7 MB ARM64 APK):
+Android App (ARM64 / ARMv7 / x86_64 APKs):
   • Floating Overlay Bubble (Snap, Auto 1.5–3.5s, Area Crop) Over Any App
-  • Up to 50 Photos &amp; Local PDFs + ML Kit + AI Vision + Push Updates</div>
+  • Up to 50 Photos &amp; Local PDFs + Markdown (.md), CSV &amp; Push Updates</div>
           </div>
         </div>
       </div>
@@ -668,7 +670,7 @@ Android App (7.7 MB ARM64 APK):
           <div class="compare-row">Local Browser (Print/PDF); Ephemeral HTTPS (AI Vision)</div>
           <div class="compare-row">Volatile Tab-Memory Only (Auto-Cleared)</div>
           <div class="compare-row">Built-In (Windows Region + Android Bubble)</div>
-          <div class="compare-row">Zero Signups, Zero Watermarks</div>
+          <div class="compare-row">Optional Account (Email/Google) to Save Key or Download Apps; Web OCR Needs No Signup</div>
         </div>
 
         <div class="compare-col-muted">
@@ -793,7 +795,7 @@ Android App (7.7 MB ARM64 APK):
             <span class="faq-icon">+</span>
           </button>
           <div class="faq-body">
-            No. Standard Print &amp; PDF extraction executes entirely inside your browser tab without touching our servers. When using Free AI Vision for handwriting, compressed image payloads are forwarded ephemerally to Google Gemini in real time and never written to disk or databases. Personal Gemini keys pasted into the tab live strictly in volatile JavaScript memory and clear automatically when you close or refresh the tab.
+            No. Standard Print &amp; PDF extraction executes entirely inside your browser tab without touching our servers. When using Free AI Vision for handwriting, compressed image payloads are forwarded ephemerally to Google Gemini in real time and never written to disk or databases. Personal Gemini keys pasted into the tab without logging in live strictly in volatile JavaScript memory and clear automatically when you close or refresh the tab. If you optionally create an account and save your Gemini key under Account Settings, it is stored AES-GCM encrypted so you do not have to re-paste it across visits. Web OCR works with zero login required; free sign-in is only needed to download native Windows/Android installers or sync personal settings.
           </div>
         </div>
 
@@ -910,7 +912,7 @@ Android App (7.7 MB ARM64 APK):
     });
   </script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="/assets/js/site.js?v=1.8.0d" defer></script>
-  <script src="/assets/js/ocr-web.js?v=1.8.0d" defer></script>
+  <script src="/assets/js/site.js?v=1.8.1" defer></script>
+  <script src="/assets/js/ocr-web.js?v=1.8.1" defer></script>
 </body>
 </html>

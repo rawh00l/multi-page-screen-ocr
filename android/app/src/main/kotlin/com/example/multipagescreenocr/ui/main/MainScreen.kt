@@ -93,6 +93,7 @@ private enum class GuidedNextStep {
   SETUP_VISION_KEY,
   RUN_OCR_QUEUE,
   EXPORT_TABLE,
+  EXPORT_MARKDOWN,
   EXPORT_TEXT
 }
 
@@ -175,6 +176,19 @@ fun MainScreen(
         context.contentResolver.openOutputStream(uri)?.use { os ->
           os.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
           os.write(csv.toByteArray(Charsets.UTF_8))
+        }
+      }
+    }
+  }
+
+  val saveMdLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.CreateDocument("text/markdown")
+  ) { uri ->
+    if (uri != null) {
+      runCatching {
+        val md = com.example.multipagescreenocr.ocr.OcrEngineCore.formatAsMarkdownNote(uiState.outputText)
+        context.contentResolver.openOutputStream(uri)?.use { os ->
+          os.write(md.toByteArray(Charsets.UTF_8))
         }
       }
     }
@@ -389,10 +403,12 @@ fun MainScreen(
       val isVisionReady = uiState.visionProvider == VisionProvider.CUSTOM || uiState.visionApiKey.isNotBlank()
       val outTrimmed = uiState.outputText.trim()
       val hasTableOut = uiState.tableMode || (outTrimmed.contains("|") && Regex("(?m)^\\|?\\s*-{2,}").containsMatchIn(outTrimmed))
+      val isMarkdownOut = uiState.markdownMode && !hasTableOut
       val nextStep = when {
         uiState.pages.isNotEmpty() && uiState.ocrMode == OcrEngineMode.AI_VISION && !isVisionReady -> GuidedNextStep.SETUP_VISION_KEY
         uiState.pages.isNotEmpty() -> GuidedNextStep.RUN_OCR_QUEUE
         outTrimmed.isNotEmpty() && hasTableOut -> GuidedNextStep.EXPORT_TABLE
+        outTrimmed.isNotEmpty() && isMarkdownOut -> GuidedNextStep.EXPORT_MARKDOWN
         outTrimmed.isNotEmpty() -> GuidedNextStep.EXPORT_TEXT
         uiState.selectedRegion != null -> GuidedNextStep.START_CAPTURE_BUBBLE
         else -> GuidedNextStep.IDLE
@@ -404,6 +420,7 @@ fun MainScreen(
         GuidedNextStep.SETUP_VISION_KEY -> "Next → Tap 'Setup Key' or switch to Standard Offline Print"
         GuidedNextStep.RUN_OCR_QUEUE -> "Next → Ready (${uiState.pages.size} queued)! Tap 'OCR Queue & Copy'"
         GuidedNextStep.EXPORT_TABLE -> "Table ready! Next → Tap 'Copy Excel' or 'Save .csv'"
+        GuidedNextStep.EXPORT_MARKDOWN -> "Markdown ready! Next → Tap 'Save .md' or 'Copy All' for Notion/Obsidian"
         GuidedNextStep.EXPORT_TEXT -> "Done! Next → Paste anywhere, or tap 'Copy All' / 'Save .txt'"
       }
 
@@ -705,12 +722,18 @@ fun MainScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
           ) {
             FilterChip(
-              selected = !uiState.tableMode && !uiState.mathLatex,
+              selected = !uiState.tableMode && !uiState.mathLatex && !uiState.markdownMode,
               onClick = {
                 viewModel.setTableMode(false)
+                viewModel.setMarkdownMode(false)
                 viewModel.setMathLatex(false)
               },
               label = { Text("Normal Text", fontSize = 11.5.sp) }
+            )
+            FilterChip(
+              selected = uiState.markdownMode,
+              onClick = { viewModel.setMarkdownMode(true) },
+              label = { Text("Markdown (.md)", fontSize = 11.5.sp) }
             )
             FilterChip(
               selected = uiState.tableMode,
@@ -953,6 +976,26 @@ fun MainScreen(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+              if (nextStep == GuidedNextStep.EXPORT_MARKDOWN) {
+                Button(
+                  onClick = { saveMdLauncher.launch("mlpocr-note.md") },
+                  colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
+                  border = glowStroke,
+                  shape = RoundedCornerShape(999.dp),
+                  modifier = Modifier.weight(1f)
+                ) {
+                  Text("Save .md", color = Color.White, fontWeight = FontWeight.SemiBold)
+                }
+              } else {
+                OutlinedButton(
+                  onClick = { saveMdLauncher.launch("mlpocr-note.md") },
+                  modifier = Modifier.weight(1f),
+                  border = BorderStroke(1.dp, borderColor),
+                  shape = RoundedCornerShape(999.dp)
+                ) {
+                  Text("Save .md", color = textPrimary)
+                }
+              }
               OutlinedButton(
                 onClick = {
                   val share = Intent(Intent.ACTION_SEND).apply {
@@ -1158,9 +1201,9 @@ private fun InfoModalDialog(type: InfoDialogType, isDark: Boolean, onDismiss: ()
     """.trimIndent()
 
     InfoDialogType.WHATS_NEW -> "What's New in v${BuildConfig.VERSION_NAME}" to """
-      • Table Mode (Excel / CSV): Tick 'Table Mode' to extract bills, schedules & marksheets cleanly as Markdown tables, then tap 'Copy Excel' (TSV) or 'Save .csv'.
-      • Smart Next-Step Highlight: The next button to tap glows automatically as you select an area, queue pages, or finish extraction.
-      • Full Guide & Release History: Check Menu -> How to Use (All Features) and Menu -> Download & Release History (GitHub) for all builds (v1.0.0–v1.8.0).
+      • Markdown (.md) Notion/Obsidian Formatter (New in v1.8.1): Select 'Markdown (.md)' pill to transcribe notes with # headings, lists, code fences, tables & math, then tap 'Save .md'.
+      • Table Mode (Excel / CSV): Select 'Table (CSV/Excel)' to extract bills, schedules & marksheets cleanly, then tap 'Copy Excel' (TSV) or 'Save .csv'.
+      • Smart Next-Step Highlight & Release History: Check Menu -> How to Use and Menu -> Download & Release History (v1.0.0–v1.8.1).
     """.trimIndent()
 
     InfoDialogType.GUIDE -> "How to Use (All Features)" to """

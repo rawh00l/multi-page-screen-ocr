@@ -8,6 +8,26 @@
   const OCR_PROMPT_TABLE =
     "Transcribe EVERY line, heading, and table in this image completely from top to bottom. Represent EVERY table, marksheet, schedule, invoice, or multi-column grid as clean GitHub-Flavored Markdown tables using | Column 1 | Column 2 | rows with a | --- | --- | separator line and one row per line. Preserve empty cells as | | cleanly and keep original Unicode text (English, Hindi, Tamil, currency/math symbols). Output ONLY the transcribed text and Markdown tables with no commentary or markdown code fences.";
 
+  const OCR_PROMPT_MARKDOWN =
+    "Transcribe EVERY line, heading, list, table, code snippet, and equation in this image completely from top to bottom as clean Notion/Obsidian-ready Markdown. Use # / ## headings for titles and section headers, - or 1. for bullet/numbered lists, fenced ``` code blocks for code, | Column 1 | Column 2 | GitHub-Flavored Markdown tables for any tables, and standard $...$ inline / $$...$$ display LaTeX for mathematical equations and matrices. Preserve original script/language (English, Hindi, Tamil, etc.) verbatim. Output ONLY the Markdown note itself with no conversational preamble and no outer ```markdown wrapper.";
+
+  function formatMarkdownNote(text) {
+    let s = String(text || "").trim();
+    if (!s) return "";
+    const outerFence = /^```(?:markdown|md)?\s*\r?\n([\s\S]*?)\r?\n```$/i.exec(s);
+    if (outerFence) s = outerFence[1].trim();
+    return s
+      .split(/\r?\n/)
+      .map((line) => {
+        const t = line.trim();
+        if (/^[•◦▪●]\s+/.test(t)) return "- " + t.replace(/^[•◦▪●]\s+/, "");
+        return line.replace(/[ \t]+$/g, "");
+      })
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+
   function parseTableRows(text) {
     const lines = String(text || "").split(/\r?\n/);
     const mdRows = [];
@@ -146,6 +166,7 @@
   function getOcrPrompt(mathFormat) {
     if (mathFormat === "latex") return OCR_PROMPT_LATEX;
     if (mathFormat === "table") return OCR_PROMPT_TABLE;
+    if (mathFormat === "markdown") return OCR_PROMPT_MARKDOWN;
     return OCR_PROMPT_UNICODE;
   }
 
@@ -262,6 +283,7 @@
   const elBtnCopyOutput = document.getElementById("btnCopyOutput");
   const elBtnCopyExcel = document.getElementById("btnCopyExcel");
   const elBtnDownloadCsv = document.getElementById("btnDownloadCsv");
+  const elBtnDownloadMd = document.getElementById("btnDownloadMd");
   const elBtnDownloadTxt = document.getElementById("btnDownloadTxt");
   const elBtnToggleCompare = document.getElementById("btnToggleCompare");
   const elCompareWrap = document.getElementById("comparePhotoWrap");
@@ -288,6 +310,7 @@
       elBtnCopyOutput,
       elBtnCopyExcel,
       elBtnDownloadCsv,
+      elBtnDownloadMd,
       elBtnDownloadTxt,
       elToggleByok,
     ];
@@ -297,18 +320,23 @@
     const out = (elOutput?.value || "").trim();
     const fmt = getSelectedMathFormat();
     const isTable = fmt === "table" || (/\|[^\n]+\|/.test(out) && /\n\s*\|?\s*-{2,}/.test(out));
+    const isMarkdown = fmt === "markdown" && !isTable;
 
     // Contextual Output Toolbar & Primary Button Swap (One Primary Action per View)
     if (elOutputActionsGroup) elOutputActionsGroup.style.display = out.length > 0 ? "flex" : "none";
     if (elOutputEmptyHint) elOutputEmptyHint.style.display = out.length > 0 ? "none" : "inline";
     if (elBtnCopyOutput) elBtnCopyOutput.classList.toggle("btn-primary", !isTable);
     if (elBtnCopyExcel) elBtnCopyExcel.classList.toggle("btn-primary", isTable);
+    if (elBtnDownloadMd) elBtnDownloadMd.classList.toggle("btn-primary", isMarkdown);
 
     // Calm Single-Target Highlighting (strictly 1 next primary button at a time)
     if (state.extractedCurrentQueue && out.length > 0 && !state.isProcessing) {
       if (isTable) {
         if (elBtnCopyExcel) elBtnCopyExcel.classList.add("next-step-focus");
         if (elNextStepCue) elNextStepCue.textContent = "Done! Table ready → Click Copy for Excel or Save .csv";
+      } else if (isMarkdown) {
+        if (elBtnDownloadMd) elBtnDownloadMd.classList.add("next-step-focus");
+        if (elNextStepCue) elNextStepCue.textContent = "Done! Markdown ready → Copy All or Save .md for Notion/Obsidian";
       } else {
         if (elBtnCopyOutput) elBtnCopyOutput.classList.add("next-step-focus");
         if (elNextStepCue) elNextStepCue.textContent = "Done! Copied to clipboard → Paste anywhere or Save .txt";
@@ -316,7 +344,8 @@
       return;
     }
 
-    if (count > 0 && state.engine === "vision" && !tabScopedGeminiKey && state.freeAiConfigured && state.remainingFree === 0) {
+    const acctUser = window.MlpAuth?.getState?.()?.user;
+    if (count > 0 && state.engine === "vision" && !tabScopedGeminiKey && !acctUser?.hasSavedKey && state.freeAiConfigured && state.remainingFree === 0) {
       if (elToggleByok) elToggleByok.classList.add("next-step-focus");
       if (elNextStepCue) elNextStepCue.textContent = "Step 2/3 → Daily quota used: paste your own Gemini key or switch to Offline Print";
       return;
@@ -346,7 +375,14 @@
   }
 
   function setOutputFormat(fmt) {
-    const cleanFmt = fmt === "table" ? "table" : fmt === "latex" ? "latex" : "unicode";
+    const cleanFmt =
+      fmt === "table"
+        ? "table"
+        : fmt === "latex"
+        ? "latex"
+        : fmt === "markdown"
+        ? "markdown"
+        : "unicode";
     state.outputFormat = cleanFmt;
     state.extractedCurrentQueue = false;
     elFormatBtns.forEach((b) => b.classList.toggle("selected", b.getAttribute("data-format") === cleanFmt));
@@ -355,6 +391,7 @@
     if (cleanFmt !== "unicode" && state.engine === "standard") {
       setEngine("vision");
     }
+    window.MlpAuth?.savePrefs?.({ outputFormat: cleanFmt });
     updateGuidedFlow();
   }
 
@@ -400,12 +437,21 @@
   }
 
   function updateQuotaUi() {
+    const acctUser = window.MlpAuth?.getState?.()?.user;
     if (tabScopedGeminiKey) {
       elQuotaBadge.textContent = "Tab Key Active (Unlimited)";
       elQuotaBadge.className = "badge";
-      elByokStatus.textContent = "Using your key (in this tab only — never saved)";
+      elByokStatus.textContent = "Using your key (in this tab only — never saved unless saved to account)";
       elByokStatus.style.color = "var(--accent)";
       elBtnClearKey.style.display = "inline-flex";
+      return;
+    }
+    if (acctUser?.hasSavedKey) {
+      elQuotaBadge.textContent = `Account Key Active (${acctUser.keyHint || "Saved"})`;
+      elQuotaBadge.className = "badge";
+      elByokStatus.textContent = "Using your encrypted account key automatically across sessions.";
+      elByokStatus.style.color = "var(--accent)";
+      elBtnClearKey.style.display = "none";
       return;
     }
 
@@ -415,13 +461,15 @@
     if (state.freeAiConfigured && state.remainingFree !== null) {
       elQuotaBadge.textContent = `${state.remainingFree}/${state.dailyLimit} Free Today`;
       elQuotaBadge.className = state.remainingFree > 0 ? "badge" : "badge badge-warn";
-      elByokStatus.textContent =
-        "Optional: paste your own free Gemini key (stays strictly in this tab, wiped on close)";
+      elByokStatus.textContent = acctUser
+        ? "Signed in! Click Account in header to save a personal Gemini key permanently, or paste one here for this tab only."
+        : "Optional: paste your own free Gemini key (this tab only), or sign in to save it to your account.";
     } else {
       elQuotaBadge.textContent = "Free Daily Quota / Tab Key";
       elQuotaBadge.className = "badge";
-      elByokStatus.textContent =
-        "No key stored by default; paste your own Gemini key below if you want unlimited batches (tab memory only)";
+      elByokStatus.textContent = acctUser
+        ? "Signed in! Click Account in header to save your Gemini key across sessions, or paste below for this tab only."
+        : "No key stored by default; paste your own Gemini key below (tab only) or sign in to save it.";
     }
     updateCompareView();
     updateGuidedFlow();
@@ -1020,7 +1068,12 @@ function extractGeminiTextLocal(data) {
           const rawOut = extractGeminiTextLocal(data);
           return {
             ok: true,
-            text: mathFormat === "latex" ? rawOut : convertLatexMathToUnicode(rawOut),
+            text:
+              mathFormat === "latex"
+                ? rawOut
+                : mathFormat === "markdown"
+                ? formatMarkdownNote(rawOut)
+                : convertLatexMathToUnicode(rawOut),
           };
         }
         if (resp.status === 401 || resp.status === 403) {
@@ -1063,13 +1116,16 @@ function extractGeminiTextLocal(data) {
 
   async function runServerFreeAi(jpegDataUrl) {
     const base64 = jpegDataUrl.replace(/^data:[^;]+;base64,/, "");
+    const acctUser = window.MlpAuth?.getState?.()?.user;
+    const mathFormat = getSelectedMathFormat();
     const resp = await fetch("/api/ocr", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         imageBase64: base64,
         mimeType: "image/jpeg",
-        mathFormat: getSelectedMathFormat(),
+        mathFormat,
+        useSavedAccountKey: Boolean(acctUser?.hasSavedKey),
       }),
     });
 
@@ -1085,9 +1141,9 @@ function extractGeminiTextLocal(data) {
       err.code = data.code || (resp.status === 429 ? "QUOTA_EXCEEDED" : "");
       throw err;
     }
-    return getSelectedMathFormat() === "latex"
-      ? String(data.text || "").trim()
-      : convertLatexMathToUnicode(String(data.text || ""));
+    if (mathFormat === "latex") return String(data.text || "").trim();
+    if (mathFormat === "markdown") return formatMarkdownNote(String(data.text || ""));
+    return convertLatexMathToUnicode(String(data.text || ""));
   }
 
   async function runVisionForItem(dataUrl) {
@@ -1355,6 +1411,22 @@ function extractGeminiTextLocal(data) {
     });
   }
 
+  if (elBtnDownloadMd) {
+    elBtnDownloadMd.addEventListener("click", () => {
+      const md = formatMarkdownNote(elOutput.value || "");
+      if (!md) return;
+      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `mlpocr-note-${new Date().toISOString().slice(0, 10)}.md`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+  }
+
   elBtnDownloadTxt.addEventListener("click", () => {
     const content = elOutput.value || "";
     if (!content.trim()) return;
@@ -1367,6 +1439,22 @@ function extractGeminiTextLocal(data) {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  });
+
+  window.addEventListener("mlp:auth-changed", (e) => {
+    const user = e.detail?.user;
+    if (user?.prefs && !state.isProcessing && state.queue.length === 0) {
+      if (user.prefs.outputFormat && user.prefs.outputFormat !== state.outputFormat) {
+        state.outputFormat = user.prefs.outputFormat;
+        elFormatBtns.forEach((b) =>
+          b.classList.toggle("selected", b.getAttribute("data-format") === state.outputFormat)
+        );
+      }
+      if (elChkBoostInk && typeof user.prefs.boostInk === "boolean") elChkBoostInk.checked = user.prefs.boostInk;
+      if (elChkUpscale && typeof user.prefs.upscale === "boolean") elChkUpscale.checked = user.prefs.upscale;
+      if (elChkPageLabels && typeof user.prefs.pageLabels === "boolean") elChkPageLabels.checked = user.prefs.pageLabels;
+    }
+    updateQuotaUi();
   });
 
   const defaultEngine = document.getElementById("workbench")?.getAttribute("data-default-engine");

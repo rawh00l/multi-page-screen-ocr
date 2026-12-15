@@ -786,6 +786,33 @@ function Convert-TableTextToDelimited {
     return ($outLines -join "`r`n")
 }
 
+function Convert-TextToMarkdownNote {
+    param([string]$Text)
+    if ([string]::IsNullOrWhiteSpace($Text)) { return "" }
+    $s = $Text.Trim()
+    if ($s -match '(?is)^```(?:markdown|md)?\s*\r?\n([\s\S]*?)\r?\n```$') {
+        $s = $Matches[1].Trim()
+    }
+    $lines = $s -split "\r?\n"
+    $out = New-Object System.Collections.Generic.List[string]
+    $blankRun = 0
+    foreach ($raw in $lines) {
+        $t = $raw.Trim()
+        if ([string]::IsNullOrEmpty($t)) {
+            $blankRun++
+            if ($blankRun -le 1 -and $out.Count -gt 0) { $out.Add("") }
+            continue
+        }
+        $blankRun = 0
+        if ($t -match '^[•◦▪●]\s+(.+)$') {
+            $out.Add("- $($Matches[1].Trim())")
+        } else {
+            $out.Add($raw.TrimEnd())
+        }
+    }
+    return ($out -join "`r`n").Trim()
+}
+
 function Format-FriendlyOcrError {
     param([string]$RawMessage)
     if ([string]::IsNullOrWhiteSpace($RawMessage)) {
