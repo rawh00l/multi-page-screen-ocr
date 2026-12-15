@@ -54,6 +54,9 @@
       const labelMap = { auto: "Theme: Auto", light: "Theme: Light", dark: "Theme: Dark" };
       themeBtn.textContent = labelMap[pref] || "Theme: Auto";
     }
+    document.querySelectorAll("[data-flyout-theme]").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-flyout-theme") === pref);
+    });
   }
 
   let currentPref = localStorage.getItem(THEME_KEY) || "auto";
@@ -344,10 +347,36 @@
             <button type="button" id="btnAuthLogout" class="btn btn-sm btn-danger-outline">Log Out</button>
           </div>
         </div>
+
+        <div class="account-section" style="margin-top:10px;margin-bottom:0;display:grid;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span style="font-size:0.78rem;font-weight:700;">Theme</span>
+            <div class="auth-tabs" style="margin:0;flex:0 0 auto;min-width:170px;" role="group" aria-label="Theme switcher">
+              <button type="button" class="auth-tab" data-flyout-theme="auto">Auto</button>
+              <button type="button" class="auth-tab" data-flyout-theme="dark">Dark</button>
+              <button type="button" class="auth-tab" data-flyout-theme="light">Light</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:0.78rem;padding-top:6px;border-top:1px solid var(--border);">
+            <a href="/guide">Guides</a>
+            <a href="/about">About</a>
+            <a href="/contact">Contact</a>
+            <a href="/privacy">Privacy</a>
+          </div>
+        </div>
       </div>
     `;
     document.body.appendChild(authOverlay);
     authModalCard = document.getElementById("mlpAuthModalCard");
+
+    authOverlay.querySelectorAll("[data-flyout-theme]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentPref = btn.getAttribute("data-flyout-theme") || "auto";
+        localStorage.setItem(THEME_KEY, currentPref);
+        applyTheme(currentPref);
+      });
+    });
+    applyTheme(currentPref);
 
     let activeAuthTab = "signup";
     const closeBtn = document.getElementById("btnCloseAuthModal");
