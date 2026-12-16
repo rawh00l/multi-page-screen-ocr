@@ -1236,13 +1236,24 @@ function Invoke-WorkCompleteNotify {
             $tmpNi.Visible = $true
             $tmpTimer = New-Object System.Windows.Threading.DispatcherTimer
             $tmpTimer.Interval = [TimeSpan]::FromSeconds(7)
+            $tmpTimer.Tag = $tmpNi
+            $tmpNi.Tag = $tmpTimer
             $tmpTimer.Add_Tick({
-                $tmpTimer.Stop()
-                try { $tmpNi.Visible = $false; $tmpNi.Dispose() } catch {}
+                param($s, $e)
+                if ($s) {
+                    try { $s.Stop() } catch {}
+                    if ($s.Tag) {
+                        try { $s.Tag.Visible = $false; $s.Tag.Dispose() } catch {}
+                        $s.Tag = $null
+                    }
+                }
             })
             $tmpNi.Add_BalloonTipClicked({
-                $tmpTimer.Stop()
-                try { $tmpNi.Visible = $false; $tmpNi.Dispose() } catch {}
+                param($s, $e)
+                if ($s) {
+                    if ($s.Tag) { try { $s.Tag.Stop() } catch {}; $s.Tag = $null }
+                    try { $s.Visible = $false; $s.Dispose() } catch {}
+                }
                 Show-MainWindowFromTray
             })
             $tmpNi.ShowBalloonTip(5500, $title, $body, [System.Windows.Forms.ToolTipIcon]::Info)
@@ -2116,13 +2127,24 @@ function Show-WindowsUpdatePushToast {
         $ni.Visible = $true
         $cleanup = New-Object System.Windows.Threading.DispatcherTimer
         $cleanup.Interval = [TimeSpan]::FromSeconds(10)
+        $cleanup.Tag = $ni
+        $ni.Tag = $cleanup
         $cleanup.Add_Tick({
-            $cleanup.Stop()
-            try { $ni.Visible = $false; $ni.Dispose() } catch {}
+            param($s, $e)
+            if ($s) {
+                try { $s.Stop() } catch {}
+                if ($s.Tag) {
+                    try { $s.Tag.Visible = $false; $s.Tag.Dispose() } catch {}
+                    $s.Tag = $null
+                }
+            }
         })
         $ni.Add_BalloonTipClicked({
-            $cleanup.Stop()
-            try { $ni.Visible = $false; $ni.Dispose() } catch {}
+            param($s, $e)
+            if ($s) {
+                if ($s.Tag) { try { $s.Tag.Stop() } catch {}; $s.Tag = $null }
+                try { $s.Visible = $false; $s.Dispose() } catch {}
+            }
             Show-MainWindowFromTray
             $relObj = if ($script:StagedUpdate) { $script:StagedUpdate } else { $script:PendingUpdateRelease }
             if ($relObj) {

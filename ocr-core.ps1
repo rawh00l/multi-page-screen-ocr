@@ -230,7 +230,7 @@ function Invoke-OcrOnBitmap {
 
 function Remove-RepeatedWatermarks {
     param(
-        [Parameter(Mandatory)][string[]]$PageTexts,
+        [Parameter(Mandatory)][AllowEmptyString()][AllowEmptyCollection()][string[]]$PageTexts,
         [int]$MinPageOccurrences = 3
     )
     if ($PageTexts.Count -lt $MinPageOccurrences) { return ,([string[]]$PageTexts) }

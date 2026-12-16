@@ -81,10 +81,14 @@ if (($cleaned -join "`n") -match "Institute Footer") {
     throw "Repeated watermark was not removed."
 }
 
-# 4b. Regression test: 1-page input to Remove-RepeatedWatermarks must stay a 1-element array (not unwrap to [char] 'P'!)
+# 4b. Regression test: 1-page input and empty-string pages to Remove-RepeatedWatermarks
 $singleOut = Remove-RepeatedWatermarks -PageTexts @("Priya Patel") -MinPageOccurrences 3
 if ($singleOut.Count -ne 1 -or $singleOut[0] -ne "Priya Patel" -or ($singleOut[0] -isnot [string])) {
     throw "Single-page Remove-RepeatedWatermarks unwrapped array!"
+}
+$emptyOut = Remove-RepeatedWatermarks -PageTexts @("", "Page 2") -MinPageOccurrences 3
+if ($emptyOut.Count -ne 2 -or $emptyOut[0] -ne "" -or $emptyOut[1] -ne "Page 2") {
+    throw "Empty-string page in Remove-RepeatedWatermarks failed!"
 }
 
 # 5. Verify Clean-ExtractedText helper
