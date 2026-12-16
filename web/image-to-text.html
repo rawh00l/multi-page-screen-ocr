@@ -58,6 +58,14 @@
                 "@type": "Answer",
                 "text": "No. Standard mode runs Tesseract WebAssembly directly inside your browser tab, keeping sensitive photos on your device."
               }
+            },
+            {
+              "@type": "Question",
+              "name": "Can I export extracted image text as Markdown, CSV tables, or LaTeX math?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Choose Normal Text, Markdown (.md), Table (Excel/CSV), or LaTeX Math before running extraction, then copy directly or save as .txt, .md, or .csv."
+              }
             }
           ]
         }
@@ -207,9 +215,13 @@
         <p>
           Most online photo-to-text websites force users to upload personal receipts, textbook chapters, and private documents to remote servers while capping exports to 1 file per hour. <strong>MLPocr on rahool.me</strong> runs client-side optical character recognition locally inside your browser so your printed pictures never leave your device, supports up to 50 images per queue, and includes built-in shadow lifting plus 2x bicubic upscaling for small print.
         </p>
-        <p style="margin-bottom: 0;">
-          Need cursive handwriting? Switch cleanly to <a href="/handwriting-to-text">Handwriting to Text</a>, or explore <a href="/pdf-text-extractor">PDF Text Extraction</a> and <a href="/#downloads">Windows &amp; Android apps</a>.
+        <p>
+          Need cursive notes or handwritten equations? Switch cleanly to <a href="/handwriting-to-text">Handwriting to Text</a>, paste screenshots directly with <a href="/screenshot-ocr">Ctrl+V Screenshot OCR</a>, or batch-process documents with our <a href="/pdf-text-extractor">PDF Text Extractor</a> and <a href="/#downloads">Windows &amp; Android apps</a>.
         </p>
+        <h3>Frequently Asked Questions</h3>
+        <p><strong>How many images can I convert to text at once?</strong><br />You can queue up to 50 PNG, JPG, or WebP images per batch in Standard Offline Print mode with zero account limits or watermarks.</p>
+        <p><strong>Does Standard Image to Text upload my pictures to a server?</strong><br />No. Standard mode runs Tesseract WebAssembly directly inside your browser tab, keeping sensitive photos on your device.</p>
+        <p style="margin-bottom: 0;"><strong>Can I export extracted image text as Markdown, CSV tables, or LaTeX math?</strong><br />Yes. Choose Normal Text, Markdown (.md), Table (Excel/CSV), or LaTeX Math before running extraction, then copy directly or save as <code>.txt</code>, <code>.md</code>, or <code>.csv</code>.</p>
       </article>
       <div class="ad-slot-quiet" aria-label="Advertisement">
         <ins class="adsbygoogle"
@@ -231,6 +243,9 @@
         <a href="/handwriting-to-text">Handwriting OCR</a>
         <a href="/pdf-text-extractor">PDF Extractor</a>
         <a href="/screenshot-ocr">Screenshot OCR</a>
+        <a href="/guide">Guides</a>
+        <a href="/about">About</a>
+        <a href="/contact">Contact</a>
         <a href="/privacy">Privacy</a>
         <a href="/terms">Terms</a>
       </div>

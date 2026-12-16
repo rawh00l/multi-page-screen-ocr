@@ -58,6 +58,14 @@
                 "@type": "Answer",
                 "text": "You can queue up to 50 PDF pages per batch online for free, or extract unlimited multi-page decks locally using the Windows and Android apps."
               }
+            },
+            {
+              "@type": "Question",
+              "name": "Can I extract handwritten notes or math equations inside a scanned PDF?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Switch the engine selector from Standard Print & PDF to AI Vision (Handwriting) and choose Normal Text or LaTeX Math to transcribe handwritten PDF pages cleanly."
+              }
             }
           ]
         }
@@ -204,14 +212,16 @@
       <article class="glass-editorial" style="margin-top: 38px;">
         <h2>Extract Text from Scanned PDFs Without Uploading Them</h2>
         <p>
-          Scanned exam papers, textbook chapters, and non-selectable government PDFs store raster images inside each page instead of selectable fonts. MLPocr decodes every PDF page inside your device's browser memory with <code>PDF.js</code>, cleans dark scanner margins using Boost Ink, and extracts editable text with optional page dividers and instant `.txt` export.
+          Scanned exam papers, textbook chapters, and non-selectable government PDFs store raster images inside each page instead of selectable text layers. MLPocr renders every PDF page inside your device's browser memory with <code>PDF.js</code> and Tesseract WebAssembly, cleans dark scanner margins using <strong>Boost faded ink</strong> + <strong>2x Upscale</strong>, and lets you inspect pages side by side with <strong>Compare Photo</strong>.
         </p>
-        <p style="margin-bottom: 16px;">
-          Working with protected web-only PDFs that cannot be downloaded? Install <a href="/#downloads">MLPocr for Windows or Android</a> to auto-capture scrolling pages directly from your screen.
+        <h2>Export PDF Pages to Markdown (.md), Excel/CSV Tables &amp; LaTeX Math</h2>
+        <p>
+          Export extracted PDF text as plain <code>.txt</code>, clean <strong>Markdown (<code>.md</code>)</strong> for Notion and Obsidian, structured <strong>CSV / Copy for Excel</strong> for tabular reports, or <strong>LaTeX Math</strong> for academic formulas. If your PDF contains scanned cursive assignments, switch the top tab to <strong>AI Vision</strong> or visit the <a href="/handwriting-to-text">Handwriting to Text Converter</a>. Working with protected browser-only PDFs that block downloads? Install <a href="/#downloads">MLPocr for Windows or Android</a> to auto-capture scrolling pages and export PNG/PDFs.
         </p>
         <h3>Frequently Asked Questions</h3>
         <p><strong>Does MLPocr upload my PDF files to a server?</strong><br />No. Standard PDF extraction renders every page locally in your browser via PDF.js and WebAssembly Tesseract OCR with zero server file uploads.</p>
-        <p style="margin-bottom: 0;"><strong>How many PDF pages can I extract in one batch?</strong><br />You can queue up to 50 PDF pages per batch online for free, or extract unlimited multi-page decks locally using the Windows and Android apps.</p>
+        <p><strong>How many PDF pages can I extract in one batch?</strong><br />You can queue up to 50 PDF pages per batch online for free, or extract unlimited multi-page decks locally using the Windows and Android apps.</p>
+        <p style="margin-bottom: 0;"><strong>Can I extract handwritten notes or math equations inside a scanned PDF?</strong><br />Yes. Switch the engine selector from Standard Print &amp; PDF to AI Vision (Handwriting) and choose Normal Text or LaTeX Math to transcribe handwritten PDF pages cleanly.</p>
       </article>
       <div class="ad-slot-quiet" aria-label="Advertisement">
         <ins class="adsbygoogle"
@@ -233,6 +243,9 @@
         <a href="/image-to-text">Image to Text</a>
         <a href="/handwriting-to-text">Handwriting OCR</a>
         <a href="/screenshot-ocr">Screenshot OCR</a>
+        <a href="/guide">Guides</a>
+        <a href="/about">About</a>
+        <a href="/contact">Contact</a>
         <a href="/privacy">Privacy</a>
         <a href="/terms">Terms</a>
       </div>
