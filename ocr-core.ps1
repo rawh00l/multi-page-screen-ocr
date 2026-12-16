@@ -22,6 +22,12 @@ public class NativeInput {
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
     public static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern uint SetThreadExecutionState(uint esFlags);
+
+    public const uint ES_CONTINUOUS = 0x80000000;
+    public const uint ES_SYSTEM_REQUIRED = 0x00000001;
+    public const uint ES_DISPLAY_REQUIRED = 0x00000002;
     public const uint WM_SETICON = 0x0080;
     public const uint MOUSEEVENTF_WHEEL = 0x0800;
     public const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
@@ -36,6 +42,14 @@ public class NativeInput {
         SetCursorPos(x, y);
         mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
         mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero);
+    }
+
+    public static void KeepAwake(bool enable) {
+        if (enable) {
+            SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED);
+        } else {
+            SetThreadExecutionState(ES_CONTINUOUS);
+        }
     }
 }
 "@
@@ -838,4 +852,108 @@ function Format-FriendlyOcrError {
         return "This file or image could not be opened cleanly. Try re-saving it as PNG or JPG and importing again."
     }
     return "Could not complete OCR: $m"
+}
+
+function Set-PreventSleepState {
+    param([bool]$Enabled)
+    try {
+        [NativeInput]::KeepAwake($Enabled)
+    } catch {}
+}
+
+function New-ChimeWavBytes {
+    param([int]$VolumePercent = 75)
+    $vol = [Math]::Max(0, [Math]::Min(100, $VolumePercent))
+    $sampleRate = 22050
+    $durationSec = 0.42
+    $numSamples = [int]($sampleRate * $durationSec)
+    $dataBytes = $numSamples * 2
+    $totalBytes = 44 + $dataBytes
+    $buf = New-Object byte[] $totalBytes
+
+    # RIFF PCM header
+    $enc = [System.Text.Encoding]::ASCII
+    [Array]::Copy($enc.GetBytes("RIFF"), 0, $buf, 0, 4)
+    [Array]::Copy([BitConverter]::GetBytes([int]($totalBytes - 8)), 0, $buf, 4, 4)
+    [Array]::Copy($enc.GetBytes("WAVE"), 0, $buf, 8, 4)
+    [Array]::Copy($enc.GetBytes("fmt "), 0, $buf, 12, 4)
+    [Array]::Copy([BitConverter]::GetBytes([int]16), 0, $buf, 16, 4)
+    [Array]::Copy([BitConverter]::GetBytes([int16]1), 0, $buf, 20, 2)
+    [Array]::Copy([BitConverter]::GetBytes([int16]1), 0, $buf, 22, 2)
+    [Array]::Copy([BitConverter]::GetBytes([int]$sampleRate), 0, $buf, 24, 4)
+    [Array]::Copy([BitConverter]::GetBytes([int]($sampleRate * 2)), 0, $buf, 28, 4)
+    [Array]::Copy([BitConverter]::GetBytes([int16]2), 0, $buf, 32, 2)
+    [Array]::Copy([BitConverter]::GetBytes([int16]16), 0, $buf, 34, 2)
+    [Array]::Copy($enc.GetBytes("data"), 0, $buf, 36, 4)
+    [Array]::Copy([BitConverter]::GetBytes([int]$dataBytes), 0, $buf, 40, 4)
+
+    $gain = if ($vol -le 0) { 0.0 } else { [Math]::Pow($vol / 100.0, 1.35) * 0.48 }
+    $twoPi = 2.0 * [Math]::PI
+    for ($i = 0; $i -lt $numSamples; $i++) {
+        $t = $i / [double]$sampleRate
+        $s = 0.0
+        if ($gain -gt 0.0) {
+            # Pleasant soft two-tone Fluent completion chime (D5 -> A5)
+            $env1 = if ($t -lt 0.01) { $t / 0.01 } else { [Math]::Exp(-($t - 0.01) * 11.0) }
+            $tone1 = [Math]::Sin($twoPi * 587.33 * $t) * $env1 * 0.55
+            $tone2 = 0.0
+            if ($t -ge 0.11) {
+                $t2 = $t - 0.11
+                $env2 = if ($t2 -lt 0.01) { $t2 / 0.01 } else { [Math]::Exp(-($t2 - 0.01) * 9.0) }
+                $tone2 = [Math]::Sin($twoPi * 880.0 * $t2) * $env2 * 0.72
+            }
+            $s = ($tone1 + $tone2) * $gain
+        }
+        $pcm = [int16][Math]::Max(-32767, [Math]::Min(32767, [int][Math]::Round($s * 32767.0)))
+        [Array]::Copy([BitConverter]::GetBytes($pcm), 0, $buf, 44 + ($i * 2), 2)
+    }
+    return ,$buf
+}
+
+function Invoke-PlayNotificationChime {
+    param([int]$VolumePercent = 75)
+    if ($VolumePercent -le 0) { return }
+    try {
+        $wavBytes = New-ChimeWavBytes -VolumePercent $VolumePercent
+        $ms = New-Object System.IO.MemoryStream (,$wavBytes)
+        $player = New-Object System.Media.SoundPlayer $ms
+        $player.Play()
+    } catch {}
+}
+
+function Remove-OldUpdateArtifacts {
+    param(
+        [string]$UpdatesRoot = (Join-Path $env:LOCALAPPDATA "MultiPageScreenOCR\updates"),
+        [string]$KeepVersion = "",
+        [string]$CurrentVersion = ""
+    )
+    $removed = 0
+    try {
+        foreach ($tmpFile in @((Join-Path $env:TEMP "MultiPageOCR-update.zip"), (Join-Path $env:TEMP "MultiPageOCR-update-dir"))) {
+            if (Test-Path $tmpFile) {
+                Remove-Item $tmpFile -Recurse -Force -ErrorAction SilentlyContinue
+                $removed++
+            }
+        }
+        if (Test-Path $UpdatesRoot) {
+            $keepNorm = if ($KeepVersion) { $KeepVersion.TrimStart('v','V') } else { "" }
+            foreach ($entry in (Get-ChildItem -Path $UpdatesRoot -Force -ErrorAction SilentlyContinue)) {
+                $verMatch = [regex]::Match($entry.Name, 'v?(\d+\.\d+\.\d+)')
+                $verStr = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { "" }
+                $isActiveStaged = ($keepNorm -and $verStr -eq $keepNorm -and $entry.PSIsContainer -and $entry.Name -like "staged-*")
+                if (-not $isActiveStaged) {
+                    $shouldRemove = $true
+                    if ($CurrentVersion -and $verStr -and (Test-IsNewerVersion -Current $CurrentVersion -Latest $verStr) -and $entry.PSIsContainer -and $entry.Name -like "staged-*") {
+                        # Keep already-staged newer version unless explicitly superseded
+                        if ($keepNorm -and $verStr -ne $keepNorm) { $shouldRemove = $true } else { $shouldRemove = $false }
+                    }
+                    if ($shouldRemove) {
+                        Remove-Item $entry.FullName -Recurse -Force -ErrorAction SilentlyContinue
+                        $removed++
+                    }
+                }
+            }
+        }
+    } catch {}
+    return $removed
 }

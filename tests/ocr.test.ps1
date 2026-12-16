@@ -19,7 +19,7 @@ $scriptText = Get-Content -Raw -Path $multiPagePath
 if ($scriptText -match '(?s)\[xml\]\$xaml\s*=\s*@[''"]\r?\n(.*?)\r?\n[''"]@') {
     [xml]$parsedXaml = $Matches[1]
     $wpfWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $parsedXaml))
-    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnWhatsNew") -or -not $wpfWin.FindName("BtnMenu") -or -not $wpfWin.FindName("BtnTheme") -or -not $wpfWin.FindName("BtnClearText") -or -not $wpfWin.FindName("BtnLoadPdf") -or -not $wpfWin.FindName("CmbOcrEngine") -or -not $wpfWin.FindName("BtnSetupVision") -or -not $wpfWin.FindName("PanelUpdateBanner") -or -not $wpfWin.FindName("MenuUpdateNotify") -or -not $wpfWin.FindName("MenuWhatsNew") -or -not $wpfWin.FindName("MenuReleaseHistory") -or -not $wpfWin.FindName("ChkBoostInk") -or -not $wpfWin.FindName("ChkIncludeHeaders") -or -not $wpfWin.FindName("BtnFmtNormal") -or -not $wpfWin.FindName("BtnFmtMarkdown") -or -not $wpfWin.FindName("BtnFmtTable") -or -not $wpfWin.FindName("BtnFmtLatex") -or -not $wpfWin.FindName("BtnToggleAdvOpts") -or -not $wpfWin.FindName("PanelAdvOptions") -or -not $wpfWin.FindName("PanelOutputActions") -or -not $wpfWin.FindName("BtnToggleCompare") -or -not $wpfWin.FindName("BtnCopyExcel") -or -not $wpfWin.FindName("BtnSaveCsv") -or -not $wpfWin.FindName("BtnSaveMd") -or -not $wpfWin.FindName("LblNextStep") -or -not $wpfWin.FindName("BtnSaveQueuePng") -or -not $wpfWin.FindName("BtnSaveQueuePdf") -or -not $wpfWin.FindName("PanelQueuePreview") -or -not $wpfWin.FindName("PbOcrProgress")) {
+    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnWhatsNew") -or -not $wpfWin.FindName("BtnSettings") -or -not $wpfWin.FindName("BtnHeaderUpdate") -or -not $wpfWin.FindName("BtnClearText") -or -not $wpfWin.FindName("BtnLoadPdf") -or -not $wpfWin.FindName("CmbOcrEngine") -or -not $wpfWin.FindName("BtnSetupVision") -or -not $wpfWin.FindName("PanelUpdateBanner") -or -not $wpfWin.FindName("ChkBoostInk") -or -not $wpfWin.FindName("ChkIncludeHeaders") -or -not $wpfWin.FindName("BtnFmtNormal") -or -not $wpfWin.FindName("BtnFmtMarkdown") -or -not $wpfWin.FindName("BtnFmtTable") -or -not $wpfWin.FindName("BtnFmtLatex") -or -not $wpfWin.FindName("BtnToggleAdvOpts") -or -not $wpfWin.FindName("PanelAdvOptions") -or -not $wpfWin.FindName("PanelOutputActions") -or -not $wpfWin.FindName("BtnToggleCompare") -or -not $wpfWin.FindName("BtnCopyExcel") -or -not $wpfWin.FindName("BtnSaveCsv") -or -not $wpfWin.FindName("BtnSaveMd") -or -not $wpfWin.FindName("LblNextStep") -or -not $wpfWin.FindName("BtnSaveQueuePng") -or -not $wpfWin.FindName("BtnSaveQueuePdf") -or -not $wpfWin.FindName("PanelQueuePreview") -or -not $wpfWin.FindName("PbOcrProgress")) {
         throw "Missing expected WPF controls."
     }
     $wpfWin.Close()
@@ -276,5 +276,44 @@ $mdOut = Convert-TextToMarkdownNote -Text $mdSample
 if ($mdOut -notmatch "^# Lecture 1" -or $mdOut -notmatch "- First bullet" -or $mdOut -match "``````") {
     throw "Convert-TextToMarkdownNote failed: [$mdOut]"
 }
+
+# 16. Verify Categorized Settings XAML, Sound Chime WAV generator, Sleep Helper, and Old Update Cleanup (v1.8.2)
+if ($scriptText -match '(?s)function Show-SettingsDialog \{.*?\[xml\]\$sx\s*=\s*@[''"]\r?\n(.*?)\r?\n[''"]@') {
+    [xml]$settingsXml = $Matches[1]
+    $setWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $settingsXml))
+    foreach ($ctrlName in @("TabGeneral","TabApplication","TabShortcuts","TabNotifications","ChkSetPreventSleep","ChkSetKeepTray","ChkSetAutoUpdate","BtnSetCheckUpd","BtnSetInstallNow","BtnSetCleanUpd","PanelShortcutRows","ChkSetWorkNotify","ChkSetWorkSound","SldSetVolume","BtnSetTestSound")) {
+        if (-not $setWin.FindName($ctrlName)) {
+            $setWin.Close()
+            throw "Settings XAML missing expected control: $ctrlName"
+        }
+    }
+    $setWin.Close()
+} else {
+    throw "Show-SettingsDialog XAML block not found in MultiPageOCR.ps1"
+}
+
+$wav80 = New-ChimeWavBytes -VolumePercent 80
+$wav0 = New-ChimeWavBytes -VolumePercent 0
+if ([System.Text.Encoding]::ASCII.GetString($wav80, 0, 4) -ne "RIFF" -or [System.Text.Encoding]::ASCII.GetString($wav80, 8, 4) -ne "WAVE" -or $wav80.Length -le 100) {
+    throw "New-ChimeWavBytes did not generate valid RIFF WAVE header."
+}
+$zeroSamplesNonZero = $false
+for ($k = 44; $k -lt $wav0.Length; $k++) { if ($wav0[$k] -ne 0) { $zeroSamplesNonZero = $true; break } }
+if ($zeroSamplesNonZero) {
+    throw "New-ChimeWavBytes with 0% volume must emit silence."
+}
+
+$tmpUpdRoot = Join-Path $env:TEMP ("mlpocr_upd_test_" + [Guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path (Join-Path $tmpUpdRoot "staged-v1.8.0") -Force | Out-Null
+New-Item -ItemType Directory -Path (Join-Path $tmpUpdRoot "staged-v1.8.3") -Force | Out-Null
+Set-Content -Path (Join-Path $tmpUpdRoot "update-v1.8.0.zip") -Value "old"
+$removedCnt = Remove-OldUpdateArtifacts -UpdatesRoot $tmpUpdRoot -KeepVersion "1.8.3" -CurrentVersion "1.8.2"
+if ($removedCnt -lt 2 -or (Test-Path (Join-Path $tmpUpdRoot "staged-v1.8.0")) -or -not (Test-Path (Join-Path $tmpUpdRoot "staged-v1.8.3"))) {
+    Remove-Item $tmpUpdRoot -Recurse -Force -ErrorAction SilentlyContinue
+    throw "Remove-OldUpdateArtifacts failed to purge old updates cleanly."
+}
+Remove-Item $tmpUpdRoot -Recurse -Force -ErrorAction SilentlyContinue
+
+Set-PreventSleepState -Enabled $false
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

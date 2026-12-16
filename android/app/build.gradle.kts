@@ -20,8 +20,8 @@ android {
     applicationId = "com.rawh00l.multipagescreenocr"
     minSdk = 26
     targetSdk = 35
-    versionCode = 24
-    versionName = "1.8.1"
+    versionCode = 25
+    versionName = "1.8.2"
   }
 
   signingConfigs {

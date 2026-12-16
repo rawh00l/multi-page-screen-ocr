@@ -7,7 +7,7 @@
 
 import { jsonResponse, readAuthenticatedUser } from "./auth.js";
 
-const RELEASE_TAG = "v1.8.1";
+const RELEASE_TAG = "v1.8.2";
 const DOWNLOAD_TARGETS = {
   win: `https://github.com/rawh00l/multi-page-screen-ocr/releases/download/${RELEASE_TAG}/Multi-Page-Screen-OCR-win.zip`,
   arm64: `https://github.com/rawh00l/multi-page-screen-ocr/releases/download/${RELEASE_TAG}/MultiPageScreenOCR-arm64-v8a.apk`,

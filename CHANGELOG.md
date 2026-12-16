@@ -2,6 +2,19 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.8.2] - 2026-12-16
+### Added & Improved
+- **Windows Desktop UI/UX Overhaul & Categorized Settings (`MultiPageOCR.ps1`, `ocr-core.ps1`, `MLPocr.exe`):**
+  - Replaced separate header Theme & Menu buttons with a clean streamlined header: **`What's New v1.8.2`** + **`⚙ Settings`** (plus dynamic live **`Downloading...` / `Install vX.Y.Z ↻`** header pill).
+  - Added 4-category **`Settings`** modal (`Show-SettingsDialog`):
+    1. **General:** Theme switcher (`Auto` / `Light` / `Dark`), Default OCR Engine & AI Vision setup, Default Output Format, processing defaults (`Boost Ink`, `Headers`, `Strip Watermarks`, `Save PNGs`, `Auto-reset`, `Append`), Guide, What's New, Help & Privacy.
+    2. **Application:** App About & version summary, **Keep PC awake while MLPocr is active** (`SetThreadExecutionState`), **Keep MLPocr in System Tray / Menu Bar when closed**, Update Push Notification toggle, and **Advanced Auto-Update** toggle.
+    3. **Shortcuts:** 13 directly clickable quick-run workflow shortcuts (`Snap Area`, `Paste Clipboard`, `Run OCR`, `Auto-Capture`, `Select Region`, `Add Images`, `Add PDF`, `Cycle Format`, `Toggle Engine`, `Copy Output`, `Save Output`, `Clear`, `Guide`) with full keyboard hotkeys (`Ctrl+,`, `Ctrl+Shift+S/A/R/P/C/L`, `Ctrl+M/E/O/S/V/Enter`, `F1`), plus Desktop/Start Menu shortcut repair and folder openers.
+    4. **Notifications:** Work completion Windows desktop notifications, completion sound chime toggle (`Invoke-PlayNotificationChime` harmonic WAV generator), `0–100%` volume slider, and **Test Sound & Notification** button.
+  - **Seamless Header Background Auto-Updater & Old Update Cleanup (`Start-BackgroundUpdateDownload`, `Remove-OldUpdateArtifacts`):**
+    - When Auto-Update is enabled, MLPocr quietly downloads newer releases on startup, displays live download percentage & a 1-click **`Install`** button in the top header, applies staged files cleanly, restarts `MLPocr.exe`, and automatically deletes old cached update archives and temp folders from the PC.
+- **Android (`v1.8.2`):** Version-aligned release build matching `v1.8.2`.
+
 ## [1.8.1] - 2026-12-15
 ### Added & Improved
 - **Day 2 Rollout — Markdown (`.md`) Export & Notion/Obsidian Formatter (Web, Windows & Android):**
