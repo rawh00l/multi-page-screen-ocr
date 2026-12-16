@@ -4,11 +4,18 @@ import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlin.math.PI
+import kotlin.math.exp
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import com.example.multipagescreenocr.BuildConfig
 import com.example.multipagescreenocr.data.CaptureRepository
 import com.example.multipagescreenocr.ocr.CapturedPage
@@ -96,7 +103,13 @@ data class OcrUiState(
   val updateNotificationsEnabled: Boolean = true,
   val showWhatsNewBadge: Boolean = false,
   val bannerUpdateRelease: ReleaseInfo? = null,
-  val updateState: UpdateDialogState = UpdateDialogState()
+  val updateState: UpdateDialogState = UpdateDialogState(),
+  val editorFontSp: Float = 13.5f,
+  val showGuidedHighlights: Boolean = true,
+  val keepScreenAwake: Boolean = false,
+  val workNotifyEnabled: Boolean = true,
+  val workSoundEnabled: Boolean = true,
+  val workSoundVolume: Int = 75
 )
 
 private data class CoreFlags(
@@ -127,6 +140,15 @@ private data class UpdatePrefs(
   val bannerRelease: ReleaseInfo?,
   val dialogState: UpdateDialogState,
   val friendlyAlert: FriendlyAlertState?
+)
+
+private data class ExtraSettingsPrefs(
+  val editorFontSp: Float,
+  val showGuidedHighlights: Boolean,
+  val keepScreenAwake: Boolean,
+  val workNotifyEnabled: Boolean,
+  val workSoundEnabled: Boolean,
+  val workSoundVolume: Int
 )
 
 class MainScreenViewModel(application: Application) : AndroidViewModel(application) {
@@ -182,6 +204,12 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   )
   private val _bannerUpdateRelease = MutableStateFlow<ReleaseInfo?>(null)
   private val _updateState = MutableStateFlow(UpdateDialogState())
+  private val _editorFontSp = MutableStateFlow(prefs.getFloat("editor_font_sp", 13.5f).coerceIn(11f, 20f))
+  private val _showGuidedHighlights = MutableStateFlow(prefs.getBoolean("show_guided_highlights", true))
+  private val _keepScreenAwake = MutableStateFlow(prefs.getBoolean("keep_screen_awake", false))
+  private val _workNotifyEnabled = MutableStateFlow(prefs.getBoolean("work_notify", true))
+  private val _workSoundEnabled = MutableStateFlow(prefs.getBoolean("work_sound", true))
+  private val _workSoundVolume = MutableStateFlow(prefs.getInt("work_sound_vol", 75).coerceIn(0, 100))
   private var idleReleaseJob: Job? = null
 
   init {
@@ -254,6 +282,19 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     UpdatePrefs(notify, whatsNew, banner, upd, alert)
   }
 
+  private val extraSettingsFlow = combine<Any, ExtraSettingsPrefs>(
+    listOf(_editorFontSp, _showGuidedHighlights, _keepScreenAwake, _workNotifyEnabled, _workSoundEnabled, _workSoundVolume)
+  ) { arr ->
+    ExtraSettingsPrefs(
+      editorFontSp = arr[0] as Float,
+      showGuidedHighlights = arr[1] as Boolean,
+      keepScreenAwake = arr[2] as Boolean,
+      workNotifyEnabled = arr[3] as Boolean,
+      workSoundEnabled = arr[4] as Boolean,
+      workSoundVolume = arr[5] as Int
+    )
+  }
+
   val uiState: StateFlow<OcrUiState> = combine(
     listOf(
       CaptureRepository.pages,
@@ -265,7 +306,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       coreFlagsFlow,
       capturePrefsFlow,
       visionPrefsFlow,
-      updatePrefsFlow
+      updatePrefsFlow,
+      extraSettingsFlow
     )
   ) { arr ->
     @Suppress("UNCHECKED_CAST")
@@ -280,6 +322,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     val cap = arr[7] as Array<Any>
     val vis = arr[8] as VisionPrefs
     val upd = arr[9] as UpdatePrefs
+    val ext = arr[10] as ExtraSettingsPrefs
 
     OcrUiState(
       pages = pages,
@@ -312,7 +355,13 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       updateNotificationsEnabled = upd.notifyEnabled,
       showWhatsNewBadge = upd.showWhatsNewBadge,
       bannerUpdateRelease = upd.bannerRelease,
-      updateState = upd.dialogState
+      updateState = upd.dialogState,
+      editorFontSp = ext.editorFontSp,
+      showGuidedHighlights = ext.showGuidedHighlights,
+      keepScreenAwake = ext.keepScreenAwake,
+      workNotifyEnabled = ext.workNotifyEnabled,
+      workSoundEnabled = ext.workSoundEnabled,
+      workSoundVolume = ext.workSoundVolume
     )
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OcrUiState())
 
@@ -508,8 +557,129 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       AppThemeMode.LIGHT -> AppThemeMode.DARK
       AppThemeMode.DARK -> AppThemeMode.AUTO
     }
-    _themeMode.value = next
-    prefs.edit().putString("theme", next.name).apply()
+    setThemeMode(next)
+  }
+
+  fun setThemeMode(mode: AppThemeMode) {
+    _themeMode.value = mode
+    prefs.edit().putString("theme", mode.name).apply()
+  }
+
+  fun setEditorFontSp(sp: Float) {
+    val clamped = sp.coerceIn(11f, 20f)
+    _editorFontSp.value = clamped
+    prefs.edit().putFloat("editor_font_sp", clamped).apply()
+  }
+
+  fun setShowGuidedHighlights(enabled: Boolean) {
+    _showGuidedHighlights.value = enabled
+    prefs.edit().putBoolean("show_guided_highlights", enabled).apply()
+  }
+
+  fun setKeepScreenAwake(enabled: Boolean) {
+    _keepScreenAwake.value = enabled
+    prefs.edit().putBoolean("keep_screen_awake", enabled).apply()
+  }
+
+  fun setWorkNotifyEnabled(enabled: Boolean) {
+    _workNotifyEnabled.value = enabled
+    prefs.edit().putBoolean("work_notify", enabled).apply()
+  }
+
+  fun setWorkSoundEnabled(enabled: Boolean) {
+    _workSoundEnabled.value = enabled
+    prefs.edit().putBoolean("work_sound", enabled).apply()
+  }
+
+  fun setWorkSoundVolume(volume: Int) {
+    val clamped = volume.coerceIn(0, 100)
+    _workSoundVolume.value = clamped
+    prefs.edit().putInt("work_sound_vol", clamped).apply()
+  }
+
+  fun clearOutputFormatToNormal() {
+    _mathLatex.value = false
+    _tableMode.value = false
+    _markdownMode.value = false
+    prefs.edit()
+      .putBoolean("math_latex", false)
+      .putBoolean("table_mode", false)
+      .putBoolean("markdown_mode", false)
+      .apply()
+  }
+
+  fun cycleOutputFormat() {
+    when {
+      !_markdownMode.value && !_tableMode.value && !_mathLatex.value -> setMarkdownMode(true)
+      _markdownMode.value -> setTableMode(true)
+      _tableMode.value -> setMathLatex(true)
+      else -> clearOutputFormatToNormal()
+    }
+  }
+
+  fun playCompletionChime(volumePercent: Int = _workSoundVolume.value) {
+    val vol = volumePercent.coerceIn(0, 100)
+    if (vol <= 0) return
+    viewModelScope.launch(Dispatchers.Default) {
+      runCatching {
+        val sampleRate = 22050
+        val numSamples = (sampleRate * 0.42).toInt()
+        val pcm = ShortArray(numSamples)
+        val gain = Math.pow(vol / 100.0, 1.35) * 0.48
+        val twoPi = 2.0 * PI
+        for (i in 0 until numSamples) {
+          val t = i / sampleRate.toDouble()
+          val env1 = if (t < 0.01) t / 0.01 else exp(-(t - 0.01) * 11.0)
+          val tone1 = sin(twoPi * 587.33 * t) * env1 * 0.55
+          var tone2 = 0.0
+          if (t >= 0.11) {
+            val t2 = t - 0.11
+            val env2 = if (t2 < 0.01) t2 / 0.01 else exp(-(t2 - 0.01) * 9.0)
+            tone2 = sin(twoPi * 880.0 * t2) * env2 * 0.72
+          }
+          val sample = ((tone1 + tone2) * gain * 32767.0).roundToInt().coerceIn(-32767, 32767)
+          pcm[i] = sample.toShort()
+        }
+        val minBuf = AudioTrack.getMinBufferSize(
+          sampleRate,
+          AudioFormat.CHANNEL_OUT_MONO,
+          AudioFormat.ENCODING_PCM_16BIT
+        ).coerceAtLeast(numSamples * 2)
+        val track = AudioTrack.Builder()
+          .setAudioAttributes(
+            AudioAttributes.Builder()
+              .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+              .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+              .build()
+          )
+          .setAudioFormat(
+            AudioFormat.Builder()
+              .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+              .setSampleRate(sampleRate)
+              .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+              .build()
+          )
+          .setBufferSizeInBytes(minBuf)
+          .setTransferMode(AudioTrack.MODE_STATIC)
+          .build()
+        track.write(pcm, 0, pcm.size)
+        track.play()
+        delay(480L)
+        runCatching { track.stop() }
+        track.release()
+      }
+    }
+  }
+
+  fun testSoundAndNotify(context: Context) {
+    if (_workSoundEnabled.value && _workSoundVolume.value > 0) {
+      playCompletionChime(_workSoundVolume.value)
+    }
+    if (_workNotifyEnabled.value) {
+      runCatching {
+        Toast.makeText(context, "MLPocr notification & volume (${_workSoundVolume.value}%) active!", Toast.LENGTH_SHORT).show()
+      }
+    }
   }
 
   fun removePageAt(index: Int) {
@@ -803,7 +973,10 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
     if (finalOutput.isNotBlank()) {
       withContext(Dispatchers.Main) {
-        copyToClipboard(context, finalOutput)
+        copyToClipboard(context, finalOutput, showToast = _workNotifyEnabled.value)
+      }
+      if (_workSoundEnabled.value && _workSoundVolume.value > 0) {
+        playCompletionChime(_workSoundVolume.value)
       }
       val pngNote = if (savedPngCount > 0) " • Saved $savedPngCount PNGs" else ""
       _statusText.value = "Done! Extracted ${pages.size} page(s) & copied to Clipboard$pngNote."
@@ -841,12 +1014,14 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     }
   }
 
-  fun copyToClipboard(context: Context, text: String = _outputText.value) {
+  fun copyToClipboard(context: Context, text: String = _outputText.value, showToast: Boolean = true) {
     if (text.isBlank()) return
     runCatching {
       val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
       cm.setPrimaryClip(ClipData.newPlainText("Extracted OCR Text", text))
-      Toast.makeText(context, "Copied ${text.length} chars to Clipboard!", Toast.LENGTH_SHORT).show()
+      if (showToast) {
+        Toast.makeText(context, "Copied ${text.length} chars to Clipboard!", Toast.LENGTH_SHORT).show()
+      }
     }
     _statusText.value = "Copied all extracted text to Clipboard!"
   }

@@ -285,6 +285,7 @@
   const elBtnCopyExcel = document.getElementById("btnCopyExcel");
   const elBtnDownloadCsv = document.getElementById("btnDownloadCsv");
   const elBtnDownloadMd = document.getElementById("btnDownloadMd");
+  const elBtnDownloadPdf = document.getElementById("btnDownloadPdf");
   const elBtnDownloadTxt = document.getElementById("btnDownloadTxt");
   const elBtnToggleCompare = document.getElementById("btnToggleCompare");
   const elCompareWrap = document.getElementById("comparePhotoWrap");
@@ -312,6 +313,7 @@
       elBtnCopyExcel,
       elBtnDownloadCsv,
       elBtnDownloadMd,
+      elBtnDownloadPdf,
       elBtnDownloadTxt,
       elToggleByok,
     ];
@@ -988,7 +990,7 @@
    */
   function preprocessCanvas(
     dataUrl,
-    { boostInk, maxSide, upscale2x, outputMime = "image/jpeg", quality = 0.85 }
+    { boostInk, maxSide, upscale2x, outputMime = "image/jpeg", quality = 0.85, returnMeta = false }
   ) {
     return new Promise((resolve, reject) => {
       const img = new Image();
@@ -1048,7 +1050,8 @@
           ctx.putImageData(frame, 0, 0);
         }
 
-        resolve(canvas.toDataURL(outputMime, quality));
+        const outDataUrl = canvas.toDataURL(outputMime, quality);
+        resolve(returnMeta ? { dataUrl: outDataUrl, width: canvas.width, height: canvas.height } : outDataUrl);
       };
       img.src = dataUrl;
     });
@@ -1062,14 +1065,25 @@
       setProgress(true, 15, "Loading offline OCR engine (first time only)...");
       tesseractWorker = await window.Tesseract.createWorker("eng");
     }
-    const processedUrl = await preprocessCanvas(dataUrl, {
+    const prep = await preprocessCanvas(dataUrl, {
       boostInk: elChkBoostInk.checked,
       upscale2x: elChkUpscale.checked,
       maxSide: 3200,
       outputMime: "image/png",
+      returnMeta: true,
     });
-    const result = await tesseractWorker.recognize(processedUrl);
-    return normalizeMathGlitches((result?.data?.text || "").trim());
+    const result = await tesseractWorker.recognize(prep.dataUrl);
+    const words = Array.isArray(result?.data?.words)
+      ? result.data.words
+          .filter((w) => w && String(w.text || "").trim() && w.bbox)
+          .map((w) => ({ text: String(w.text).trim(), bbox: w.bbox }))
+      : [];
+    return {
+      text: normalizeMathGlitches((result?.data?.text || "").trim()),
+      words,
+      width: prep.width,
+      height: prep.height,
+    };
   }
 
   function rankModelsLocal(rawNames) {
@@ -1230,18 +1244,24 @@ function extractGeminiTextLocal(data) {
 
   async function runVisionForItem(dataUrl) {
     // Skip heavy per-pixel JS loop for AI Vision (Gemini reads natural lighting natively & avoids 1-2s CPU stall)
-    const compressedUrl = await preprocessCanvas(dataUrl, {
+    const compressed = await preprocessCanvas(dataUrl, {
       boostInk: false,
       upscale2x: false,
       maxSide: 1440,
       outputMime: "image/jpeg",
       quality: 0.85,
+      returnMeta: true,
     });
 
-    if (tabScopedGeminiKey) {
-      return await runDirectTabGemini(compressedUrl);
-    }
-    return await runServerFreeAi(compressedUrl);
+    const text = tabScopedGeminiKey
+      ? await runDirectTabGemini(compressed.dataUrl)
+      : await runServerFreeAi(compressed.dataUrl);
+    return {
+      text,
+      words: [],
+      width: compressed.width,
+      height: compressed.height,
+    };
   }
 
   function updateOutputStats() {
@@ -1310,10 +1330,17 @@ function extractGeminiTextLocal(data) {
           `Extracting text (${i + 1}/${total}): ${item.name}`
         );
         try {
-          const text =
+          const ocrRes =
             state.engine === "vision"
               ? await runVisionForItem(item.dataUrl)
               : await runStandardTesseract(item.dataUrl, item.name);
+          const text = typeof ocrRes === "string" ? ocrRes : String(ocrRes?.text || "");
+          if (state.lastSnapshots[i] && ocrRes && typeof ocrRes === "object") {
+            state.lastSnapshots[i].ocrText = text;
+            state.lastSnapshots[i].words = Array.isArray(ocrRes.words) ? ocrRes.words : [];
+            state.lastSnapshots[i].ocrWidth = ocrRes.width || 0;
+            state.lastSnapshots[i].ocrHeight = ocrRes.height || 0;
+          }
 
           if (text) {
             if (elChkPageLabels.checked) {
@@ -1500,6 +1527,143 @@ function extractGeminiTextLocal(data) {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+    });
+  }
+
+  function toWinAnsiSafe(str) {
+    return String(str || "")
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201C\u201D]/g, '"')
+      .replace(/[\u2013\u2014]/g, "-")
+      .replace(/\u2026/g, "...")
+      .replace(/[\u2022\u25E6\u25AA\u25CF]/g, "-")
+      .replace(/\u00B2/g, "^2")
+      .replace(/\u00B3/g, "^3")
+      .replace(/\u00B1/g, "+-")
+      .replace(/\u00D7/g, "x")
+      .replace(/\u00F7/g, "/")
+      .replace(/\u2264/g, "<=")
+      .replace(/\u2265/g, ">=")
+      .replace(/\u2260/g, "!=")
+      .replace(/\u2192/g, "->")
+      .replace(/\u21D2/g, "=>")
+      .replace(/[^\x20-\xFF]/g, " ")
+      .replace(/[ \t]+/g, " ")
+      .trim();
+  }
+
+  function dataUrlToUint8Array(dataUrl) {
+    const b64 = String(dataUrl || "").split(",")[1] || "";
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  async function buildSearchablePdfBytes(snapshots) {
+    if (!window.PDFLib) {
+      throw new Error("Searchable PDF library is still loading. Check internet once and try again.");
+    }
+    const { PDFDocument, StandardFonts, rgb } = window.PDFLib;
+    const pdfDoc = await PDFDocument.create();
+    const helv = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+    for (let idx = 0; idx < snapshots.length; idx++) {
+      const snap = snapshots[idx];
+      if (!snap?.dataUrl) continue;
+      const jpgPrep = await preprocessCanvas(snap.dataUrl, {
+        boostInk: false,
+        upscale2x: false,
+        maxSide: 1600,
+        outputMime: "image/jpeg",
+        quality: 0.86,
+        returnMeta: true,
+      });
+      const jpgBytes = dataUrlToUint8Array(jpgPrep.dataUrl);
+      const jpgImg = await pdfDoc.embedJpg(jpgBytes);
+      const pageW = 595;
+      const pageH = Math.max(200, Math.round(pageW * (jpgImg.height / Math.max(1, jpgImg.width))));
+      const page = pdfDoc.addPage([pageW, pageH]);
+
+      // Draw scanned image visually, then place invisible selectable/searchable text layer at scaled coordinates
+      page.drawImage(jpgImg, { x: 0, y: 0, width: pageW, height: pageH });
+
+      const words = Array.isArray(snap.words) ? snap.words : [];
+      if (words.length > 0 && snap.ocrWidth > 0 && snap.ocrHeight > 0) {
+        const sx = pageW / snap.ocrWidth;
+        const sy = pageH / snap.ocrHeight;
+        for (const w of words) {
+          const safe = toWinAnsiSafe(w.text);
+          if (!safe) continue;
+          const b = w.bbox;
+          const boxH = Math.max(6, (b.y1 - b.y0) * sy);
+          const fontSize = Math.max(6, Math.min(42, boxH * 0.85));
+          const pdfX = Math.max(0, Math.min(pageW - 4, b.x0 * sx));
+          const pdfY = Math.max(2, Math.min(pageH - fontSize, pageH - b.y1 * sy));
+          try {
+            page.drawText(safe, {
+              x: pdfX,
+              y: pdfY,
+              size: fontSize,
+              font: helv,
+              color: rgb(0, 0, 0),
+              opacity: 0,
+            });
+          } catch {}
+        }
+      } else {
+        const pageText = String(snap.ocrText || (snapshots.length === 1 ? elOutput.value : "") || "");
+        const lines = pageText.split(/\r?\n/).map(toWinAnsiSafe).filter(Boolean);
+        if (lines.length > 0) {
+          const margin = 24;
+          const usableH = Math.max(40, pageH - margin * 2);
+          const stepY = usableH / lines.length;
+          const fontSize = Math.max(7, Math.min(12, stepY * 0.72));
+          for (let li = 0; li < lines.length; li++) {
+            const pdfY = Math.max(margin, pageH - margin - (li + 1) * stepY);
+            try {
+              page.drawText(lines[li].slice(0, 140), {
+                x: margin,
+                y: pdfY,
+                size: fontSize,
+                font: helv,
+                color: rgb(0, 0, 0),
+                opacity: 0,
+              });
+            } catch {}
+          }
+        }
+      }
+    }
+    return await pdfDoc.save();
+  }
+
+  if (elBtnDownloadPdf) {
+    elBtnDownloadPdf.addEventListener("click", async () => {
+      if (!state.lastSnapshots || state.lastSnapshots.length === 0) {
+        showFriendlyAlert("Run extraction on images or PDF pages first, then click Save Searchable .pdf.", "warn");
+        return;
+      }
+      const origLabel = elBtnDownloadPdf.textContent;
+      elBtnDownloadPdf.disabled = true;
+      elBtnDownloadPdf.textContent = "Building PDF...";
+      try {
+        const bytes = await buildSearchablePdfBytes(state.lastSnapshots);
+        const blob = new Blob([bytes], { type: "application/pdf" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `mlpocr-searchable-${new Date().toISOString().slice(0, 10)}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        showFriendlyAlert(err?.message || "Could not create Searchable PDF right now.", "error");
+      } finally {
+        elBtnDownloadPdf.disabled = false;
+        elBtnDownloadPdf.textContent = origLabel;
+      }
     });
   }
 

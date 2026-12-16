@@ -375,6 +375,12 @@ try {
     if (Test-Path $sTestDir) { Remove-Item $sTestDir -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
+# 19. Verify PanelSettingsOverlay uses fixed Height="525" (no dynamic resize across category tabs)
+$guiText = Get-Content -Raw (Join-Path $rootDir "MultiPageOCR.ps1")
+if ($guiText -notmatch 'PanelSettingsOverlay[\s\S]{0,300}Width="780"\s+Height="525"') {
+    throw "PanelSettingsOverlay must use fixed Width=780 Height=525 to prevent tab resize jumps."
+}
+
 Set-PreventSleepState -Enabled $false
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

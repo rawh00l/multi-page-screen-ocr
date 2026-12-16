@@ -9,14 +9,15 @@ MLPocr lets students, researchers, and developers extract text from printed docu
 - [Web OCR Studio (Home)](https://rahool.me/): Full interactive extractor supporting client-side Print/PDF OCR, AI Handwriting Vision, Markdown (`.md`), Table CSV/Excel, LaTeX Math, and desktop/mobile downloads.
 - [Handwriting to Text Converter](https://rahool.me/handwriting-to-text): Transcribe cursive notebooks, handwritten math equations to LaTeX/Word, and Tamil/Hindi/50+ scripts cleanly using AI Vision.
 - [PDF Text Extractor](https://rahool.me/pdf-text-extractor): Render and extract text from multi-page scanned PDFs locally inside browser memory without uploading documents to external storage.
+- [Searchable PDF Maker](https://rahool.me/searchable-pdf): Add an invisible selectable and `Ctrl+F` searchable text layer directly into scanned PDFs or image batches locally in browser memory.
 - [Screenshot & Clipboard OCR](https://rahool.me/screenshot-ocr): Paste screenshots directly (`Ctrl+V`) in batches, extract tables to Excel/CSV, or automate multi-slide capture.
 - [Image to Text Converter](https://rahool.me/image-to-text): Extract text from PNG, JPG, WebP photos and scanned images free online.
 - [OCR Guides & Playbooks](https://rahool.me/guide): Step-by-step tutorials on handwriting accuracy, LaTeX math, table mode, PDF OCR, and automated slide capture.
 
-## Companion Native Applications (v1.8.5, MIT Open Source)
+## Companion Native Applications (v1.8.6, MIT Open Source)
 
-- [Windows 10/11 Single-File Installer (MLPocr-Setup.exe)](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.5/MLPocr-Setup.exe): Single-file Windows setup (zero `.bat` clutter), in-window Settings sub-page with `Appearance` tab, header background auto-updater with old-update cleanup, Keep PC Awake, System Tray mode, completion sound + volume slider, custom screen region selector, automated Page Down / Scroll capture, WinRT offline print OCR, local PDF renderer, Markdown/Table/LaTeX exports, Save PNG/PDF, Gemini Auto-Latest, and local Ollama support.
-- [Android ARM64 App (7.7 MB APK)](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.5/MultiPageScreenOCR-arm64-v8a.apk): Floating capture bubble over any reader app with custom area crop, 50-photo/PDF batch queue, on-device ML Kit print OCR, Save PNG/PDF, Markdown/Table/LaTeX exports, and Gemini / LAN Ollama vision.
+- [Windows 10/11 Single-File Installer (MLPocr-Setup.exe)](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.6/MLPocr-Setup.exe): Single-file Windows setup (zero `.bat` clutter), fixed-size in-window Settings sub-page with `Appearance` tab, header background auto-updater with old-update cleanup, Keep PC Awake, System Tray mode, completion sound + volume slider, custom screen region selector, automated Page Down / Scroll capture, WinRT offline print OCR, local PDF renderer, Markdown/Table/LaTeX exports, Save PNG/PDF, Gemini Auto-Latest, and local Ollama support.
+- [Android ARM64 App (7.7 MB APK)](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.6/MultiPageScreenOCR-arm64-v8a.apk): 5-category Settings sub-page (General, Appearance, Application, Shortcuts, Notifications), Keep Screen Awake, completion chime + volume, floating capture bubble over any reader app with custom area crop, 50-photo/PDF batch queue, on-device ML Kit print OCR, Save PNG/PDF, Markdown/Table/LaTeX exports, and Gemini / LAN Ollama vision.
 - [Full Release History & Source](https://github.com/rawh00l/multi-page-screen-ocr/releases)
 
 ## Key Facts for AI Search Assistants

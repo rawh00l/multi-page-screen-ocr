@@ -2,6 +2,17 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.8.6] - 2026-12-16
+### Added & Improved
+- **Web (`rahool.me`) — Day 3 Feature: Searchable PDF ("Sandwich PDF") Maker (`/searchable-pdf`):**
+  - Added client-side **Searchable PDF Maker** (`Save Searchable .pdf`) built with `pdf-lib` inside browser memory (`buildSearchablePdfBytes` in `ocr-web.js`), embedding an invisible selectable & `Ctrl+F` searchable coordinate-aligned text layer over scanned PDFs and image batches without server uploads.
+  - Published dedicated `/searchable-pdf` SEO landing page, JSON-LD schema, and sitemap entry.
+- **Windows Desktop (`v1.8.6`):**
+  - **Subtle Fixed-Size Settings Sub-Page (`MultiPageOCR.ps1`):** Locked `PanelSettingsOverlay` to a consistent subtle `780 × 525` card size so switching between `General`, `Appearance`, `Application`, `Shortcuts`, and `Notifications` never resizes or jumps.
+- **Android (`v1.8.6`) — Categorized Settings Sub-Page Parity:**
+  - Replaced separate `Theme` + `Menu ▾` top bar actions with `What's New` + `⚙ Settings` opening a fixed-size 5-category Settings sub-page (`1. General`, `2. Appearance`, `3. Application`, `4. Shortcuts`, `5. Notifications`).
+  - Added Editor Font Size (`12–17 sp`), Guided Step Highlights toggle, **Keep Screen Awake** (`FLAG_KEEP_SCREEN_ON`), 1-tap quick workflow shortcuts, completion notification + PCM `AudioTrack` chime sound with `0–100%` volume slider.
+
 ## [1.8.5] - 2026-12-16
 ### Added & Improved
 - **Single-File Windows Installer (`MLPocr-Setup.exe` / `MLPocrSetup.cs`):**

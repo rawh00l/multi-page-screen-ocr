@@ -151,19 +151,19 @@
     const linkEl = recEl.querySelector("[data-rec-link]");
 
     if (isAndroid && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.8.5 (ARM64)";
+      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.8.6 (ARM64)";
       subEl.textContent =
-        "Markdown (.md) Notion/Obsidian export, floating capture bubble, Table-to-CSV/Excel, ML Kit offline print OCR, and AI Vision.";
+        "New 5-category Settings sub-page, Keep Screen Awake, Completion Sound + Volume, Markdown (.md), Table-to-CSV/Excel, ML Kit & AI Vision.";
       linkEl.href = "/api/download?asset=arm64";
       linkEl.setAttribute("data-download-asset", "arm64");
-      linkEl.textContent = "Download APK (v1.8.5)";
+      linkEl.textContent = "Download APK (v1.8.6)";
     } else if (isWin && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for your Windows PC — MLPocr v1.8.5 Setup (.exe)";
+      titleEl.textContent = "Recommended for your Windows PC — MLPocr v1.8.6 Setup (.exe)";
       subEl.textContent =
-        "Single-file installer (MLPocr-Setup.exe), in-window Settings sub-page with Appearance tab, reliable header auto-updater, System Tray & Keep Awake.";
+        "Single-file installer (MLPocr-Setup.exe), fixed-size in-window Settings sub-page with Appearance tab, reliable header auto-updater, System Tray & Keep Awake.";
       linkEl.href = "/api/download?asset=win";
       linkEl.setAttribute("data-download-asset", "win");
-      linkEl.textContent = "Download Windows Installer (v1.8.5)";
+      linkEl.textContent = "Download Windows Installer (v1.8.6)";
     }
   }
 

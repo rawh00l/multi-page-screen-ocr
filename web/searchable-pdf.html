@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Searchable PDF OCR Online Free (Make Scanned PDF Ctrl+F Searchable) | rahool.me</title>
+  <meta
+    name="description"
+    content="Free Searchable PDF ('Sandwich PDF') maker inside your browser with zero uploads. Add an invisible selectable &amp; Ctrl+F searchable text layer to scanned PDFs and photos free."
+  />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <link rel="canonical" href="https://rahool.me/searchable-pdf" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <meta name="google-adsense-account" content="ca-pub-8466864843013706" />
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8466864843013706" crossorigin="anonymous"></script>
+  <meta property="og:title" content="Searchable PDF OCR Online Free — Sandwich PDF Maker | rahool.me" />
+  <meta property="og:description" content="Convert scanned non-selectable PDFs and images into Ctrl+F searchable, copyable PDFs 100% locally in browser memory." />
+  <meta property="og:image" content="https://rahool.me/assets/img/hero-ocr.jpg" />
+  <meta property="og:url" content="https://rahool.me/searchable-pdf" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.8.1h" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            { "@type": "ListItem", "position": 1, "name": "MLPocr", "item": "https://rahool.me/" },
+            { "@type": "ListItem", "position": 2, "name": "Searchable PDF OCR", "item": "https://rahool.me/searchable-pdf" }
+          ]
+        },
+        {
+          "@type": ["WebApplication", "SoftwareApplication"],
+          "name": "MLPocr Searchable PDF OCR Maker",
+          "url": "https://rahool.me/searchable-pdf",
+          "applicationCategory": "UtilitiesApplication",
+          "operatingSystem": "Web, Windows, Android",
+          "isAccessibleForFree": true,
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What is a Searchable PDF (Sandwich PDF)?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "A Searchable PDF keeps your scanned page image visually identical while embedding an invisible selectable text layer underneath so Ctrl+F search and text copy work in Chrome, Edge, Adobe Acrobat, and macOS Preview."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does making a PDF searchable upload my file to any server?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "No. In Standard Print & PDF mode, MLPocr renders PDF pages with PDF.js, recognizes coordinates via Tesseract WebAssembly, and builds the searchable PDF inside your browser with pdf-lib — zero server uploads."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can I also create searchable PDFs from multiple photos or screenshots?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Add up to 50 JPG, PNG, WebP images or paste screenshots with Ctrl+V, run extraction, and click Save Searchable .pdf to bundle all pages into one searchable PDF document."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <img src="/assets/favicon.svg" alt="MLPocr Logo" width="26" height="26" />
+        <span>MLPocr</span>
+        <span class="brand-divider">|</span>
+        <span class="brand-domain">rahool.me</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="/image-to-text">Image to Text</a>
+        <a href="/handwriting-to-text">Handwriting OCR</a>
+        <a href="/pdf-text-extractor">PDF Extractor</a>
+        <a href="/searchable-pdf" class="active">Searchable PDF</a>
+        <a href="/screenshot-ocr">Screenshot OCR</a>
+        <a href="/#downloads">Apps</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="workbench-section" style="padding-top: 38px;">
+    <div class="container">
+      <div class="section-intro">
+        <div>
+          <h1 class="section-display">SEARCHABLE PDF MAKER (NO UPLOAD)</h1>
+          <p class="section-sub">
+            Turn scanned PDFs and document photos into <strong>Ctrl+F searchable &amp; selectable PDFs</strong> inside your browser — embeds coordinate-aligned invisible OCR text cleanly with zero file uploads.
+          </p>
+        </div>
+      </div>
+
+      <div id="workbench" class="app-window" data-default-engine="standard">
+        <div class="window-bar">
+          <div class="segmented" role="tablist">
+            <button id="btnEngineStandard" type="button" class="seg-btn selected" role="tab">Standard Print &amp; PDF</button>
+            <button id="btnEngineVision" type="button" class="seg-btn" role="tab">AI Vision (Handwriting)</button>
+          </div>
+          <div class="window-meta">
+            <span id="quotaBadge" class="badge badge-brand">Unlimited Local Searchable PDF</span>
+            <button id="btnToggleByokDrawer" type="button" class="btn btn-sm btn-quiet" style="display: none;">Use your own Gemini key</button>
+          </div>
+        </div>
+        <div class="window-body">
+          <div class="engine-hint-row">
+            <span id="engineHintText">Add a scanned PDF or photos, click Extract &amp; Copy Text, then click Save Searchable .pdf.</span>
+          </div>
+          <div id="byokBar" class="byok-bar" style="display: none;">
+            <div>
+              <strong>Personal Gemini API Key (Account Required · Encrypted Sync)</strong>
+              <div id="byokStatus" style="color: var(--text-muted);">Sign in with Google or Email to encrypt &amp; save your own Gemini key.</div>
+            </div>
+            <div class="byok-controls">
+              <input id="inputTabKey" type="password" class="input" autocomplete="off" placeholder="AIza... (saved encrypted)" />
+              <button id="btnSaveTabKey" type="button" class="btn btn-sm btn-primary">Save &amp; Use Key</button>
+              <button id="btnClearTabKey" type="button" class="btn btn-sm btn-danger-outline" style="display: none;">Clear Key</button>
+            </div>
+          </div>
+          <div class="workbench-grid">
+            <div class="pane">
+              <div id="dropzone" class="dropzone">
+                <strong>Drop scanned PDF or images here</strong>
+                <div class="dropzone-sub">Processes up to 50 pages locally in browser RAM, then exports a Searchable .pdf</div>
+                <div class="dropzone-actions">
+                  <button id="btnAddPdf" type="button" class="btn btn-primary btn-sm">+ Load PDF File</button>
+                  <button id="btnAddImages" type="button" class="btn btn-sm">+ Add Images</button>
+                  <button id="btnPasteImage" type="button" class="btn btn-sm">Paste</button>
+                  <button id="btnClearQueue" type="button" class="btn btn-sm btn-danger-outline">Clear</button>
+                </div>
+                <input id="fileImages" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" multiple hidden />
+                <input id="filePdf" type="file" accept="application/pdf,.pdf" hidden />
+              </div>
+              <div id="selectionBanner" class="selection-banner">
+                <span id="selectionBannerText">No PDF or images queued yet.</span>
+                <span id="queueCountBadge" class="badge">Queued: 0</span>
+              </div>
+              <div id="thumbStrip" class="thumb-strip"></div>
+              <div class="format-bar">
+                <div class="segmented segmented-sm" role="radiogroup" aria-label="Output format">
+                  <button type="button" class="seg-btn selected" data-format="unicode">Normal Text</button>
+                  <button type="button" class="seg-btn" data-format="markdown">Markdown (.md)</button>
+                  <button type="button" class="seg-btn" data-format="table">Table (Excel/CSV)</button>
+                  <button type="button" class="seg-btn" data-format="latex">LaTeX Math</button>
+                </div>
+                <button id="btnToggleOptions" type="button" class="btn btn-sm btn-quiet" aria-expanded="false">Options ▾</button>
+              </div>
+              <div id="advancedOptionsRow" class="checkbox-group options-drawer" style="display: none;">
+                <label><input id="chkBoostInk" type="checkbox" checked /> Boost faded ink</label>
+                <label><input id="chkUpscale" type="checkbox" checked /> 2x Upscale (Print)</label>
+                <label><input id="chkPageLabels" type="checkbox" /> Include filenames</label>
+              </div>
+              <button id="btnRunOcr" type="button" class="btn btn-primary">Extract &amp; Prepare Searchable PDF</button>
+              <div id="progressWrap" class="progress-wrap">
+                <div class="progress-bar-bg"><div id="progressFill" class="progress-bar-fill"></div></div>
+                <div id="progressLabel" class="progress-label">Working...</div>
+              </div>
+              <div id="ocrAlert" class="alert-box" role="alert">
+                <div id="ocrAlertMsg"></div>
+                <div id="ocrAlertActions" class="alert-actions"></div>
+              </div>
+            </div>
+            <div class="pane">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <span style="font-size: 0.84rem; font-weight: 600; color: var(--text-secondary);">Extracted Text Layer</span>
+                <button id="btnToggleCompare" type="button" class="btn btn-sm btn-quiet" style="display: none;">Compare Photo</button>
+              </div>
+              <div id="comparePhotoWrap" class="compare-box">
+                <div class="compare-head-row">
+                  <span id="comparePhotoLabel">Reference photo</span>
+                  <div style="display: flex; gap: 4px;">
+                    <button id="btnComparePrev" type="button" class="btn btn-sm btn-quiet">‹ Prev</button>
+                    <button id="btnCompareNext" type="button" class="btn btn-sm btn-quiet">Next ›</button>
+                  </div>
+                </div>
+                <img id="comparePreviewImg" class="compare-img" alt="Original PDF page reference" />
+              </div>
+              <textarea id="outputText" class="output-area" placeholder="Extracted text appears here — once ready, click 'Save Searchable .pdf' below..."></textarea>
+              <div class="output-footer">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <span id="outputMeta" style="font-size: 0.82rem; color: var(--text-muted);">0 chars • 0 lines</span>
+                  <span id="outputEmptyHint" class="output-empty-hint">· Load a PDF or images to build a Searchable PDF</span>
+                </div>
+                <div id="outputActionsGroup" style="display: none; gap: 8px; flex-wrap: wrap; align-items: center;">
+                  <button id="btnDownloadPdf" type="button" class="btn btn-sm btn-primary">Save Searchable .pdf</button>
+                  <button id="btnCopyOutput" type="button" class="btn btn-sm">Copy All</button>
+                  <button id="btnCopyExcel" type="button" class="btn btn-sm">Copy for Excel</button>
+                  <button id="btnDownloadCsv" type="button" class="btn btn-sm">Save .csv</button>
+                  <button id="btnDownloadMd" type="button" class="btn btn-sm">Save .md</button>
+                  <button id="btnDownloadTxt" type="button" class="btn btn-sm">Save .txt</button>
+                  <button id="btnCleanText" type="button" class="btn btn-sm btn-quiet">Clean</button>
+                  <button id="btnClearOutput" type="button" class="btn btn-sm btn-danger-outline">Clear</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <article class="glass-editorial" style="margin-top: 38px;">
+        <h2>Make Any Scanned PDF Searchable (Ctrl+F) Without Uploading Files</h2>
+        <p>
+          Scanned textbooks, legal contracts, exam papers, and mobile scanner PDFs save flat raster images without a selectable text layer — meaning <code>Ctrl+F</code> finds zero results. <strong>MLPocr Searchable PDF Maker</strong> decodes each page inside browser memory via <code>PDF.js</code>, runs Tesseract WebAssembly word-box OCR, and writes an invisible coordinate-matched text layer beneath every page using <code>pdf-lib</code>.
+        </p>
+        <h2>Private Alternative to Adobe Acrobat &amp; Smallpdf OCR</h2>
+        <p>
+          Unlike cloud PDF tools that upload confidential documents and restrict free users to 1–2 files per day, MLPocr processes up to 50 pages locally with zero account required. Want pure text extraction instead? Try our <a href="/pdf-text-extractor">PDF Text Extractor</a>, <a href="/handwriting-to-text">Handwriting to Text Converter</a>, or <a href="/#downloads">Windows &amp; Android apps</a>.
+        </p>
+        <h3>Frequently Asked Questions</h3>
+        <p><strong>What is a Searchable PDF (Sandwich PDF)?</strong><br />A Searchable PDF keeps your scanned page image visually identical while embedding an invisible selectable text layer underneath so Ctrl+F search and text copy work in Chrome, Edge, Adobe Acrobat, and macOS Preview.</p>
+        <p><strong>Does making a PDF searchable upload my file to any server?</strong><br />No. In Standard Print &amp; PDF mode, MLPocr renders PDF pages with PDF.js, recognizes coordinates via Tesseract WebAssembly, and builds the searchable PDF inside your browser with pdf-lib — zero server uploads.</p>
+        <p style="margin-bottom: 0;"><strong>Can I also create searchable PDFs from multiple photos or screenshots?</strong><br />Yes. Add up to 50 JPG, PNG, WebP images or paste screenshots with Ctrl+V, run extraction, and click Save Searchable .pdf to bundle all pages into one searchable PDF document.</p>
+      </article>
+      <div class="ad-slot-quiet" aria-label="Advertisement">
+        <ins class="adsbygoogle"
+             style="display:block"
+             data-ad-client="ca-pub-8466864843013706"
+             data-ad-slot="1589499865"
+             data-ad-format="horizontal"
+             data-full-width-responsive="true"></ins>
+        <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div><strong>MLPocr • rahool.me</strong></div>
+      <div class="footer-links">
+        <a href="/">Home</a>
+        <a href="/image-to-text">Image to Text</a>
+        <a href="/handwriting-to-text">Handwriting OCR</a>
+        <a href="/pdf-text-extractor">PDF Extractor</a>
+        <a href="/screenshot-ocr">Screenshot OCR</a>
+        <a href="/guide">Guides</a>
+        <a href="/about">About</a>
+        <a href="/contact">Contact</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+      </div>
+    </div>
+  </footer>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script defer>window.addEventListener("DOMContentLoaded",function(){if(window.pdfjsLib)window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";});</script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" defer></script>
+  <script src="/assets/js/site.js?v=1.8.6" defer></script>
+  <script src="/assets/js/ocr-web.js?v=1.8.6" defer></script>
+</body>
+</html>
