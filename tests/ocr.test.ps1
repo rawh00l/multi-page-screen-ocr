@@ -330,6 +330,51 @@ if ($pTest.ExitCode -ne 0 -or $dstContent -notmatch '1\.8\.4' -or (Test-Path $up
 }
 Remove-Item $updTestBase -Recurse -Force -ErrorAction SilentlyContinue
 
+# 18. Verify Single-File MLPocr-Setup.exe compile, silent install (clean runtime-only layout), & silent uninstall (v1.8.5)
+$setupCsPath = Join-Path $rootDir "MLPocrSetup.cs"
+if (-not (Test-Path $setupCsPath)) {
+    throw "MLPocrSetup.cs missing from repository root."
+}
+$sTestDir = Join-Path $env:TEMP ("mlpocr_setup_test_" + [Guid]::NewGuid().ToString("N"))
+$sPayStage = Join-Path $sTestDir "stage"
+$sTarget   = Join-Path $sTestDir "installed"
+New-Item -ItemType Directory -Path $sPayStage -Force | Out-Null
+foreach ($rf in @("MLPocr.exe","MultiPageOCR.ps1","ocr-core.ps1","vision-ocr.ps1","app-icon.ico","LICENSE")) {
+    $rfPath = Join-Path $rootDir $rf
+    if (Test-Path $rfPath) { Copy-Item $rfPath -Destination $sPayStage -Force }
+}
+$sPayZip = Join-Path $sTestDir "MLPocr.payload.zip"
+Compress-Archive -Path "$sPayStage\*" -DestinationPath $sPayZip -Force
+$sExeTemp = Join-Path $sTestDir "MLPocr-Setup.exe"
+$fwDir = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+$cscPath = Join-Path $fwDir "csc.exe"
+& $cscPath /nologo /target:winexe /platform:anycpu /optimize+ /win32icon:"$(Join-Path $rootDir 'app-icon.ico')" /r:"$(Join-Path $fwDir 'System.IO.Compression.dll')" /r:"$(Join-Path $fwDir 'System.IO.Compression.FileSystem.dll')" /resource:"$sPayZip,MLPocr.payload.zip" /out:"$sExeTemp" "$setupCsPath" | Out-Null
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path $sExeTemp)) {
+    Remove-Item $sTestDir -Recurse -Force -ErrorAction SilentlyContinue
+    throw "Failed to compile MLPocrSetup.cs in test."
+}
+try {
+    $sExeBytes = [System.IO.File]::ReadAllBytes($sExeTemp)
+    $sPeOffset = [BitConverter]::ToInt32($sExeBytes, 0x3C)
+    $sSubsystem = [BitConverter]::ToUInt16($sExeBytes, $sPeOffset + 0x5C)
+    if ($sSubsystem -ne 2) {
+        throw "MLPocr-Setup.exe PE subsystem must be 2 (Windows GUI), found $sSubsystem"
+    }
+    $pInst = Start-Process $sExeTemp -ArgumentList @("--silent","--dir=$sTarget") -Wait -PassThru
+    if ($pInst.ExitCode -ne 0 -or -not (Test-Path (Join-Path $sTarget "MLPocr.exe")) -or -not (Test-Path (Join-Path $sTarget "MultiPageOCR.ps1")) -or -not (Test-Path (Join-Path $sTarget "Uninstall.exe"))) {
+        throw "MLPocr-Setup.exe silent install failed (exit=$($pInst.ExitCode))."
+    }
+    if ((Test-Path (Join-Path $sTarget "Install-MultiPageOCR.bat")) -or (Test-Path (Join-Path $sTarget "README.md"))) {
+        throw "MLPocr-Setup.exe extracted unwanted .bat/.md clutter into install directory."
+    }
+    $pUninst = Start-Process $sExeTemp -ArgumentList @("--uninstall","--silent","--dir=$sTarget") -Wait -PassThru
+    if ($pUninst.ExitCode -ne 0 -or (Test-Path (Join-Path $sTarget "MLPocr.exe"))) {
+        throw "MLPocr-Setup.exe silent uninstall failed (exit=$($pUninst.ExitCode))."
+    }
+} finally {
+    if (Test-Path $sTestDir) { Remove-Item $sTestDir -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
 Set-PreventSleepState -Enabled $false
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

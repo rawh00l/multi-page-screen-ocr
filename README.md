@@ -23,22 +23,22 @@ Extract text from **multi-page slides, scrolling web documents, local PDFs, imag
 
 ## Downloads & Version History
 
-All previous releases (`v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.3.0`, `v1.4.0`, `v1.4.1`, `v1.4.2`, `v1.4.3`, `v1.4.4`, `v1.4.5`, `v1.4.6`, `v1.5.0`, `v1.5.1`, `v1.5.2`, `v1.5.3`, `v1.6.0`, `v1.7.0`, `v1.7.1`, `v1.7.2`, `v1.7.3`, `v1.7.4`, `v1.7.5`, `v1.8.0`, `v1.8.1`, `v1.8.2`, `v1.8.3`, `v1.8.4`) remain archived and downloadable on GitHub. Choose your target platform:
+All previous releases (`v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.3.0`, `v1.4.0`, `v1.4.1`, `v1.4.2`, `v1.4.3`, `v1.4.4`, `v1.4.5`, `v1.4.6`, `v1.5.0`, `v1.5.1`, `v1.5.2`, `v1.5.3`, `v1.6.0`, `v1.7.0`, `v1.7.1`, `v1.7.2`, `v1.7.3`, `v1.7.4`, `v1.7.5`, `v1.8.0`, `v1.8.1`, `v1.8.2`, `v1.8.3`, `v1.8.4`, `v1.8.5`) remain archived and downloadable on GitHub. Choose your target platform:
 
-### 1. Windows Desktop (`.zip`)
-- **Latest (`v1.8.4`)**: [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.4/Multi-Page-Screen-OCR-win.zip) — Windows 10/11 (`x64`), includes **in-window Settings sub-page + dedicated `Appearance` category**, reliable background header auto-updater with old-update cleanup, **Keep PC Awake**, **System Tray mode**, 13 direct quick-run shortcuts, **completion notification sound + volume**, `Markdown (.md)`, `Table Mode`, & terminal-free `MLPocr.exe`.
-- **Full Windows History**: [View all Windows releases (`v1.0.0` – `v1.8.4`)](DOWNLOADS.md#1-windows-desktop-zip)
+### 1. Windows Desktop (`.exe` Installer / Lean `.zip`)
+- **Latest (`v1.8.5` Installer)**: [MLPocr-Setup.exe](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.5/MLPocr-Setup.exe) — Single-file Windows 10/11 (`x64`) installer (zero `.bat` scripts or file clutter, clean `Uninstall.exe`), includes **in-window Settings sub-page + dedicated `Appearance` category**, reliable background header auto-updater with old-update cleanup, **Keep PC Awake**, **System Tray mode**, 13 direct quick-run shortcuts, **completion notification sound + volume**, `Markdown (.md)`, `Table Mode`, & terminal-free `MLPocr.exe`. *(Portable archive: [Multi-Page-Screen-OCR-win.zip](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.5/Multi-Page-Screen-OCR-win.zip))*
+- **Full Windows History**: [View all Windows releases (`v1.0.0` – `v1.8.5`)](DOWNLOADS.md#1-windows-desktop-zip)
 
 ### 2. Android — Modern Phones (`arm64-v8a` Recommended)
-- **Latest (`v1.8.4`)**: [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.4/MultiPageScreenOCR-arm64-v8a.apk) *(7.7 MB)* — Android 8.0+ (API 26+), Obsidian Fluent Release-signed R8 split build (`MLPocr`) with **`Markdown (.md)` + `Save .md`**, **`Table Mode` (`Copy Excel` + `Save .csv`)**, Dark-Mode auto-inversion, and **Save PNGs / PDF** export.
+- **Latest (`v1.8.5`)**: [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.5/MultiPageScreenOCR-arm64-v8a.apk) *(7.7 MB)* — Android 8.0+ (API 26+), Obsidian Fluent Release-signed R8 split build (`MLPocr`) with **`Markdown (.md)` + `Save .md`**, **`Table Mode` (`Copy Excel` + `Save .csv`)**, Dark-Mode auto-inversion, and **Save PNGs / PDF** export.
 - **Full arm64-v8a History**: [View arm64-v8a releases & archive](DOWNLOADS.md#2-android--modern-phones-arm64-v8a-recommended)
 
 ### 3. Android — Older 32-bit Phones (`armeabi-v7a`)
-- **Latest (`v1.8.4`)**: [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.4/MultiPageScreenOCR-armeabi-v7a.apk) *(6.9 MB)* — Android 8.0+ (API 26+), lean Release-signed split build (`MLPocr`) for older 32-bit ARM phones.
+- **Latest (`v1.8.5`)**: [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.5/MultiPageScreenOCR-armeabi-v7a.apk) *(6.9 MB)* — Android 8.0+ (API 26+), lean Release-signed split build (`MLPocr`) for older 32-bit ARM phones.
 - **Full armeabi-v7a History**: [View armeabi-v7a releases & archive](DOWNLOADS.md#3-android--older-32-bit-phones-armeabi-v7a)
 
 ### 4. Android — Emulators & `x86_64` Tablets
-- **Latest (`v1.8.4`)**: [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.4/MultiPageScreenOCR-x86_64.apk) *(7.8 MB)* — Android Studio / PC Android Emulators & `x86_64` devices.
+- **Latest (`v1.8.5`)**: [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.5/MultiPageScreenOCR-x86_64.apk) *(7.8 MB)* — Android Studio / PC Android Emulators & `x86_64` devices.
 - **Archived Pre-Split Builds (`v1.0.0` – `v1.2.0`)**: [View archived unified APKs](DOWNLOADS.md#5-archived-unified-android-releases-v100--v120)
 
 ---

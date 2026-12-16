@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.8.4"
+$script:AppVersion = "1.8.5"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:LastSnapshots = New-Object System.Collections.Generic.List[hashtable]
 $script:CompareIdx = 0
@@ -25,7 +25,7 @@ $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $script:PendingUpdateRelease = $null
 $script:StagedUpdate = $null
 $script:UpdateDownloadInProgress = $false
-$script:UpdateStatusText = "Up to date (v1.8.4)"
+$script:UpdateStatusText = "Up to date (v1.8.5)"
 $script:TrayIcon = $null
 $script:IsExitRequested = $false
 
@@ -339,7 +339,7 @@ function Select-ScreenRegion {
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
           <Button x:Name="BtnHeaderUpdate" Content="Checking..." Style="{StaticResource BtnNav}" Visibility="Collapsed" Margin="0,0,8,0"/>
-          <Button x:Name="BtnWhatsNew" Content="What's New v1.8.4" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
+          <Button x:Name="BtnWhatsNew" Content="What's New v1.8.5" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
           <Button x:Name="BtnSettings" Content="⚙ Settings" Style="{StaticResource BtnNav}" Padding="14,6" ToolTip="Open Settings Sub-Page (Ctrl+,)"/>
         </StackPanel>
       </Grid>
@@ -712,7 +712,7 @@ function Select-ScreenRegion {
                   <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
                     <StackPanel>
                       <TextBlock Text="About MLPocr Desktop" FontWeight="Bold" FontSize="13" Margin="0,0,0,6"/>
-                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.8.4 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
+                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.8.5 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
                       <WrapPanel>
                         <Button x:Name="BtnSetAbout" Content="About &amp; Feature Summary" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,4"/>
                         <Button x:Name="BtnSetReleases" Content="Download &amp; Release History (GitHub)" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,0,4"/>

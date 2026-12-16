@@ -11,6 +11,7 @@ captures/
 extracted-*.txt
 *.log
 
-# OS junk
+# OS & generated installer artifacts
 .DS_Store
 Thumbs.db
+MLPocr-Setup.exe

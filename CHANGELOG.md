@@ -2,6 +2,13 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.8.5] - 2026-12-16
+### Added & Improved
+- **Single-File Windows Installer (`MLPocr-Setup.exe` / `MLPocrSetup.cs`):**
+  - Replaced the cluttered multi-file `.zip` download on `rahool.me` with a single self-contained **`MLPocr-Setup.exe`** installer (Obsidian Fluent UI, zero `.bat`/`.cs`/`.md` clutter in Downloads or install folder, extracts clean runtime files with no `Zone.Identifier` blocks, creates Start Menu/Desktop shortcuts, and registers native `Uninstall.exe`).
+  - Stripped redundant `.bat`, `.cs`, and `.md` docs from `Multi-Page-Screen-OCR-win.zip` as well so background updates & portable archives stay lean.
+- **Android (`v1.8.5`):** Version-aligned release build matching `v1.8.5`.
+
 ## [1.8.4] - 2026-12-16
 ### Fixed & Improved
 - **Header Auto-Updater Reliability & Clean Progress UI (`MultiPageOCR.ps1`, `ocr-core.ps1`):**
