@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.8.2"
+$script:AppVersion = "1.8.3"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:LastSnapshots = New-Object System.Collections.Generic.List[hashtable]
 $script:CompareIdx = 0
@@ -25,14 +25,17 @@ $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $script:PendingUpdateRelease = $null
 $script:StagedUpdate = $null
 $script:UpdateDownloadInProgress = $false
-$script:UpdateStatusText = "Up to date (v1.8.2)"
+$script:UpdateStatusText = "Up to date (v1.8.3)"
 $script:TrayIcon = $null
 $script:IsExitRequested = $false
 
-# Persist lightweight preferences (Theme, OCR Engine, Formats, Tray, Power, Notifications, Auto-Update)
+# Persist lightweight preferences (Theme, Appearance, OCR Engine, Formats, Tray, Power, Notifications, Auto-Update)
 $script:ConfigDir = Join-Path $env:LOCALAPPDATA "MultiPageScreenOCR"
 $script:ConfigPath = Join-Path $script:ConfigDir "settings.json"
 $script:ThemeMode = "Auto"
+$script:EditorFontSize = 13.5
+$script:ShowGuidedHighlights = $true
+$script:AlwaysOnTop = $false
 $script:SavedEngineMode = "Standard"
 $script:SavedBoostInk = $false
 $script:SavedIncludeHeaders = $false
@@ -58,6 +61,9 @@ if (Test-Path $script:ConfigPath) {
     try {
         $cfg = Get-Content -Raw $script:ConfigPath | ConvertFrom-Json
         if ($cfg.theme -in @("Auto", "Light", "Dark")) { $script:ThemeMode = $cfg.theme }
+        if ($null -ne $cfg.editorFontSize -and [double]$cfg.editorFontSize -ge 10 -and [double]$cfg.editorFontSize -le 22) { $script:EditorFontSize = [double]$cfg.editorFontSize }
+        if ($null -ne $cfg.showGuidedHighlights) { $script:ShowGuidedHighlights = [bool]$cfg.showGuidedHighlights }
+        if ($null -ne $cfg.alwaysOnTop) { $script:AlwaysOnTop = [bool]$cfg.alwaysOnTop }
         if ($cfg.visionProvider -in @("Gemini", "Custom")) { $script:VisionProvider = $cfg.visionProvider }
         if ($null -ne $cfg.visionKey) { $script:VisionApiKey = [string]$cfg.visionKey }
         if ($cfg.engine -eq "Vision") {
@@ -91,27 +97,30 @@ function Save-AppSettings {
     try {
         if (-not (Test-Path $script:ConfigDir)) { New-Item -ItemType Directory -Path $script:ConfigDir -Force | Out-Null }
         @{
-            theme               = $script:ThemeMode
-            engine              = $script:SavedEngineMode
-            boostInk            = $script:SavedBoostInk
-            includeHeaders      = $script:SavedIncludeHeaders
-            mathLatex           = $script:SavedMathLatex
-            tableMode           = $script:SavedTableMode
-            markdownMode        = $script:SavedMarkdownMode
-            visionProvider      = $script:VisionProvider
-            visionKey           = $script:VisionApiKey
-            visionEndpoint      = $script:VisionEndpoint
-            visionModel         = $script:VisionModel
-            updateNotify        = $script:UpdateNotifyEnabled
-            autoUpdate          = $script:AutoUpdateEnabled
-            preventSleep        = $script:PreventSleep
-            keepInTray          = $script:KeepInTray
-            workNotify          = $script:WorkNotifyEnabled
-            workSound           = $script:WorkSoundEnabled
-            workSoundVolume     = $script:WorkSoundVolume
-            lastUpdateCheckUtc  = $script:LastUpdateCheckUtc
-            lastNotifiedVersion = $script:LastNotifiedVersion
-            lastSeenVersion     = $script:LastSeenVersion
+            theme                = $script:ThemeMode
+            editorFontSize       = $script:EditorFontSize
+            showGuidedHighlights = $script:ShowGuidedHighlights
+            alwaysOnTop          = $script:AlwaysOnTop
+            engine               = $script:SavedEngineMode
+            boostInk             = $script:SavedBoostInk
+            includeHeaders       = $script:SavedIncludeHeaders
+            mathLatex            = $script:SavedMathLatex
+            tableMode            = $script:SavedTableMode
+            markdownMode         = $script:SavedMarkdownMode
+            visionProvider       = $script:VisionProvider
+            visionKey            = $script:VisionApiKey
+            visionEndpoint       = $script:VisionEndpoint
+            visionModel          = $script:VisionModel
+            updateNotify         = $script:UpdateNotifyEnabled
+            autoUpdate           = $script:AutoUpdateEnabled
+            preventSleep         = $script:PreventSleep
+            keepInTray           = $script:KeepInTray
+            workNotify           = $script:WorkNotifyEnabled
+            workSound            = $script:WorkSoundEnabled
+            workSoundVolume      = $script:WorkSoundVolume
+            lastUpdateCheckUtc   = $script:LastUpdateCheckUtc
+            lastNotifiedVersion  = $script:LastNotifiedVersion
+            lastSeenVersion      = $script:LastSeenVersion
         } | ConvertTo-Json | Set-Content -Path $script:ConfigPath -Encoding UTF8
     } catch {}
 }
@@ -330,8 +339,8 @@ function Select-ScreenRegion {
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
           <Button x:Name="BtnHeaderUpdate" Content="Checking..." Style="{StaticResource BtnNav}" Visibility="Collapsed" Margin="0,0,8,0"/>
-          <Button x:Name="BtnWhatsNew" Content="What's New v1.8.2" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
-          <Button x:Name="BtnSettings" Content="⚙ Settings" Style="{StaticResource BtnNav}" Padding="14,6" ToolTip="Open Categorized Settings (Ctrl+,)"/>
+          <Button x:Name="BtnWhatsNew" Content="What's New v1.8.3" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
+          <Button x:Name="BtnSettings" Content="⚙ Settings" Style="{StaticResource BtnNav}" Padding="14,6" ToolTip="Open Settings Sub-Page (Ctrl+,)"/>
         </StackPanel>
       </Grid>
     </Border>
@@ -565,6 +574,231 @@ function Select-ScreenRegion {
         </Grid>
       </StackPanel>
     </Border>
+
+    <!-- In-Window Settings Sub-Page Overlay -->
+    <Grid x:Name="PanelSettingsOverlay" Grid.Row="0" Grid.RowSpan="6" Visibility="Collapsed" Background="#99000000">
+      <Border x:Name="SettingsBackdrop" Background="Transparent"/>
+      <Border Width="790" MaxHeight="565" Margin="28" VerticalAlignment="Center" HorizontalAlignment="Center"
+              Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="14">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <Border Grid.Row="0" Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="0,0,0,1" CornerRadius="14,14,0,0" Padding="18,11">
+            <Grid>
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="BtnSetBack" Content="← Back" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,0,12,0"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Settings" Foreground="{DynamicResource TextPrimary}" FontSize="15" FontWeight="Bold"/>
+                  <TextBlock Text="General, Appearance, Application, Shortcuts &amp; Notifications" Foreground="{DynamicResource TextMuted}" FontSize="11.5"/>
+                </StackPanel>
+              </StackPanel>
+              <Button x:Name="BtnSetCloseX" Content="✕" Style="{StaticResource BtnBase}" HorizontalAlignment="Right" Padding="10,4" FontSize="12"/>
+            </Grid>
+          </Border>
+          <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="185"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="0,0,1,0" Padding="10,12">
+              <StackPanel>
+                <Button x:Name="TabGeneral" Content="1. General" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,6" Style="{StaticResource BtnBase}"/>
+                <Button x:Name="TabAppearance" Content="2. Appearance" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,6" Style="{StaticResource BtnBase}"/>
+                <Button x:Name="TabApplication" Content="3. Application" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,6" Style="{StaticResource BtnBase}"/>
+                <Button x:Name="TabShortcuts" Content="4. Shortcuts" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,6" Style="{StaticResource BtnBase}"/>
+                <Button x:Name="TabNotifications" Content="5. Notifications" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,6" Style="{StaticResource BtnBase}"/>
+              </StackPanel>
+            </Border>
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="18,14">
+              <Grid>
+                <!-- TAB 1: GENERAL -->
+                <StackPanel x:Name="PanelGeneral" Visibility="Visible">
+                  <TextBlock Text="General Settings" Foreground="{DynamicResource TextHeading}" FontSize="15.5" FontWeight="Bold" Margin="0,0,0,10"/>
+                  <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="OCR Engine &amp; Format Defaults" FontWeight="Bold" FontSize="13" Margin="0,0,0,10"/>
+                      <Grid Margin="0,0,0,9">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="165"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="Default OCR Engine:" VerticalAlignment="Center" FontSize="12.5"/>
+                        <ComboBox x:Name="CmbSetEngine" Grid.Column="1" Padding="8,5">
+                          <ComboBoxItem Content="Standard (Offline Print)"/>
+                          <ComboBoxItem Content="AI Vision (Handwriting — Gemini / Ollama)"/>
+                        </ComboBox>
+                      </Grid>
+                      <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="165"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="Default Output Format:" VerticalAlignment="Center" FontSize="12.5"/>
+                        <ComboBox x:Name="CmbSetFormat" Grid.Column="1" Padding="8,5">
+                          <ComboBoxItem Content="Normal Text"/>
+                          <ComboBoxItem Content="Markdown (.md)"/>
+                          <ComboBoxItem Content="Table (Excel/CSV)"/>
+                          <ComboBoxItem Content="LaTeX Math"/>
+                        </ComboBox>
+                      </Grid>
+                      <Button x:Name="BtnSetVisionCfg" Content="Configure AI Vision API Key / Ollama..." Style="{StaticResource BtnBase}" HorizontalAlignment="Left" Padding="12,5"/>
+                    </StackPanel>
+                  </Border>
+                  <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="Capture &amp; Output Toggles" FontWeight="Bold" FontSize="13" Margin="0,0,0,8"/>
+                      <CheckBox x:Name="ChkSetBoostInk" Content="Boost faded ink before OCR" Margin="0,0,0,6"/>
+                      <CheckBox x:Name="ChkSetHeaders" Content="Include page headers / filenames in output" Margin="0,0,0,6"/>
+                      <CheckBox x:Name="ChkSetStripWm" Content="Auto-strip repeated page headers &amp; watermarks (3+ pages)" Margin="0,0,0,6"/>
+                      <CheckBox x:Name="ChkSetSavePngs" Content="Auto-save session PNGs inside captures/ folder" Margin="0,0,0,6"/>
+                      <CheckBox x:Name="ChkSetAutoReset" Content="Auto-reset queue after OCR completes" Margin="0,0,0,6"/>
+                      <CheckBox x:Name="ChkSetAppend" Content="Append new extracted text instead of replacing"/>
+                    </StackPanel>
+                  </Border>
+                  <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11">
+                    <StackPanel>
+                      <TextBlock Text="Guides, Support &amp; Policies" FontWeight="Bold" FontSize="13" Margin="0,0,0,8"/>
+                      <WrapPanel>
+                        <Button x:Name="BtnSetGuide" Content="How to Use (Guide) [F1]" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,6"/>
+                        <Button x:Name="BtnSetWhatsNew" Content="What's New" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,6"/>
+                        <Button x:Name="BtnSetHelp" Content="Help &amp; Support" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,6"/>
+                        <Button x:Name="BtnSetPrivacy" Content="Privacy &amp; Terms" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,0,6"/>
+                      </WrapPanel>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+
+                <!-- TAB 2: APPEARANCE -->
+                <StackPanel x:Name="PanelAppearance" Visibility="Collapsed">
+                  <TextBlock Text="Appearance &amp; Display" Foreground="{DynamicResource TextHeading}" FontSize="15.5" FontWeight="Bold" Margin="0,0,0,10"/>
+                  <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="Color Theme" FontWeight="Bold" FontSize="13" Margin="0,0,0,8"/>
+                      <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="165"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="Theme Mode:" VerticalAlignment="Center" FontSize="12.5"/>
+                        <ComboBox x:Name="CmbSetTheme" Grid.Column="1" Padding="8,5">
+                          <ComboBoxItem Content="Auto (Sync Windows)"/>
+                          <ComboBoxItem Content="Light"/>
+                          <ComboBoxItem Content="Dark"/>
+                        </ComboBox>
+                      </Grid>
+                      <StackPanel Orientation="Horizontal">
+                        <Button x:Name="BtnSetThemeAuto" Content="Auto (Windows)" Style="{StaticResource BtnBase}" Padding="12,5" Margin="0,0,8,0"/>
+                        <Button x:Name="BtnSetThemeLight" Content="Light Theme" Style="{StaticResource BtnBase}" Padding="12,5" Margin="0,0,8,0"/>
+                        <Button x:Name="BtnSetThemeDark" Content="Dark Obsidian" Style="{StaticResource BtnBase}" Padding="12,5"/>
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                  <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="Output Text &amp; Layout" FontWeight="Bold" FontSize="13" Margin="0,0,0,8"/>
+                      <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="165"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="Output Font Size:" VerticalAlignment="Center" FontSize="12.5"/>
+                        <ComboBox x:Name="CmbSetFontSize" Grid.Column="1" Padding="8,5">
+                          <ComboBoxItem Content="Compact (12 pt)"/>
+                          <ComboBoxItem Content="Standard (13.5 pt)"/>
+                          <ComboBoxItem Content="Comfortable (15 pt)"/>
+                          <ComboBoxItem Content="Large (17 pt)"/>
+                        </ComboBox>
+                      </Grid>
+                      <CheckBox x:Name="ChkSetGuided" Content="Show Next-Step Guided Highlights &amp; glowing action cues" Margin="0,0,0,6"/>
+                      <CheckBox x:Name="ChkSetTopmost" Content="Keep MLPocr window Always on Top of other apps"/>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+
+                <!-- TAB 3: APPLICATION -->
+                <StackPanel x:Name="PanelApplication" Visibility="Collapsed">
+                  <TextBlock Text="Application &amp; Advanced" Foreground="{DynamicResource TextHeading}" FontSize="15.5" FontWeight="Bold" Margin="0,0,0,10"/>
+                  <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="About MLPocr Desktop" FontWeight="Bold" FontSize="13" Margin="0,0,0,6"/>
+                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.8.3 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
+                      <WrapPanel>
+                        <Button x:Name="BtnSetAbout" Content="About &amp; Feature Summary" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,4"/>
+                        <Button x:Name="BtnSetReleases" Content="Download &amp; Release History (GitHub)" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,0,4"/>
+                      </WrapPanel>
+                    </StackPanel>
+                  </Border>
+                  <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="Power &amp; Menu Bar / Tray Behavior" FontWeight="Bold" FontSize="13" Margin="0,0,0,8"/>
+                      <CheckBox x:Name="ChkSetPreventSleep" Content="Keep PC awake while MLPocr is active (prevent sleep during captures &amp; OCR)" Margin="0,0,0,7"/>
+                      <CheckBox x:Name="ChkSetKeepTray" Content="Keep MLPocr in System Tray / Menu Bar when window is closed" Margin="0,0,0,7"/>
+                      <CheckBox x:Name="ChkSetAppNotify" Content="Show OS push notification when updates are ready"/>
+                    </StackPanel>
+                  </Border>
+                  <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11">
+                    <StackPanel>
+                      <TextBlock Text="Advanced — Background Auto-Update" FontWeight="Bold" FontSize="13" Margin="0,0,0,8"/>
+                      <CheckBox x:Name="ChkSetAutoUpdate" Content="Automatically download updates in background on startup (shows progress in header)" Margin="0,0,0,6"/>
+                      <TextBlock Text="When enabled, MLPocr quietly downloads newer releases in the background, shows progress &amp; 'Install' in the header bar, and deletes old update files from your PC automatically." TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" FontSize="11.5" Margin="0,0,0,8"/>
+                      <TextBlock x:Name="LblSetUpdStatus" Text="Status: Up to date" FontWeight="SemiBold" FontSize="12.5" Margin="0,0,0,8"/>
+                      <WrapPanel>
+                        <Button x:Name="BtnSetCheckUpd" Content="Check for Updates Now" Style="{StaticResource BtnPrimary}" Padding="11,5" Margin="0,0,8,4"/>
+                        <Button x:Name="BtnSetInstallNow" Content="Install Staged Update" Style="{StaticResource BtnPrimary}" Padding="11,5" Margin="0,0,8,4" Visibility="Collapsed"/>
+                        <Button x:Name="BtnSetCleanUpd" Content="Remove Old Cached Updates" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,0,4"/>
+                      </WrapPanel>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+
+                <!-- TAB 4: SHORTCUTS -->
+                <StackPanel x:Name="PanelShortcuts" Visibility="Collapsed">
+                  <TextBlock Text="Quick Shortcuts &amp; Direct Actions" Foreground="{DynamicResource TextHeading}" FontSize="15.5" FontWeight="Bold" Margin="0,0,0,4"/>
+                  <TextBlock Text="Run any OCR workflow directly from here or press its keyboard shortcut anywhere in MLPocr." TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,0,0,10"/>
+                  <StackPanel x:Name="PanelShortcutRows" Margin="0,0,0,10"/>
+                  <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11">
+                    <StackPanel>
+                      <TextBlock Text="Desktop &amp; Folder Shortcuts" FontWeight="Bold" FontSize="13" Margin="0,0,0,8"/>
+                      <WrapPanel>
+                        <Button x:Name="BtnSetCreateLinks" Content="Create / Repair Desktop &amp; Start Menu Shortcuts" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,6"/>
+                        <Button x:Name="BtnSetOpenCaptures" Content="Open Captures Folder" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,6"/>
+                        <Button x:Name="BtnSetOpenConfig" Content="Open App Data Folder" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,0,6"/>
+                      </WrapPanel>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+
+                <!-- TAB 5: NOTIFICATIONS -->
+                <StackPanel x:Name="PanelNotifications" Visibility="Collapsed">
+                  <TextBlock Text="Notifications &amp; Sound Alerts" Foreground="{DynamicResource TextHeading}" FontSize="15.5" FontWeight="Bold" Margin="0,0,0,10"/>
+                  <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="Work Completion &amp; Update Alerts" FontWeight="Bold" FontSize="13" Margin="0,0,0,8"/>
+                      <CheckBox x:Name="ChkSetWorkNotify" Content="Notify me when OCR extraction or Auto-Capture finishes" Margin="0,0,0,7"/>
+                      <CheckBox x:Name="ChkSetUpdateNotify2" Content="Notify me when a new MLPocr update is downloaded or available"/>
+                    </StackPanel>
+                  </Border>
+                  <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11">
+                    <StackPanel>
+                      <TextBlock Text="Completion Sound &amp; Volume" FontWeight="Bold" FontSize="13" Margin="0,0,0,8"/>
+                      <CheckBox x:Name="ChkSetWorkSound" Content="Play chime sound when work finishes" Margin="0,0,0,10"/>
+                      <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="130"/>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="52"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Alert Volume:" VerticalAlignment="Center" FontSize="12.5"/>
+                        <Slider x:Name="SldSetVolume" Grid.Column="1" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center" Margin="8,0"/>
+                        <TextBlock x:Name="LblSetVolumePct" Grid.Column="2" Text="75%" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Bold" FontSize="12.5"/>
+                      </Grid>
+                      <Button x:Name="BtnSetTestSound" Content="🔊 Test Sound &amp; Notification" Style="{StaticResource BtnPrimary}" HorizontalAlignment="Left" Padding="13,6"/>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </Grid>
+            </ScrollViewer>
+          </Grid>
+          <Border Grid.Row="2" Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="0,1,0,0" CornerRadius="0,0,14,14" Padding="18,10">
+            <Grid>
+              <TextBlock Text="Changes save automatically." Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" FontSize="11.5"/>
+              <Button x:Name="BtnSetDone" Content="Done" Style="{StaticResource BtnPrimary}" HorizontalAlignment="Right" Padding="18,5"/>
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
+    </Grid>
   </Grid>
 </Window>
 '@
@@ -705,6 +939,14 @@ function Apply-Theme {
 }
 
 Apply-Theme $script:ThemeMode
+
+function Sync-AppearanceSettings {
+    try {
+        if ($TxtOut) { $TxtOut.FontSize = [double]$script:EditorFontSize }
+        if ($window) { $window.Topmost = [bool]$script:AlwaysOnTop }
+    } catch {}
+    Update-GuidedHighlight
+}
 
 # ==================== FORMATTED WPF INFO DIALOG ====================
 function Show-FormattedDialog {
@@ -905,6 +1147,11 @@ function Update-GuidedHighlight {
     if ($BtnSaveMd) {
         $BtnSaveMd.Style = if ($isMarkdownOut) { $window.Resources["BtnPrimary"] } else { $window.Resources["BtnBase"] }
     }
+    if (-not $script:ShowGuidedHighlights) {
+        if ($LblNextStep -and $LblNextStep.Parent) { $LblNextStep.Parent.Visibility = [System.Windows.Visibility]::Collapsed }
+        return
+    }
+    if ($LblNextStep -and $LblNextStep.Parent) { $LblNextStep.Parent.Visibility = [System.Windows.Visibility]::Visible }
 
     if ($qCount -gt 0 -and $needsVisionKey) {
         & $applyGlow $BtnSetupVision
@@ -1980,22 +2227,18 @@ function Show-UserGuideDialog {
 }
 
 function Show-WhatsNewDialog {
-    Show-FormattedDialog -Title "What's New in MLPocr v$($script:AppVersion)" -Subtitle "Desktop UI/UX Overhaul & Smart Settings • rahool.me" -Sections @(
+    Show-FormattedDialog -Title "What's New in MLPocr v$($script:AppVersion)" -Subtitle "In-Window Settings Sub-Page & Appearance Tab • rahool.me" -Sections @(
         @{
-            Heading = "1. Clean Header + Categorized Settings (General, Application, Shortcuts, Notifications)"
-            Body = "Replaced the old Theme & Menu dropdown with a streamlined header ('What's New' + 'Settings') organized into 4 clean tabs: General, Application, Shortcuts, and Notifications."
+            Heading = "1. In-Window Settings Sub-Page (No Separate Full Window)"
+            Body = "Clicking '⚙ Settings' (or Ctrl+,) now opens a compact Settings sub-page right inside the MLPocr window instead of launching a separate window. Press Esc, '← Back', or click outside to return instantly."
         },
         @{
-            Heading = "2. Seamless Background Auto-Updater & Old Update Cleanup"
-            Body = "When Auto-Update is enabled in Settings -> Application, MLPocr checks and downloads new releases quietly in the background while showing progress right in the header — click 'Install' anytime to apply immediately and auto-remove old update files from your PC."
+            Heading = "2. Dedicated 'Appearance' Category"
+            Body = "All visual settings now live under Settings -> Appearance: Theme Mode (Auto / Light / Dark + quick pills), Output Font Size (12–17 pt), Next-Step Guided Highlights toggle, and Always on Top."
         },
         @{
-            Heading = "3. Keep Awake, System Tray Mode, Quick Shortcuts & Completion Sound"
-            Body = "• Keep PC awake while using MLPocr + Keep in System Tray / Menu Bar when closed.`n• Shortcuts tab lets you run common actions directly or view hotkeys (Ctrl+,, Ctrl+Shift+S, Ctrl+Shift+A, Ctrl+M, Ctrl+E, Ctrl+Enter, F1).`n• Completion desktop notifications with customizable chime sound & 0-100% volume slider."
-        },
-        @{
-            Heading = "4. Markdown (.md) & Table (Excel/CSV) Exporters"
-            Body = "Includes structured Markdown (.md) export for Notion/Obsidian plus Table Mode (Copy Excel TSV & Save .csv UTF-8 BOM)."
+            Heading = "3. Header Background Auto-Updater, Tray, Shortcuts & Sound Volume"
+            Body = "Includes quiet background auto-updates with a header 'Install' pill, old update auto-cleanup, Keep PC Awake, System Tray mode, 13 quick-run shortcuts, and work completion notifications with 0–100% sound volume."
         }
     )
 }
@@ -2333,287 +2576,101 @@ function Invoke-AppShortcutAction {
     }) | Out-Null
 }
 
-function Show-SettingsDialog {
-    param([ValidateSet("General","Application","Shortcuts","Notifications")][string]$InitialTab = "General")
+$PanelSettingsOverlay = $window.FindName("PanelSettingsOverlay")
+$SettingsBackdrop     = $window.FindName("SettingsBackdrop")
+$script:SettingsSubPageInitialized = $false
+$script:ActiveSettingsTab = "General"
 
-    [xml]$sx = @'
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="MLPocr Settings" Width="830" Height="595" MinWidth="700" MinHeight="480"
-        WindowStartupLocation="CenterOwner" FontFamily="Segoe UI Variable, Segoe UI" UseLayoutRounding="True">
-  <Window.Resources>
-    <SolidColorBrush x:Key="ModalFg" Color="#111419"/>
-    <Style TargetType="CheckBox">
-      <Setter Property="Foreground" Value="{DynamicResource ModalFg}"/>
-    </Style>
-  </Window.Resources>
-  <Grid>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto"/>
-      <RowDefinition Height="*"/>
-      <RowDefinition Height="Auto"/>
-    </Grid.RowDefinitions>
-    <Border Grid.Row="0" Background="#090B10" BorderBrush="#1F273B" BorderThickness="0,0,0,1" Padding="20,12">
-      <Grid>
-        <StackPanel>
-          <TextBlock Text="Settings" Foreground="White" FontSize="16" FontWeight="Bold"/>
-          <TextBlock Text="Configure preferences, application behavior, quick shortcuts, and completion alerts" Foreground="#9CA3AF" FontSize="12" Margin="0,2,0,0"/>
-        </StackPanel>
-      </Grid>
-    </Border>
-    <Grid Grid.Row="1">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="195"/>
-        <ColumnDefinition Width="*"/>
-      </Grid.ColumnDefinitions>
-      <Border x:Name="SetSidebar" Grid.Column="0" BorderThickness="0,0,1,0" Padding="12,14">
-        <StackPanel>
-          <Button x:Name="TabGeneral" Content="1. General" HorizontalContentAlignment="Left" Padding="14,10" Margin="0,0,0,6" FontWeight="SemiBold" FontSize="13" Cursor="Hand" BorderThickness="1"/>
-          <Button x:Name="TabApplication" Content="2. Application" HorizontalContentAlignment="Left" Padding="14,10" Margin="0,0,0,6" FontWeight="SemiBold" FontSize="13" Cursor="Hand" BorderThickness="1"/>
-          <Button x:Name="TabShortcuts" Content="3. Shortcuts" HorizontalContentAlignment="Left" Padding="14,10" Margin="0,0,0,6" FontWeight="SemiBold" FontSize="13" Cursor="Hand" BorderThickness="1"/>
-          <Button x:Name="TabNotifications" Content="4. Notifications" HorizontalContentAlignment="Left" Padding="14,10" Margin="0,0,0,6" FontWeight="SemiBold" FontSize="13" Cursor="Hand" BorderThickness="1"/>
-        </StackPanel>
-      </Border>
-      <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="20,16">
-        <Grid>
-          <!-- TAB 1: GENERAL -->
-          <StackPanel x:Name="PanelGeneral" Visibility="Visible">
-            <TextBlock x:Name="HdrGeneral" Text="General Settings" FontSize="16" FontWeight="Bold" Margin="0,0,0,12"/>
-            <Border x:Name="CardGenAppearance" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,12">
-              <StackPanel>
-                <TextBlock Text="Appearance &amp; OCR Defaults" FontWeight="Bold" FontSize="13.5" Margin="0,0,0,10"/>
-                <Grid Margin="0,0,0,10">
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                  <TextBlock Text="Theme Mode:" VerticalAlignment="Center" FontSize="12.5"/>
-                  <ComboBox x:Name="CmbSetTheme" Grid.Column="1" Padding="8,5">
-                    <ComboBoxItem Content="Auto (Sync Windows)"/>
-                    <ComboBoxItem Content="Light"/>
-                    <ComboBoxItem Content="Dark"/>
-                  </ComboBox>
-                </Grid>
-                <Grid Margin="0,0,0,10">
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                  <TextBlock Text="Default OCR Engine:" VerticalAlignment="Center" FontSize="12.5"/>
-                  <ComboBox x:Name="CmbSetEngine" Grid.Column="1" Padding="8,5">
-                    <ComboBoxItem Content="Standard (Offline Print)"/>
-                    <ComboBoxItem Content="AI Vision (Handwriting — Gemini / Ollama)"/>
-                  </ComboBox>
-                </Grid>
-                <Grid Margin="0,0,0,10">
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                  <TextBlock Text="Default Output Format:" VerticalAlignment="Center" FontSize="12.5"/>
-                  <ComboBox x:Name="CmbSetFormat" Grid.Column="1" Padding="8,5">
-                    <ComboBoxItem Content="Normal Text"/>
-                    <ComboBoxItem Content="Markdown (.md)"/>
-                    <ComboBoxItem Content="Table (Excel/CSV)"/>
-                    <ComboBoxItem Content="LaTeX Math"/>
-                  </ComboBox>
-                </Grid>
-                <Button x:Name="BtnSetVisionCfg" Content="Configure AI Vision API Key / Ollama..." HorizontalAlignment="Left" Padding="12,6" Cursor="Hand"/>
-              </StackPanel>
-            </Border>
-            <Border x:Name="CardGenCapture" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,12">
-              <StackPanel>
-                <TextBlock Text="Capture &amp; Output Toggles" FontWeight="Bold" FontSize="13.5" Margin="0,0,0,8"/>
-                <CheckBox x:Name="ChkSetBoostInk" Content="Boost faded ink before OCR" Margin="0,0,0,6"/>
-                <CheckBox x:Name="ChkSetHeaders" Content="Include page headers / filenames in output" Margin="0,0,0,6"/>
-                <CheckBox x:Name="ChkSetStripWm" Content="Auto-strip repeated page headers &amp; watermarks (3+ pages)" Margin="0,0,0,6"/>
-                <CheckBox x:Name="ChkSetSavePngs" Content="Auto-save session PNGs inside captures/ folder" Margin="0,0,0,6"/>
-                <CheckBox x:Name="ChkSetAutoReset" Content="Auto-reset queue after OCR completes" Margin="0,0,0,6"/>
-                <CheckBox x:Name="ChkSetAppend" Content="Append new extracted text instead of replacing"/>
-              </StackPanel>
-            </Border>
-            <Border x:Name="CardGenHelp" BorderThickness="1" CornerRadius="10" Padding="14,12">
-              <StackPanel>
-                <TextBlock Text="Guides, Support &amp; Policies" FontWeight="Bold" FontSize="13.5" Margin="0,0,0,8"/>
-                <WrapPanel>
-                  <Button x:Name="BtnSetGuide" Content="How to Use (Guide) [F1]" Padding="12,6" Margin="0,0,8,6" Cursor="Hand"/>
-                  <Button x:Name="BtnSetWhatsNew" Content="What's New" Padding="12,6" Margin="0,0,8,6" Cursor="Hand"/>
-                  <Button x:Name="BtnSetHelp" Content="Help &amp; Support" Padding="12,6" Margin="0,0,8,6" Cursor="Hand"/>
-                  <Button x:Name="BtnSetPrivacy" Content="Privacy &amp; Terms" Padding="12,6" Margin="0,0,0,6" Cursor="Hand"/>
-                </WrapPanel>
-              </StackPanel>
-            </Border>
-          </StackPanel>
-
-          <!-- TAB 2: APPLICATION -->
-          <StackPanel x:Name="PanelApplication" Visibility="Collapsed">
-            <TextBlock x:Name="HdrApplication" Text="Application &amp; Advanced" FontSize="16" FontWeight="Bold" Margin="0,0,0,12"/>
-            <Border x:Name="CardAppAbout" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,12">
-              <StackPanel>
-                <TextBlock Text="About MLPocr Desktop" FontWeight="Bold" FontSize="13.5" Margin="0,0,0,6"/>
-                <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.8.2 • MIT Open Source • rahool.me" FontSize="12.5" Margin="0,0,0,8"/>
-                <WrapPanel>
-                  <Button x:Name="BtnSetAbout" Content="About &amp; Feature Summary" Padding="12,6" Margin="0,0,8,4" Cursor="Hand"/>
-                  <Button x:Name="BtnSetReleases" Content="Download &amp; Release History (GitHub)" Padding="12,6" Margin="0,0,0,4" Cursor="Hand"/>
-                </WrapPanel>
-              </StackPanel>
-            </Border>
-            <Border x:Name="CardAppBehavior" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,12">
-              <StackPanel>
-                <TextBlock Text="Power &amp; Menu Bar / Tray Behavior" FontWeight="Bold" FontSize="13.5" Margin="0,0,0,8"/>
-                <CheckBox x:Name="ChkSetPreventSleep" Content="Keep PC awake while MLPocr is active (prevent sleep during captures &amp; OCR)" Margin="0,0,0,8"/>
-                <CheckBox x:Name="ChkSetKeepTray" Content="Keep MLPocr in System Tray / Menu Bar when window is closed" Margin="0,0,0,8"/>
-                <CheckBox x:Name="ChkSetAppNotify" Content="Show OS push notification when updates are ready"/>
-              </StackPanel>
-            </Border>
-            <Border x:Name="CardAppAdvanced" BorderThickness="1" CornerRadius="10" Padding="14,12">
-              <StackPanel>
-                <TextBlock Text="Advanced — Background Auto-Update" FontWeight="Bold" FontSize="13.5" Margin="0,0,0,8"/>
-                <CheckBox x:Name="ChkSetAutoUpdate" Content="Automatically download updates in background on startup (shows progress in header)" Margin="0,0,0,8"/>
-                <TextBlock x:Name="LblSetAutoDesc" Text="When enabled, MLPocr quietly downloads newer releases to a staged folder, shows progress &amp; 'Install' in the top header bar, and removes old update files from your PC automatically after installing." TextWrapping="Wrap" FontSize="12" Opacity="0.82" Margin="0,0,0,10"/>
-                <TextBlock x:Name="LblSetUpdStatus" Text="Status: Up to date" FontWeight="SemiBold" FontSize="12.5" Margin="0,0,0,10"/>
-                <WrapPanel>
-                  <Button x:Name="BtnSetCheckUpd" Content="Check for Updates Now" Padding="12,6" Margin="0,0,8,4" Background="#0078D4" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Cursor="Hand"/>
-                  <Button x:Name="BtnSetInstallNow" Content="Install Staged Update" Padding="12,6" Margin="0,0,8,4" Background="#0078D4" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Visibility="Collapsed" Cursor="Hand"/>
-                  <Button x:Name="BtnSetCleanUpd" Content="Remove Old Cached Updates" Padding="12,6" Margin="0,0,0,4" Cursor="Hand"/>
-                </WrapPanel>
-              </StackPanel>
-            </Border>
-          </StackPanel>
-
-          <!-- TAB 3: SHORTCUTS -->
-          <StackPanel x:Name="PanelShortcuts" Visibility="Collapsed">
-            <TextBlock x:Name="HdrShortcuts" Text="Quick Shortcuts &amp; Direct Actions" FontSize="16" FontWeight="Bold" Margin="0,0,0,6"/>
-            <TextBlock Text="Trigger any OCR workflow directly from here or press its keyboard shortcut anywhere in MLPocr." TextWrapping="Wrap" FontSize="12.5" Opacity="0.85" Margin="0,0,0,12"/>
-            <StackPanel x:Name="PanelShortcutRows" Margin="0,0,0,12"/>
-            <Border x:Name="CardSysShortcuts" BorderThickness="1" CornerRadius="10" Padding="14,12">
-              <StackPanel>
-                <TextBlock Text="Desktop &amp; Folder Shortcuts" FontWeight="Bold" FontSize="13.5" Margin="0,0,0,8"/>
-                <WrapPanel>
-                  <Button x:Name="BtnSetCreateLinks" Content="Create / Repair Desktop &amp; Start Menu Shortcuts" Padding="12,6" Margin="0,0,8,6" Cursor="Hand"/>
-                  <Button x:Name="BtnSetOpenCaptures" Content="Open Captures Folder" Padding="12,6" Margin="0,0,8,6" Cursor="Hand"/>
-                  <Button x:Name="BtnSetOpenConfig" Content="Open App Data Folder" Padding="12,6" Margin="0,0,0,6" Cursor="Hand"/>
-                </WrapPanel>
-              </StackPanel>
-            </Border>
-          </StackPanel>
-
-          <!-- TAB 4: NOTIFICATIONS -->
-          <StackPanel x:Name="PanelNotifications" Visibility="Collapsed">
-            <TextBlock x:Name="HdrNotifications" Text="Notifications &amp; Sound Alerts" FontSize="16" FontWeight="Bold" Margin="0,0,0,12"/>
-            <Border x:Name="CardNotifAlerts" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,12">
-              <StackPanel>
-                <TextBlock Text="Work Completion &amp; Update Alerts" FontWeight="Bold" FontSize="13.5" Margin="0,0,0,8"/>
-                <CheckBox x:Name="ChkSetWorkNotify" Content="Notify me when OCR extraction or Auto-Capture finishes" Margin="0,0,0,8"/>
-                <CheckBox x:Name="ChkSetUpdateNotify2" Content="Notify me when a new MLPocr update is downloaded or available"/>
-              </StackPanel>
-            </Border>
-            <Border x:Name="CardNotifSound" BorderThickness="1" CornerRadius="10" Padding="14,12">
-              <StackPanel>
-                <TextBlock Text="Completion Sound &amp; Volume" FontWeight="Bold" FontSize="13.5" Margin="0,0,0,8"/>
-                <CheckBox x:Name="ChkSetWorkSound" Content="Play chime sound when work finishes" Margin="0,0,0,12"/>
-                <Grid Margin="0,0,0,10">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="140"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="52"/>
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="Alert Volume:" VerticalAlignment="Center" FontSize="12.5"/>
-                  <Slider x:Name="SldSetVolume" Grid.Column="1" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center" Margin="8,0"/>
-                  <TextBlock x:Name="LblSetVolumePct" Grid.Column="2" Text="75%" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Bold" FontSize="12.5"/>
-                </Grid>
-                <Button x:Name="BtnSetTestSound" Content="🔊 Test Sound &amp; Notification" HorizontalAlignment="Left" Padding="14,7" Background="#0078D4" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Cursor="Hand"/>
-              </StackPanel>
-            </Border>
-          </StackPanel>
-        </Grid>
-      </ScrollViewer>
-    </Grid>
-    <Border x:Name="SetFooter" Grid.Row="2" BorderThickness="0,1,0,0" Padding="20,12">
-      <Grid>
-        <TextBlock Text="Changes save automatically." VerticalAlignment="Center" FontSize="12" Opacity="0.75"/>
-        <Button x:Name="BtnSetDone" Content="Done" HorizontalAlignment="Right" Padding="20,7" Background="#0078D4" Foreground="White" BorderThickness="0" FontWeight="SemiBold" IsDefault="True" IsCancel="True" Cursor="Hand"/>
-      </Grid>
-    </Border>
-  </Grid>
-</Window>
-'@
-    $sd = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $sx))
-    if ($window -and $window.IsVisible) { $sd.Owner = $window }
-
-    $conv = [System.Windows.Media.BrushConverter]::new()
-    $applyModalColors = {
-        $isDark = Resolve-IsDarkTheme
-        $bgMain = if ($isDark) { "#020202" } else { "#F6F8FB" }
-        $bgCard = if ($isDark) { "#121622" } else { "#FFFFFF" }
-        $bgSide = if ($isDark) { "#0B0E17" } else { "#F1F5F9" }
-        $bdrCol = if ($isDark) { "#273046" } else { "#D9E1EC" }
-        $fgMain = if ($isDark) { "#FFFFFF" } else { "#111419" }
-        $fgHead = if ($isDark) { "#60B5FF" } else { "#0067B8" }
-
-        $sd.Background = $conv.ConvertFromString($bgMain)
-        $sd.Foreground = $conv.ConvertFromString($fgMain)
-        $sd.Resources["ModalFg"] = $conv.ConvertFromString($fgMain)
-        $sd.FindName("SetSidebar").Background = $conv.ConvertFromString($bgSide)
-        $sd.FindName("SetSidebar").BorderBrush = $conv.ConvertFromString($bdrCol)
-        $sd.FindName("SetFooter").Background = $conv.ConvertFromString($bgCard)
-        $sd.FindName("SetFooter").BorderBrush = $conv.ConvertFromString($bdrCol)
-        foreach ($hn in @("HdrGeneral","HdrApplication","HdrShortcuts","HdrNotifications")) {
-            $sd.FindName($hn).Foreground = $conv.ConvertFromString($fgHead)
-        }
-        foreach ($cn in @("CardGenAppearance","CardGenCapture","CardGenHelp","CardAppAbout","CardAppBehavior","CardAppAdvanced","CardSysShortcuts","CardNotifAlerts","CardNotifSound")) {
-            $c = $sd.FindName($cn)
-            if ($c) {
-                $c.Background = $conv.ConvertFromString($bgCard)
-                $c.BorderBrush = $conv.ConvertFromString($bdrCol)
-            }
-        }
+function Close-SettingsSubPage {
+    if ($PanelSettingsOverlay) {
+        $PanelSettingsOverlay.Visibility = [System.Windows.Visibility]::Collapsed
     }
+}
 
+function Refresh-SettingsSubPageState {
+    if (-not $PanelSettingsOverlay) { return }
+    try {
+        $window.FindName("CmbSetEngine").SelectedIndex = if ($CmbOcrEngine.SelectedIndex -eq 1) { 1 } else { 0 }
+        $window.FindName("CmbSetFormat").SelectedIndex = if ($script:SavedMarkdownMode) { 1 } elseif ($script:SavedTableMode) { 2 } elseif ($script:SavedMathLatex) { 3 } else { 0 }
+        $window.FindName("ChkSetBoostInk").IsChecked = [bool]$ChkBoostInk.IsChecked
+        $window.FindName("ChkSetHeaders").IsChecked = [bool]$ChkIncludeHeaders.IsChecked
+        $window.FindName("ChkSetStripWm").IsChecked = [bool]$ChkStripWatermarks.IsChecked
+        $window.FindName("ChkSetSavePngs").IsChecked = [bool]$ChkSavePngs.IsChecked
+        $window.FindName("ChkSetAutoReset").IsChecked = [bool]$ChkAutoResetQueue.IsChecked
+        $window.FindName("ChkSetAppend").IsChecked = [bool]$ChkAppendMode.IsChecked
+
+        $window.FindName("CmbSetTheme").SelectedIndex = switch ($script:ThemeMode) { "Light" { 1 } "Dark" { 2 } default { 0 } }
+        $window.FindName("CmbSetFontSize").SelectedIndex = if ($script:EditorFontSize -le 12.5) { 0 } elseif ($script:EditorFontSize -le 14.0) { 1 } elseif ($script:EditorFontSize -le 16.0) { 2 } else { 3 }
+        $window.FindName("ChkSetGuided").IsChecked = [bool]$script:ShowGuidedHighlights
+        $window.FindName("ChkSetTopmost").IsChecked = [bool]$script:AlwaysOnTop
+
+        $window.FindName("LblSetAppVersion").Text = "MLPocr Desktop v$($script:AppVersion) • MIT Open Source • rahool.me"
+        $window.FindName("ChkSetPreventSleep").IsChecked = [bool]$script:PreventSleep
+        $window.FindName("ChkSetKeepTray").IsChecked = [bool]$script:KeepInTray
+        $window.FindName("ChkSetAppNotify").IsChecked = [bool]$script:UpdateNotifyEnabled
+        $window.FindName("ChkSetAutoUpdate").IsChecked = [bool]$script:AutoUpdateEnabled
+        $window.FindName("LblSetUpdStatus").Text = "Status: $($script:UpdateStatusText)"
+        $window.FindName("BtnSetInstallNow").Visibility = if ($script:StagedUpdate) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+
+        $window.FindName("ChkSetWorkNotify").IsChecked = [bool]$script:WorkNotifyEnabled
+        $window.FindName("ChkSetUpdateNotify2").IsChecked = [bool]$script:UpdateNotifyEnabled
+        $window.FindName("ChkSetWorkSound").IsChecked = [bool]$script:WorkSoundEnabled
+        $sldVol = $window.FindName("SldSetVolume")
+        $sldVol.Value = $script:WorkSoundVolume
+        $sldVol.IsEnabled = [bool]$script:WorkSoundEnabled
+        $window.FindName("LblSetVolumePct").Text = "$($script:WorkSoundVolume)%"
+    } catch {}
+}
+
+function Select-SettingsTab {
+    param([string]$TabName = "General")
+    $script:ActiveSettingsTab = $TabName
     $tabs = @{
-        General       = @{ Btn = $sd.FindName("TabGeneral");       Panel = $sd.FindName("PanelGeneral") }
-        Application   = @{ Btn = $sd.FindName("TabApplication");   Panel = $sd.FindName("PanelApplication") }
-        Shortcuts     = @{ Btn = $sd.FindName("TabShortcuts");     Panel = $sd.FindName("PanelShortcuts") }
-        Notifications = @{ Btn = $sd.FindName("TabNotifications"); Panel = $sd.FindName("PanelNotifications") }
+        General       = @{ Btn = $window.FindName("TabGeneral");       Panel = $window.FindName("PanelGeneral") }
+        Appearance    = @{ Btn = $window.FindName("TabAppearance");    Panel = $window.FindName("PanelAppearance") }
+        Application   = @{ Btn = $window.FindName("TabApplication");   Panel = $window.FindName("PanelApplication") }
+        Shortcuts     = @{ Btn = $window.FindName("TabShortcuts");     Panel = $window.FindName("PanelShortcuts") }
+        Notifications = @{ Btn = $window.FindName("TabNotifications"); Panel = $window.FindName("PanelNotifications") }
     }
+    foreach ($k in $tabs.Keys) {
+        $active = ($k -eq $TabName)
+        if ($tabs[$k].Panel) { $tabs[$k].Panel.Visibility = if ($active) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed } }
+        if ($tabs[$k].Btn) { $tabs[$k].Btn.Style = if ($active) { $window.Resources["BtnPrimary"] } else { $window.Resources["BtnBase"] } }
+    }
+}
 
-    $selectTab = {
-        param([string]$TabName)
-        $isDark = Resolve-IsDarkTheme
-        $idleBg = if ($isDark) { "#121622" } else { "#FFFFFF" }
-        $idleFg = if ($isDark) { "#E2E8F0" } else { "#1E293B" }
-        $idleBd = if ($isDark) { "#273046" } else { "#D9E1EC" }
-        foreach ($k in $tabs.Keys) {
-            $active = ($k -eq $TabName)
-            $tabs[$k].Panel.Visibility = if ($active) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-            $tabs[$k].Btn.Background = $conv.ConvertFromString($(if ($active) { "#0078D4" } else { $idleBg }))
-            $tabs[$k].Btn.Foreground = $conv.ConvertFromString($(if ($active) { "#FFFFFF" } else { $idleFg }))
-            $tabs[$k].Btn.BorderBrush = $conv.ConvertFromString($(if ($active) { "#0585E7" } else { $idleBd }))
+function Initialize-SettingsSubPage {
+    if ($script:SettingsSubPageInitialized -or -not $PanelSettingsOverlay) { return }
+    $script:SettingsSubPageInitialized = $true
+
+    if ($SettingsBackdrop) {
+        $SettingsBackdrop.Add_MouseLeftButtonUp({ Close-SettingsSubPage })
+    }
+    $window.FindName("BtnSetBack").Add_Click({ Close-SettingsSubPage })
+    $window.FindName("BtnSetCloseX").Add_Click({ Close-SettingsSubPage })
+    $window.FindName("BtnSetDone").Add_Click({ Close-SettingsSubPage })
+
+    foreach ($tName in @("General","Appearance","Application","Shortcuts","Notifications")) {
+        $btn = $window.FindName("Tab$tName")
+        if ($btn) {
+            $btn.Tag = $tName
+            $btn.Add_Click({ param($s,$e) Select-SettingsTab -TabName ([string]$s.Tag) })
         }
     }
 
-    & $applyModalColors
-    foreach ($k in @("General","Application","Shortcuts","Notifications")) {
-        $tabKey = $k
-        $tabs[$tabKey].Btn.Tag = $tabKey
-        $tabs[$tabKey].Btn.Add_Click({ param($s,$e) & $selectTab $s.Tag })
-    }
-
-    # --- Tab 1: General Controls ---
-    $cmbTheme = $sd.FindName("CmbSetTheme")
-    $cmbEngine = $sd.FindName("CmbSetEngine")
-    $cmbFmt = $sd.FindName("CmbSetFormat")
-    $cmbTheme.SelectedIndex = switch ($script:ThemeMode) { "Light" { 1 } "Dark" { 2 } default { 0 } }
-    $cmbEngine.SelectedIndex = if ($CmbOcrEngine.SelectedIndex -eq 1) { 1 } else { 0 }
-    $cmbFmt.SelectedIndex = if ($script:SavedMarkdownMode) { 1 } elseif ($script:SavedTableMode) { 2 } elseif ($script:SavedMathLatex) { 3 } else { 0 }
-
-    $cmbTheme.Add_SelectionChanged({
-        $m = switch ($cmbTheme.SelectedIndex) { 1 { "Light" } 2 { "Dark" } default { "Auto" } }
-        Apply-Theme $m
-        & $applyModalColors
-        foreach ($k in $tabs.Keys) {
-            if ($tabs[$k].Panel.Visibility -eq [System.Windows.Visibility]::Visible) { & $selectTab $k; break }
-        }
-    })
+    # --- Tab 1: General ---
+    $cmbEngine = $window.FindName("CmbSetEngine")
+    $cmbFmt    = $window.FindName("CmbSetFormat")
     $cmbEngine.Add_SelectionChanged({
-        $CmbOcrEngine.SelectedIndex = $cmbEngine.SelectedIndex
+        if ($PanelSettingsOverlay.Visibility -ne [System.Windows.Visibility]::Visible) { return }
+        if ($cmbEngine.SelectedIndex -ge 0) { $CmbOcrEngine.SelectedIndex = $cmbEngine.SelectedIndex }
     })
     $cmbFmt.Add_SelectionChanged({
+        if ($PanelSettingsOverlay.Visibility -ne [System.Windows.Visibility]::Visible) { return }
         $f = switch ($cmbFmt.SelectedIndex) { 1 { "markdown" } 2 { "table" } 3 { "latex" } default { "unicode" } }
         Set-OutputFormatMode -Mode $f
     })
-    $sd.FindName("BtnSetVisionCfg").Add_Click({
+    $window.FindName("BtnSetVisionCfg").Add_Click({
         if (Show-AiVisionConfigDialog) {
             $cmbEngine.SelectedIndex = 1
             $CmbOcrEngine.SelectedIndex = 1
@@ -2621,13 +2678,12 @@ function Show-SettingsDialog {
         }
     })
 
-    $chkBoost = $sd.FindName("ChkSetBoostInk");    $chkBoost.IsChecked = [bool]$ChkBoostInk.IsChecked
-    $chkHdr   = $sd.FindName("ChkSetHeaders");     $chkHdr.IsChecked = [bool]$ChkIncludeHeaders.IsChecked
-    $chkWm    = $sd.FindName("ChkSetStripWm");     $chkWm.IsChecked = [bool]$ChkStripWatermarks.IsChecked
-    $chkPng   = $sd.FindName("ChkSetSavePngs");    $chkPng.IsChecked = [bool]$ChkSavePngs.IsChecked
-    $chkReset = $sd.FindName("ChkSetAutoReset");   $chkReset.IsChecked = [bool]$ChkAutoResetQueue.IsChecked
-    $chkApp   = $sd.FindName("ChkSetAppend");      $chkApp.IsChecked = [bool]$ChkAppendMode.IsChecked
-
+    $chkBoost = $window.FindName("ChkSetBoostInk")
+    $chkHdr   = $window.FindName("ChkSetHeaders")
+    $chkWm    = $window.FindName("ChkSetStripWm")
+    $chkPng   = $window.FindName("ChkSetSavePngs")
+    $chkReset = $window.FindName("ChkSetAutoReset")
+    $chkApp   = $window.FindName("ChkSetAppend")
     $chkBoost.Add_Click({ $ChkBoostInk.IsChecked = [bool]$chkBoost.IsChecked })
     $chkHdr.Add_Click({ $ChkIncludeHeaders.IsChecked = [bool]$chkHdr.IsChecked })
     $chkWm.Add_Click({ $ChkStripWatermarks.IsChecked = [bool]$chkWm.IsChecked })
@@ -2635,48 +2691,62 @@ function Show-SettingsDialog {
     $chkReset.Add_Click({ $ChkAutoResetQueue.IsChecked = [bool]$chkReset.IsChecked })
     $chkApp.Add_Click({ $ChkAppendMode.IsChecked = [bool]$chkApp.IsChecked })
 
-    $sd.FindName("BtnSetGuide").Add_Click({ Show-UserGuideDialog })
-    $sd.FindName("BtnSetWhatsNew").Add_Click({ Show-WhatsNewDialog })
-    $sd.FindName("BtnSetHelp").Add_Click({ Show-HelpSupportDialog })
-    $sd.FindName("BtnSetPrivacy").Add_Click({ Show-PrivacyDialog })
+    $window.FindName("BtnSetGuide").Add_Click({ Show-UserGuideDialog })
+    $window.FindName("BtnSetWhatsNew").Add_Click({ Show-WhatsNewDialog })
+    $window.FindName("BtnSetHelp").Add_Click({ Show-HelpSupportDialog })
+    $window.FindName("BtnSetPrivacy").Add_Click({ Show-PrivacyDialog })
 
-    # --- Tab 2: Application & Advanced ---
-    $sd.FindName("LblSetAppVersion").Text = "MLPocr Desktop v$($script:AppVersion) • MIT Open Source • rahool.me"
-    $sd.FindName("BtnSetAbout").Add_Click({ Show-AboutDialog })
-    $sd.FindName("BtnSetReleases").Add_Click({ Start-Process "https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md" })
+    # --- Tab 2: Appearance ---
+    $cmbTheme = $window.FindName("CmbSetTheme")
+    $cmbFont  = $window.FindName("CmbSetFontSize")
+    $chkGuide = $window.FindName("ChkSetGuided")
+    $chkTop   = $window.FindName("ChkSetTopmost")
 
-    $chkSleep = $sd.FindName("ChkSetPreventSleep"); $chkSleep.IsChecked = $script:PreventSleep
-    $chkTray  = $sd.FindName("ChkSetKeepTray");     $chkTray.IsChecked = $script:KeepInTray
-    $chkAppN  = $sd.FindName("ChkSetAppNotify");    $chkAppN.IsChecked = $script:UpdateNotifyEnabled
-    $chkAutoU = $sd.FindName("ChkSetAutoUpdate");   $chkAutoU.IsChecked = $script:AutoUpdateEnabled
-    $lblUpdSt = $sd.FindName("LblSetUpdStatus")
-    $btnInstN = $sd.FindName("BtnSetInstallNow")
+    $cmbTheme.Add_SelectionChanged({
+        if ($PanelSettingsOverlay.Visibility -ne [System.Windows.Visibility]::Visible) { return }
+        $m = switch ($cmbTheme.SelectedIndex) { 1 { "Light" } 2 { "Dark" } default { "Auto" } }
+        Apply-Theme $m
+    })
+    $window.FindName("BtnSetThemeAuto").Add_Click({ $cmbTheme.SelectedIndex = 0; Apply-Theme "Auto" })
+    $window.FindName("BtnSetThemeLight").Add_Click({ $cmbTheme.SelectedIndex = 1; Apply-Theme "Light" })
+    $window.FindName("BtnSetThemeDark").Add_Click({ $cmbTheme.SelectedIndex = 2; Apply-Theme "Dark" })
 
-    $refreshUpdStatusUI = {
-        $lblUpdSt.Text = "Status: $($script:UpdateStatusText)"
-        $btnInstN.Visibility = if ($script:StagedUpdate) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-    }
-    & $refreshUpdStatusUI
-
-    $chkSleep.Add_Click({
-        $script:PreventSleep = [bool]$chkSleep.IsChecked
-        Sync-KeepAwakeState
+    $cmbFont.Add_SelectionChanged({
+        if ($PanelSettingsOverlay.Visibility -ne [System.Windows.Visibility]::Visible) { return }
+        $script:EditorFontSize = switch ($cmbFont.SelectedIndex) { 0 { 12.0 } 2 { 15.0 } 3 { 17.0 } default { 13.5 } }
+        Sync-AppearanceSettings
         Save-AppSettings
     })
-    $chkTray.Add_Click({
-        $script:KeepInTray = [bool]$chkTray.IsChecked
-        Sync-SystemTrayIcon
+    $chkGuide.Add_Click({
+        $script:ShowGuidedHighlights = [bool]$chkGuide.IsChecked
+        Sync-AppearanceSettings
         Save-AppSettings
     })
-    $chkAutoU.Add_Click({
-        $script:AutoUpdateEnabled = [bool]$chkAutoU.IsChecked
+    $chkTop.Add_Click({
+        $script:AlwaysOnTop = [bool]$chkTop.IsChecked
+        Sync-AppearanceSettings
         Save-AppSettings
     })
 
-    $sd.FindName("BtnSetCheckUpd").Add_Click({
+    # --- Tab 3: Application ---
+    $window.FindName("BtnSetAbout").Add_Click({ Show-AboutDialog })
+    $window.FindName("BtnSetReleases").Add_Click({ Start-Process "https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md" })
+
+    $chkSleep = $window.FindName("ChkSetPreventSleep")
+    $chkTray  = $window.FindName("ChkSetKeepTray")
+    $chkAppN  = $window.FindName("ChkSetAppNotify")
+    $chkAutoU = $window.FindName("ChkSetAutoUpdate")
+    $lblUpdSt = $window.FindName("LblSetUpdStatus")
+    $btnInstN = $window.FindName("BtnSetInstallNow")
+
+    $chkSleep.Add_Click({ $script:PreventSleep = [bool]$chkSleep.IsChecked; Sync-KeepAwakeState; Save-AppSettings })
+    $chkTray.Add_Click({ $script:KeepInTray = [bool]$chkTray.IsChecked; Sync-SystemTrayIcon; Save-AppSettings })
+    $chkAutoU.Add_Click({ $script:AutoUpdateEnabled = [bool]$chkAutoU.IsChecked; Save-AppSettings })
+
+    $window.FindName("BtnSetCheckUpd").Add_Click({
         try {
             $null = Invoke-ManualUpdateCheck -ShowUpToDateBox
-            & $refreshUpdStatusUI
+            Refresh-SettingsSubPageState
         } catch {
             $lblUpdSt.Text = "Status: Could not check for updates right now."
         }
@@ -2684,26 +2754,20 @@ function Show-SettingsDialog {
     $btnInstN.Add_Click({
         $rel = if ($script:StagedUpdate) { $script:StagedUpdate } else { $script:PendingUpdateRelease }
         if ($rel) {
-            $sd.Close()
+            Close-SettingsSubPage
             Invoke-InstallUpdate -Release $rel
         }
     })
-    $sd.FindName("BtnSetCleanUpd").Add_Click({
+    $window.FindName("BtnSetCleanUpd").Add_Click({
         $count = Remove-OldUpdateArtifacts -CurrentVersion $script:AppVersion
         $script:StagedUpdate = $null
         Set-HeaderUpdateState -State "Hidden" -StatusDetail "Up to date (cleaned $count item(s))"
-        & $refreshUpdStatusUI
-        [System.Windows.MessageBox]::Show($sd, "Removed $count cached update file(s)/folder(s) from your PC.", "Update Cache Cleaned", "OK", "Information") | Out-Null
+        Refresh-SettingsSubPageState
+        [System.Windows.MessageBox]::Show($window, "Removed $count cached update file(s)/folder(s) from your PC.", "Update Cache Cleaned", "OK", "Information") | Out-Null
     })
 
-    # --- Tab 3: Direct Shortcuts ---
-    $pnlRows = $sd.FindName("PanelShortcutRows")
-    $isDarkNow = Resolve-IsDarkTheme
-    $rowBg = $conv.ConvertFromString($(if ($isDarkNow) { "#121622" } else { "#FFFFFF" }))
-    $rowBd = $conv.ConvertFromString($(if ($isDarkNow) { "#273046" } else { "#D9E1EC" }))
-    $keyBg = $conv.ConvertFromString($(if ($isDarkNow) { "#181F30" } else { "#EAF3FC" }))
-    $keyFg = $conv.ConvertFromString($(if ($isDarkNow) { "#93C5FD" } else { "#0067B8" }))
-
+    # --- Tab 4: Shortcuts ---
+    $pnlRows = $window.FindName("PanelShortcutRows")
     $shortcutList = @(
         @{ Id="Snap";         Key="Ctrl + Shift + S"; Title="Snap Screen Area (3s)";      Desc="Capture a single screen shot into queue" },
         @{ Id="Paste";        Key="Ctrl + V";         Title="Paste Clipboard Image";      Desc="Import screenshot(s) from Windows clipboard" },
@@ -2721,29 +2785,30 @@ function Show-SettingsDialog {
     )
     foreach ($sc in $shortcutList) {
         $rowCard = New-Object System.Windows.Controls.Border
-        $rowCard.Background = $rowBg
-        $rowCard.BorderBrush = $rowBd
+        $rowCard.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, "SubBg")
+        $rowCard.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, "BorderBrushCol")
         $rowCard.BorderThickness = New-Object System.Windows.Thickness(1)
         $rowCard.CornerRadius = New-Object System.Windows.CornerRadius(9)
-        $rowCard.Padding = New-Object System.Windows.Thickness(12, 8, 12, 8)
-        $rowCard.Margin = New-Object System.Windows.Thickness(0, 0, 0, 7)
+        $rowCard.Padding = New-Object System.Windows.Thickness(11, 7, 11, 7)
+        $rowCard.Margin = New-Object System.Windows.Thickness(0, 0, 0, 6)
 
         $g = New-Object System.Windows.Controls.Grid
-        $c0 = New-Object System.Windows.Controls.ColumnDefinition; $c0.Width = New-Object System.Windows.GridLength(145)
+        $c0 = New-Object System.Windows.Controls.ColumnDefinition; $c0.Width = New-Object System.Windows.GridLength(140)
         $c1 = New-Object System.Windows.Controls.ColumnDefinition; $c1.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
         $c2 = New-Object System.Windows.Controls.ColumnDefinition; $c2.Width = [System.Windows.GridLength]::Auto
         $g.ColumnDefinitions.Add($c0); $g.ColumnDefinitions.Add($c1); $g.ColumnDefinitions.Add($c2)
 
         $kb = New-Object System.Windows.Controls.Border
-        $kb.Background = $keyBg
-        $kb.BorderBrush = $rowBd
+        $kb.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, "BadgeBg")
+        $kb.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, "BorderBrushCol")
         $kb.BorderThickness = New-Object System.Windows.Thickness(1)
         $kb.CornerRadius = New-Object System.Windows.CornerRadius(6)
         $kb.Padding = New-Object System.Windows.Thickness(8, 3, 8, 3)
         $kb.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Left
         $kb.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
         $kt = New-Object System.Windows.Controls.TextBlock
-        $kt.Text = $sc.Key; $kt.FontWeight = [System.Windows.FontWeights]::Bold; $kt.FontSize = 11.5; $kt.Foreground = $keyFg
+        $kt.Text = $sc.Key; $kt.FontWeight = [System.Windows.FontWeights]::Bold; $kt.FontSize = 11
+        $kt.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, "BadgeFg")
         $kb.Child = $kt
         [System.Windows.Controls.Grid]::SetColumn($kb, 0)
         $g.Children.Add($kb) | Out-Null
@@ -2752,21 +2817,21 @@ function Show-SettingsDialog {
         $infoSp.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
         $infoSp.Margin = New-Object System.Windows.Thickness(8, 0, 10, 0)
         $t1 = New-Object System.Windows.Controls.TextBlock; $t1.Text = $sc.Title; $t1.FontWeight = [System.Windows.FontWeights]::SemiBold; $t1.FontSize = 12.5
-        $t2 = New-Object System.Windows.Controls.TextBlock; $t2.Text = $sc.Desc; $t2.FontSize = 11.5; $t2.Opacity = 0.78
+        $t2 = New-Object System.Windows.Controls.TextBlock; $t2.Text = $sc.Desc; $t2.FontSize = 11
+        $t2.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, "TextMuted")
         $infoSp.Children.Add($t1) | Out-Null; $infoSp.Children.Add($t2) | Out-Null
         [System.Windows.Controls.Grid]::SetColumn($infoSp, 1)
         $g.Children.Add($infoSp) | Out-Null
 
         $runBtn = New-Object System.Windows.Controls.Button
         $runBtn.Content = "Run ▸"
+        $runBtn.Style = $window.Resources["BtnBase"]
         $runBtn.Padding = New-Object System.Windows.Thickness(12, 4, 12, 4)
-        $runBtn.Cursor = [System.Windows.Input.Cursors]::Hand
-        $runBtn.FontWeight = [System.Windows.FontWeights]::SemiBold
         $runBtn.Tag = $sc.Id
         $runBtn.Add_Click({
             param($s,$e)
             $actId = [string]$s.Tag
-            $sd.Close()
+            Close-SettingsSubPage
             Invoke-AppShortcutAction -ActionId $actId
         })
         [System.Windows.Controls.Grid]::SetColumn($runBtn, 2)
@@ -2776,68 +2841,65 @@ function Show-SettingsDialog {
         $pnlRows.Children.Add($rowCard) | Out-Null
     }
 
-    $sd.FindName("BtnSetCreateLinks").Add_Click({
+    $window.FindName("BtnSetCreateLinks").Add_Click({
         $ok = Update-WindowsAppShortcuts -TargetDir $PSScriptRoot -Version $script:AppVersion
         if ($ok) {
-            [System.Windows.MessageBox]::Show($sd, "Desktop and Start Menu shortcuts for MLPocr.exe updated successfully.", "Shortcuts Created", "OK", "Information") | Out-Null
+            [System.Windows.MessageBox]::Show($window, "Desktop and Start Menu shortcuts for MLPocr.exe updated successfully.", "Shortcuts Created", "OK", "Information") | Out-Null
         } else {
-            [System.Windows.MessageBox]::Show($sd, "Could not update Desktop/Start Menu shortcuts.", "Shortcut Error", "OK", "Warning") | Out-Null
+            [System.Windows.MessageBox]::Show($window, "Could not update Desktop/Start Menu shortcuts.", "Shortcut Error", "OK", "Warning") | Out-Null
         }
     })
-    $sd.FindName("BtnSetOpenCaptures").Add_Click({
+    $window.FindName("BtnSetOpenCaptures").Add_Click({
         $capDir = Join-Path $PSScriptRoot "captures"
         if (-not (Test-Path $capDir)) { New-Item -ItemType Directory -Path $capDir -Force | Out-Null }
         Start-Process explorer.exe $capDir
     })
-    $sd.FindName("BtnSetOpenConfig").Add_Click({
+    $window.FindName("BtnSetOpenConfig").Add_Click({
         if (-not (Test-Path $script:ConfigDir)) { New-Item -ItemType Directory -Path $script:ConfigDir -Force | Out-Null }
         Start-Process explorer.exe $script:ConfigDir
     })
 
-    # --- Tab 4: Notifications & Sound ---
-    $chkWorkN  = $sd.FindName("ChkSetWorkNotify");   $chkWorkN.IsChecked = $script:WorkNotifyEnabled
-    $chkUpdN2  = $sd.FindName("ChkSetUpdateNotify2");$chkUpdN2.IsChecked = $script:UpdateNotifyEnabled
-    $chkSound  = $sd.FindName("ChkSetWorkSound");    $chkSound.IsChecked = $script:WorkSoundEnabled
-    $sldVol    = $sd.FindName("SldSetVolume");       $sldVol.Value = $script:WorkSoundVolume
-    $lblVol    = $sd.FindName("LblSetVolumePct");    $lblVol.Text = "$($script:WorkSoundVolume)%"
-    $sldVol.IsEnabled = [bool]$chkSound.IsChecked
+    # --- Tab 5: Notifications & Sound ---
+    $chkWorkN  = $window.FindName("ChkSetWorkNotify")
+    $chkUpdN2  = $window.FindName("ChkSetUpdateNotify2")
+    $chkSound  = $window.FindName("ChkSetWorkSound")
+    $sldVol    = $window.FindName("SldSetVolume")
+    $lblVol    = $window.FindName("LblSetVolumePct")
 
-    $chkWorkN.Add_Click({
-        $script:WorkNotifyEnabled = [bool]$chkWorkN.IsChecked
-        Save-AppSettings
-    })
-    $chkAppN.Add_Click({
-        $script:UpdateNotifyEnabled = [bool]$chkAppN.IsChecked
-        $chkUpdN2.IsChecked = $script:UpdateNotifyEnabled
-        Save-AppSettings
-    })
-    $chkUpdN2.Add_Click({
-        $script:UpdateNotifyEnabled = [bool]$chkUpdN2.IsChecked
-        $chkAppN.IsChecked = $script:UpdateNotifyEnabled
-        Save-AppSettings
-    })
+    $chkWorkN.Add_Click({ $script:WorkNotifyEnabled = [bool]$chkWorkN.IsChecked; Save-AppSettings })
+    $chkAppN.Add_Click({ $script:UpdateNotifyEnabled = [bool]$chkAppN.IsChecked; $chkUpdN2.IsChecked = $script:UpdateNotifyEnabled; Save-AppSettings })
+    $chkUpdN2.Add_Click({ $script:UpdateNotifyEnabled = [bool]$chkUpdN2.IsChecked; $chkAppN.IsChecked = $script:UpdateNotifyEnabled; Save-AppSettings })
     $chkSound.Add_Click({
         $script:WorkSoundEnabled = [bool]$chkSound.IsChecked
         $sldVol.IsEnabled = $script:WorkSoundEnabled
         Save-AppSettings
     })
     $sldVol.Add_ValueChanged({
+        if ($PanelSettingsOverlay.Visibility -ne [System.Windows.Visibility]::Visible) { return }
         $v = [int][Math]::Round($sldVol.Value)
         $script:WorkSoundVolume = $v
         $lblVol.Text = "$v%"
         Save-AppSettings
     })
-    $sd.FindName("BtnSetTestSound").Add_Click({
+    $window.FindName("BtnSetTestSound").Add_Click({
         if ($script:WorkSoundEnabled -and $script:WorkSoundVolume -gt 0) {
             Invoke-PlayNotificationChime -VolumePercent $script:WorkSoundVolume
         }
         Invoke-WorkCompleteNotify -CustomTitle "MLPocr — Test Notification" -CustomBody "Completion alerts & volume ($($script:WorkSoundVolume)%) are active!"
     })
-
-    $sd.FindName("BtnSetDone").Add_Click({ $sd.Close() })
-    & $selectTab $InitialTab
-    [void]$sd.ShowDialog()
 }
+
+function Show-SettingsDialog {
+    param([ValidateSet("General","Appearance","Application","Shortcuts","Notifications")][string]$InitialTab = "General")
+    Initialize-SettingsSubPage
+    Refresh-SettingsSubPageState
+    Select-SettingsTab -TabName $InitialTab
+    if ($PanelSettingsOverlay) {
+        $PanelSettingsOverlay.Visibility = [System.Windows.Visibility]::Visible
+    }
+}
+
+Sync-AppearanceSettings
 
 $BtnWhatsNew.Add_Click({ Show-WhatsNewDialog })
 $BtnSettings.Add_Click({ Show-SettingsDialog -InitialTab "General" })
@@ -2881,6 +2943,9 @@ $window.Add_PreviewKeyDown({
     $shift = ($mods -band [System.Windows.Input.ModifierKeys]::Shift) -ne 0
     $inText = ([System.Windows.Input.Keyboard]::FocusedElement -is [System.Windows.Controls.Primitives.TextBoxBase])
 
+    if ($e.Key -eq [System.Windows.Input.Key]::Escape -and $PanelSettingsOverlay -and $PanelSettingsOverlay.Visibility -eq [System.Windows.Visibility]::Visible) {
+        $e.Handled = $true; Close-SettingsSubPage; return
+    }
     if ($e.Key -eq [System.Windows.Input.Key]::F1) {
         $e.Handled = $true; Show-UserGuideDialog
     } elseif ($ctrl -and $e.Key -eq [System.Windows.Input.Key]::OemComma) {
@@ -2922,7 +2987,7 @@ $window.Add_ContentRendered({
         Save-AppSettings
         $window.Dispatcher.BeginInvoke([Action]{
             try {
-                if ([System.Windows.MessageBox]::Show($window, "MLPocr upgraded to v$($script:AppVersion)!`n`n• Clean Header ('What's New' + 'Settings')`n• Categorized Settings (General, Application, Shortcuts, Notifications)`n• Background Auto-Updater in Header + Old Update Auto-Cleanup`n• Keep Awake, System Tray Mode & Completion Sound Volume`n`nOpen 'What's New' now?", "Welcome to MLPocr v$($script:AppVersion)", "YesNo", "Information") -eq "Yes") {
+                if ([System.Windows.MessageBox]::Show($window, "MLPocr upgraded to v$($script:AppVersion)!`n`n• In-Window Settings Sub-Page (no separate full window)`n• Dedicated 'Appearance' Category (Theme, Font Size, Guides, Always on Top)`n• Background Header Auto-Updater + Old Update Auto-Cleanup`n`nOpen 'What's New' now?", "Welcome to MLPocr v$($script:AppVersion)", "YesNo", "Information") -eq "Yes") {
                     Show-WhatsNewDialog
                 }
             } catch {}

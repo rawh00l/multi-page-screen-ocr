@@ -19,8 +19,11 @@ $scriptText = Get-Content -Raw -Path $multiPagePath
 if ($scriptText -match '(?s)\[xml\]\$xaml\s*=\s*@[''"]\r?\n(.*?)\r?\n[''"]@') {
     [xml]$parsedXaml = $Matches[1]
     $wpfWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $parsedXaml))
-    if (-not $wpfWin.FindName("BtnAutoCapture") -or -not $wpfWin.FindName("BtnWhatsNew") -or -not $wpfWin.FindName("BtnSettings") -or -not $wpfWin.FindName("BtnHeaderUpdate") -or -not $wpfWin.FindName("BtnClearText") -or -not $wpfWin.FindName("BtnLoadPdf") -or -not $wpfWin.FindName("CmbOcrEngine") -or -not $wpfWin.FindName("BtnSetupVision") -or -not $wpfWin.FindName("PanelUpdateBanner") -or -not $wpfWin.FindName("ChkBoostInk") -or -not $wpfWin.FindName("ChkIncludeHeaders") -or -not $wpfWin.FindName("BtnFmtNormal") -or -not $wpfWin.FindName("BtnFmtMarkdown") -or -not $wpfWin.FindName("BtnFmtTable") -or -not $wpfWin.FindName("BtnFmtLatex") -or -not $wpfWin.FindName("BtnToggleAdvOpts") -or -not $wpfWin.FindName("PanelAdvOptions") -or -not $wpfWin.FindName("PanelOutputActions") -or -not $wpfWin.FindName("BtnToggleCompare") -or -not $wpfWin.FindName("BtnCopyExcel") -or -not $wpfWin.FindName("BtnSaveCsv") -or -not $wpfWin.FindName("BtnSaveMd") -or -not $wpfWin.FindName("LblNextStep") -or -not $wpfWin.FindName("BtnSaveQueuePng") -or -not $wpfWin.FindName("BtnSaveQueuePdf") -or -not $wpfWin.FindName("PanelQueuePreview") -or -not $wpfWin.FindName("PbOcrProgress")) {
-        throw "Missing expected WPF controls."
+    foreach ($ctrlName in @("BtnAutoCapture","BtnWhatsNew","BtnSettings","BtnHeaderUpdate","PanelSettingsOverlay","TabGeneral","TabAppearance","TabApplication","TabShortcuts","TabNotifications","CmbSetTheme","CmbSetFontSize","ChkSetGuided","ChkSetTopmost","BtnSetThemeAuto","ChkSetPreventSleep","ChkSetKeepTray","ChkSetAutoUpdate","BtnSetCheckUpd","BtnSetInstallNow","BtnSetCleanUpd","PanelShortcutRows","ChkSetWorkNotify","ChkSetWorkSound","SldSetVolume","BtnSetTestSound","BtnClearText","BtnLoadPdf","CmbOcrEngine","BtnSetupVision","PanelUpdateBanner","ChkBoostInk","ChkIncludeHeaders","BtnFmtNormal","BtnFmtMarkdown","BtnFmtTable","BtnFmtLatex","BtnToggleAdvOpts","PanelAdvOptions","PanelOutputActions","BtnToggleCompare","BtnCopyExcel","BtnSaveCsv","BtnSaveMd","LblNextStep","BtnSaveQueuePng","BtnSaveQueuePdf","PanelQueuePreview","PbOcrProgress")) {
+        if (-not $wpfWin.FindName($ctrlName)) {
+            $wpfWin.Close()
+            throw "Missing expected WPF control: $ctrlName"
+        }
     }
     $wpfWin.Close()
 } else {
@@ -281,19 +284,9 @@ if ($mdOut -notmatch "^# Lecture 1" -or $mdOut -notmatch "- First bullet" -or $m
     throw "Convert-TextToMarkdownNote failed: [$mdOut]"
 }
 
-# 16. Verify Categorized Settings XAML, Sound Chime WAV generator, Sleep Helper, and Old Update Cleanup (v1.8.2)
-if ($scriptText -match '(?s)function Show-SettingsDialog \{.*?\[xml\]\$sx\s*=\s*@[''"]\r?\n(.*?)\r?\n[''"]@') {
-    [xml]$settingsXml = $Matches[1]
-    $setWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $settingsXml))
-    foreach ($ctrlName in @("TabGeneral","TabApplication","TabShortcuts","TabNotifications","ChkSetPreventSleep","ChkSetKeepTray","ChkSetAutoUpdate","BtnSetCheckUpd","BtnSetInstallNow","BtnSetCleanUpd","PanelShortcutRows","ChkSetWorkNotify","ChkSetWorkSound","SldSetVolume","BtnSetTestSound")) {
-        if (-not $setWin.FindName($ctrlName)) {
-            $setWin.Close()
-            throw "Settings XAML missing expected control: $ctrlName"
-        }
-    }
-    $setWin.Close()
-} else {
-    throw "Show-SettingsDialog XAML block not found in MultiPageOCR.ps1"
+# 16. Verify Sound Chime WAV generator, Sleep Helper, and Old Update Cleanup (v1.8.2/v1.8.3)
+if ($scriptText -notmatch "function Initialize-SettingsSubPage" -or $scriptText -notmatch "TabAppearance") {
+    throw "In-window Settings sub-page or Appearance category missing from MultiPageOCR.ps1"
 }
 
 $wav80 = New-ChimeWavBytes -VolumePercent 80

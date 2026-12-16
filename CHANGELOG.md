@@ -2,6 +2,14 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.8.3] - 2026-12-16
+### Improved
+- **In-Window Settings Sub-Page & Dedicated `Appearance` Category (`MultiPageOCR.ps1`):**
+  - Converted `Settings` (`⚙ Settings` / `Ctrl+,`) from a separate full OS window into a sleek centered **in-window sub-page overlay** (`PanelSettingsOverlay`) with `← Back`, `✕`, `Done`, `Esc`, and click-outside dismissal.
+  - Added a dedicated **`2. Appearance`** category consolidating Theme Mode (`Auto`, `Light`, `Dark` + quick theme pills), Output Font Size (`12–17 pt`), Next-Step Guided Highlights toggle, and `Always on Top` (`Window.Topmost`).
+  - Fixed `DispatcherTimer` null-reference crash on notification dismissal and `Remove-RepeatedWatermarks` empty-page array binding edge case.
+- **Android (`v1.8.3`):** Version-aligned release build matching `v1.8.3`.
+
 ## [1.8.2] - 2026-12-16
 ### Added & Improved
 - **Windows Desktop UI/UX Overhaul & Categorized Settings (`MultiPageOCR.ps1`, `ocr-core.ps1`, `MLPocr.exe`):**
