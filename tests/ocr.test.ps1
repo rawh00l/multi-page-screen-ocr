@@ -311,6 +311,25 @@ if ($removedCnt -lt 2 -or (Test-Path (Join-Path $tmpUpdRoot "staged-v1.8.0")) -o
 }
 Remove-Item $tmpUpdRoot -Recurse -Force -ErrorAction SilentlyContinue
 
+# 17. Real isolated integration test for New-UpdateInstallScript + Base64 EncodedCommand execution
+$updTestBase = Join-Path $env:TEMP ("mlpocr_inst_test_" + [Guid]::NewGuid().ToString("N"))
+$updSrc = Join-Path $updTestBase "staged-v1.8.4"
+$updDst = Join-Path $updTestBase "app"
+$updRoot = Join-Path $updTestBase "updates"
+New-Item -ItemType Directory -Path $updSrc,$updDst,$updRoot -Force | Out-Null
+Set-Content -Path (Join-Path $updDst "MultiPageOCR.ps1") -Value '$script:AppVersion = "1.8.3"'
+Set-Content -Path (Join-Path $updSrc "MultiPageOCR.ps1") -Value '$script:AppVersion = "1.8.4"'
+Set-Content -Path (Join-Path $updRoot "dummy.txt") -Value "cleanup-me"
+$updScript = New-UpdateInstallScript -SourceDir $updSrc -TargetDir $updDst -UpdatesRoot $updRoot -NewVersion "1.8.4" -WaitProcessId 0 -NoLaunch
+$updEnc = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($updScript))
+$pTest = Start-Process powershell.exe -ArgumentList @("-NoProfile","-ExecutionPolicy","Bypass","-WindowStyle","Hidden","-EncodedCommand",$updEnc) -Wait -PassThru
+$dstContent = Get-Content -Raw (Join-Path $updDst "MultiPageOCR.ps1")
+if ($pTest.ExitCode -ne 0 -or $dstContent -notmatch '1\.8\.4' -or (Test-Path $updRoot)) {
+    Remove-Item $updTestBase -Recurse -Force -ErrorAction SilentlyContinue
+    throw "EncodedCommand updater integration test failed (exit=$($pTest.ExitCode), rootExists=$(Test-Path $updRoot))."
+}
+Remove-Item $updTestBase -Recurse -Force -ErrorAction SilentlyContinue
+
 Set-PreventSleepState -Enabled $false
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

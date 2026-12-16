@@ -2,6 +2,13 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.8.4] - 2026-12-16
+### Fixed & Improved
+- **Header Auto-Updater Reliability & Clean Progress UI (`MultiPageOCR.ps1`, `ocr-core.ps1`):**
+  - Switched hidden self-updater execution to Base64 UTF-16LE `-EncodedCommand` (`New-UpdateInstallScript`) with explicit PID wait, retry file replacement, `updater.log`, automatic old update cleanup, shortcut/registry refresh, and reliable `MLPocr.exe` relaunch.
+  - Changed header background download indicator to clean `"Downloading vX.Y.Z..."` (removed misleading `0%` readout) and removed the duplicate below-header `Install & Restart` banner so update controls live cleanly in the header.
+- **Android (`v1.8.4`):** Version-aligned release build matching `v1.8.4`.
+
 ## [1.8.3] - 2026-12-16
 ### Improved
 - **In-Window Settings Sub-Page & Dedicated `Appearance` Category (`MultiPageOCR.ps1`):**

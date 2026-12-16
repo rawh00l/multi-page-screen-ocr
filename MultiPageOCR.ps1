@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.8.3"
+$script:AppVersion = "1.8.4"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:LastSnapshots = New-Object System.Collections.Generic.List[hashtable]
 $script:CompareIdx = 0
@@ -25,7 +25,7 @@ $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $script:PendingUpdateRelease = $null
 $script:StagedUpdate = $null
 $script:UpdateDownloadInProgress = $false
-$script:UpdateStatusText = "Up to date (v1.8.3)"
+$script:UpdateStatusText = "Up to date (v1.8.4)"
 $script:TrayIcon = $null
 $script:IsExitRequested = $false
 
@@ -339,7 +339,7 @@ function Select-ScreenRegion {
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
           <Button x:Name="BtnHeaderUpdate" Content="Checking..." Style="{StaticResource BtnNav}" Visibility="Collapsed" Margin="0,0,8,0"/>
-          <Button x:Name="BtnWhatsNew" Content="What's New v1.8.3" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
+          <Button x:Name="BtnWhatsNew" Content="What's New v1.8.4" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
           <Button x:Name="BtnSettings" Content="⚙ Settings" Style="{StaticResource BtnNav}" Padding="14,6" ToolTip="Open Settings Sub-Page (Ctrl+,)"/>
         </StackPanel>
       </Grid>
@@ -712,7 +712,7 @@ function Select-ScreenRegion {
                   <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
                     <StackPanel>
                       <TextBlock Text="About MLPocr Desktop" FontWeight="Bold" FontSize="13" Margin="0,0,0,6"/>
-                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.8.3 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
+                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.8.4 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
                       <WrapPanel>
                         <Button x:Name="BtnSetAbout" Content="About &amp; Feature Summary" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,4"/>
                         <Button x:Name="BtnSetReleases" Content="Download &amp; Release History (GitHub)" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,0,4"/>
@@ -2316,9 +2316,12 @@ function Set-HeaderUpdateState {
 function Invoke-InstallUpdate {
     param([Parameter(Mandatory)]$Release)
     $srcFolder = $null
+    $tmpZip = Join-Path $env:TEMP "MultiPageOCR-update.zip"
+    $tmpExtract = Join-Path $env:TEMP "MultiPageOCR-update-dir"
     if ($Release.StagedDir -and (Test-Path (Join-Path $Release.StagedDir "MultiPageOCR.ps1"))) {
         $srcFolder = $Release.StagedDir
-        $LblStatus.Text = "Applying staged update $($Release.Version)..."
+        $LblStatus.Text = "Installing $($Release.Version)..."
+        Set-HeaderUpdateState -State "Downloading" -Label "Installing $($Release.Version)..."
         Pump-UI
     } else {
         if (-not $Release -or -not $Release.ZipUrl) {
@@ -2326,9 +2329,8 @@ function Invoke-InstallUpdate {
             return
         }
         $LblStatus.Text = "Downloading $($Release.Version)..."
+        Set-HeaderUpdateState -State "Downloading" -Label "Downloading $($Release.Version)..."
         Pump-UI
-        $tmpZip = Join-Path $env:TEMP "MultiPageOCR-update.zip"
-        $tmpExtract = Join-Path $env:TEMP "MultiPageOCR-update-dir"
         if (Test-Path $tmpExtract) { Remove-Item $tmpExtract -Recurse -Force }
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         Invoke-WebRequest -Uri $Release.ZipUrl -OutFile $tmpZip -UseBasicParsing
@@ -2339,14 +2341,13 @@ function Invoke-InstallUpdate {
 
     $targetDir = $PSScriptRoot
     $updatesRoot = Join-Path $script:ConfigDir "updates"
-    $escSrc = ($srcFolder -replace "'", "''")
-    $escDst = ($targetDir -replace "'", "''")
-    $escUpd = ($updatesRoot -replace "'", "''")
-    $escVer = ($($Release.Version) -replace "^[vV]", "" -replace "'", "''")
-    $updaterCmd = "1..20 | ForEach-Object { if (-not (Get-Process MLPocr -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 250 }; Get-Process MLPocr -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 200; Copy-Item -Path '$escSrc\*' -Destination '$escDst' -Recurse -Force; foreach (`$old in @('$escUpd', (Join-Path `$env:TEMP 'MultiPageOCR-update.zip'), (Join-Path `$env:TEMP 'MultiPageOCR-update-dir'))) { if (Test-Path `$old) { Remove-Item `$old -Recurse -Force -ErrorAction SilentlyContinue } }; `$exe = Join-Path '$escDst' 'MLPocr.exe'; `$ico = Join-Path '$escDst' 'app-icon.ico'; if (Test-Path `$exe) { try { `$ws = New-Object -ComObject WScript.Shell; foreach (`$lnk in @((Join-Path ([Environment]::GetFolderPath('Desktop')) 'MLPocr.lnk'), (Join-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'MLPocr') 'MLPocr.lnk'))) { if (Test-Path `$lnk) { `$s = `$ws.CreateShortcut(`$lnk); `$s.TargetPath = `$exe; `$s.Arguments = ''; `$s.WorkingDirectory = '$escDst'; if (Test-Path `$ico) { `$s.IconLocation = `$ico }; `$s.Save() } }; `$reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MultiPageScreenOCR'; if (Test-Path `$reg) { Set-ItemProperty -Path `$reg -Name 'DisplayVersion' -Value '$escVer' -ErrorAction SilentlyContinue } } catch {}; Start-Process `$exe } else { Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$escDst\MultiPageOCR.ps1`"' -WindowStyle Hidden }"
+    $updLog = Join-Path $script:ConfigDir "updater.log"
+    $updaterScript = New-UpdateInstallScript -SourceDir $srcFolder -TargetDir $targetDir -UpdatesRoot $updatesRoot -TempZip $tmpZip -TempDir $tmpExtract -NewVersion ([string]$Release.Version) -WaitProcessId $PID -LogPath $updLog
+    $encodedCmd = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($updaterScript))
+
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = "powershell.exe"
-    $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command $updaterCmd"
+    $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand $encodedCmd"
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
     $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
@@ -2407,16 +2408,13 @@ function Show-WindowsUpdatePushToast {
 function Show-UpdateBannerForRelease {
     param([Parameter(Mandatory)]$Release, [switch]$PushToast, [switch]$ReadyToInstall)
     $script:PendingUpdateRelease = $Release
+    # Show update state cleanly inside the top header pill (avoid duplicate below-header banner)
+    $PanelUpdateBanner.Visibility = [System.Windows.Visibility]::Collapsed
     if ($ReadyToInstall) {
-        $LblUpdateBanner.Text = "✨ MLPocr $($Release.Version) downloaded in background and ready to install!"
-        $BtnUpdateBannerNow.Content = "Install & Restart"
         Set-HeaderUpdateState -State "Ready" -Label "Install $($Release.Version) ↻" -StatusDetail "Downloaded $($Release.Version) — ready to install"
     } else {
-        $LblUpdateBanner.Text = "✨ MLPocr $($Release.Version) is available (current: v$($script:AppVersion)) — ready to update!"
-        $BtnUpdateBannerNow.Content = "Update Now"
         Set-HeaderUpdateState -State "Available" -Label "Update $($Release.Version)" -StatusDetail "Update available: $($Release.Version)"
     }
-    $PanelUpdateBanner.Visibility = [System.Windows.Visibility]::Visible
     if ($PushToast -and $script:UpdateNotifyEnabled -and ($script:LastNotifiedVersion -ne $Release.Version)) {
         $script:LastNotifiedVersion = $Release.Version
         Save-AppSettings
@@ -2443,7 +2441,7 @@ function Start-BackgroundUpdateDownload {
     if (Test-Path $zipPath) { Remove-Item $zipPath -Force -ErrorAction SilentlyContinue }
     $script:UpdateDownloadInProgress = $true
     $script:PendingUpdateRelease = $Release
-    Set-HeaderUpdateState -State "Downloading" -Label "Downloading $($Release.Version) (0%)..." -StatusDetail "Downloading $($Release.Version) in background..."
+    Set-HeaderUpdateState -State "Downloading" -Label "Downloading $($Release.Version)..." -StatusDetail "Downloading $($Release.Version) in background..."
 
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -2455,13 +2453,6 @@ function Start-BackgroundUpdateDownload {
         $dl | Add-Member -NotePropertyName "_UpdatesRoot" -NotePropertyValue $updatesRoot
         $dl | Add-Member -NotePropertyName "_VerClean" -NotePropertyValue $verClean
 
-        $dl.add_DownloadProgressChanged({
-            param($s, $e)
-            try {
-                $pct = [int]$e.ProgressPercentage
-                Set-HeaderUpdateState -State "Downloading" -Label "Downloading $($s._RelObj.Version) ($pct%)..." -StatusDetail "Downloading $($s._RelObj.Version) ($pct%)..."
-            } catch {}
-        })
         $dl.add_DownloadFileCompleted({
             param($s, $e)
             $script:UpdateDownloadInProgress = $false

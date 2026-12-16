@@ -957,3 +957,117 @@ function Remove-OldUpdateArtifacts {
     } catch {}
     return $removed
 }
+
+function New-UpdateInstallScript {
+    param(
+        [Parameter(Mandatory)][string]$SourceDir,
+        [Parameter(Mandatory)][string]$TargetDir,
+        [string]$UpdatesRoot = "",
+        [string]$TempZip = "",
+        [string]$TempDir = "",
+        [Parameter(Mandatory)][string]$NewVersion,
+        [int]$WaitProcessId = 0,
+        [string]$LogPath = "",
+        [switch]$NoLaunch
+    )
+    $escSrc = $SourceDir -replace "'", "''"
+    $escDst = $TargetDir -replace "'", "''"
+    $escUpd = $UpdatesRoot -replace "'", "''"
+    $escZip = $TempZip -replace "'", "''"
+    $escTmp = $TempDir -replace "'", "''"
+    $escVer = $NewVersion.TrimStart("v", "V") -replace "'", "''"
+    $escLog = $LogPath -replace "'", "''"
+    $launchFlag = if ($NoLaunch) { '$false' } else { '$true' }
+
+    return @"
+`$ErrorActionPreference = 'Continue'
+`$logFile = '$escLog'
+function Write-UpdLog([string]`$msg) {
+    if ([string]::IsNullOrWhiteSpace(`$logFile)) { return }
+    try { "[`$(Get-Date -Format s)] `$msg" | Add-Content -Path `$logFile -Encoding UTF8 } catch {}
+}
+Write-UpdLog "Updater started (waitPid=$WaitProcessId, src='$escSrc', dst='$escDst', ver='$escVer')"
+if ($WaitProcessId -gt 0) {
+    1..40 | ForEach-Object {
+        if (-not (Get-Process -Id $WaitProcessId -ErrorAction SilentlyContinue)) { return }
+        Start-Sleep -Milliseconds 250
+    }
+    try {
+        if (Get-Process -Id $WaitProcessId -ErrorAction SilentlyContinue) {
+            Stop-Process -Id $WaitProcessId -Force -ErrorAction SilentlyContinue
+        }
+    } catch {}
+}
+foreach (`$proc in (Get-Process -Name 'MLPocr' -ErrorAction SilentlyContinue)) {
+    try {
+        if (`$proc.Path -and (`$proc.Path -like '$escDst*')) {
+            Stop-Process -Id `$proc.Id -Force -ErrorAction SilentlyContinue
+        }
+    } catch {}
+}
+Start-Sleep -Milliseconds 300
+
+`$copiedOk = `$false
+for (`$try = 1; `$try -le 6; `$try++) {
+    try {
+        Copy-Item -Path '$escSrc\*' -Destination '$escDst' -Recurse -Force -ErrorAction Stop
+        `$copiedOk = `$true
+        break
+    } catch {
+        Write-UpdLog "Copy attempt `$try failed: `$(`$_.Exception.Message)"
+        Start-Sleep -Milliseconds 300
+    }
+}
+Write-UpdLog "Copy result: `$copiedOk"
+
+if (`$copiedOk) {
+    foreach (`$old in @('$escUpd', '$escZip', '$escTmp')) {
+        if (-not [string]::IsNullOrWhiteSpace(`$old) -and (Test-Path `$old)) {
+            Remove-Item `$old -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+    try {
+        `$exe = Join-Path '$escDst' 'MLPocr.exe'
+        `$ico = Join-Path '$escDst' 'app-icon.ico'
+        if (Test-Path `$exe) {
+            `$ws = New-Object -ComObject WScript.Shell
+            foreach (`$lnk in @(
+                (Join-Path ([Environment]::GetFolderPath('Desktop')) 'MLPocr.lnk'),
+                (Join-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'MLPocr') 'MLPocr.lnk')
+            )) {
+                if (Test-Path `$lnk) {
+                    `$s = `$ws.CreateShortcut(`$lnk)
+                    `$s.TargetPath = `$exe
+                    `$s.Arguments = ''
+                    `$s.WorkingDirectory = '$escDst'
+                    if (Test-Path `$ico) { `$s.IconLocation = `$ico }
+                    `$s.Save()
+                }
+            }
+        }
+        `$reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MultiPageScreenOCR'
+        if (Test-Path `$reg) {
+            Set-ItemProperty -Path `$reg -Name 'DisplayVersion' -Value '$escVer' -ErrorAction SilentlyContinue
+        }
+    } catch {
+        Write-UpdLog "Shortcut/Reg update warning: `$(`$_.Exception.Message)"
+    }
+}
+
+if ($launchFlag) {
+    `$exe = Join-Path '$escDst' 'MLPocr.exe'
+    `$ps1 = Join-Path '$escDst' 'MultiPageOCR.ps1'
+    if (Test-Path `$exe) {
+        `$sp = New-Object System.Diagnostics.ProcessStartInfo
+        `$sp.FileName = `$exe
+        `$sp.WorkingDirectory = '$escDst'
+        `$sp.UseShellExecute = `$true
+        [void][System.Diagnostics.Process]::Start(`$sp)
+        Write-UpdLog "Relaunched `$exe"
+    } elseif (Test-Path `$ps1) {
+        Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',"`$ps1") -WindowStyle Hidden
+        Write-UpdLog "Relaunched `$ps1"
+    }
+}
+"@
+}

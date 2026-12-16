@@ -151,19 +151,19 @@
     const linkEl = recEl.querySelector("[data-rec-link]");
 
     if (isAndroid && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.8.3 (ARM64)";
+      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.8.4 (ARM64)";
       subEl.textContent =
         "Markdown (.md) Notion/Obsidian export, floating capture bubble, Table-to-CSV/Excel, ML Kit offline print OCR, and AI Vision.";
       linkEl.href = "/api/download?asset=arm64";
       linkEl.setAttribute("data-download-asset", "arm64");
-      linkEl.textContent = "Download APK (v1.8.3)";
+      linkEl.textContent = "Download APK (v1.8.4)";
     } else if (isWin && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for your Windows PC — MLPocr v1.8.3 Desktop";
+      titleEl.textContent = "Recommended for your Windows PC — MLPocr v1.8.4 Desktop";
       subEl.textContent =
-        "In-window Settings sub-page with Appearance tab, header background auto-updater, System Tray & Keep Awake, completion sound alerts, and Markdown (.md).";
+        "In-window Settings sub-page with Appearance tab, reliable header background auto-updater, System Tray & Keep Awake, completion sound alerts, and Markdown (.md).";
       linkEl.href = "/api/download?asset=win";
       linkEl.setAttribute("data-download-asset", "win");
-      linkEl.textContent = "Download Windows v1.8.3";
+      linkEl.textContent = "Download Windows v1.8.4";
     }
   }
 
