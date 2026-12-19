@@ -381,6 +381,26 @@ if ($guiText -notmatch 'PanelSettingsOverlay[\s\S]{0,300}Width="780"\s+Height="5
     throw "PanelSettingsOverlay must use fixed Width=780 Height=525 to prevent tab resize jumps."
 }
 
+# 20. Verify v1.9.0 In-Window Installing Overlay, Global Hotkey, Language Picker & Browser Extension
+if ($guiText -notmatch 'PanelInstallingOverlay' -or $guiText -notmatch 'FilesAlreadyCopied') {
+    throw "MultiPageOCR.ps1 must contain PanelInstallingOverlay + FilesAlreadyCopied for Taskbar-safe animated updates."
+}
+if ($guiText -notmatch 'Sync-GlobalQuickSnapHotkey' -or $guiText -notmatch 'Invoke-GlobalQuickSnap') {
+    throw "MultiPageOCR.ps1 missing Global Quick-Snap Hotkey handlers."
+}
+$winLangs = @(Get-AvailableWindowsOcrLanguages)
+if ($winLangs.Count -eq 0) {
+    throw "Get-AvailableWindowsOcrLanguages returned 0 languages on Windows."
+}
+$manifestPath = Join-Path $rootDir "extensions\mlpocr-web-clipper\manifest.json"
+if (-not (Test-Path $manifestPath)) {
+    throw "MLPocr Web Clipper extension manifest.json missing."
+}
+$manifestObj = Get-Content -Raw $manifestPath | ConvertFrom-Json
+if ($manifestObj.manifest_version -ne 3) {
+    throw "Web Clipper extension must be Manifest V3."
+}
+
 Set-PreventSleepState -Enabled $false
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.8.6"
+$script:AppVersion = "1.9.0"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:LastSnapshots = New-Object System.Collections.Generic.List[hashtable]
 $script:CompareIdx = 0
@@ -25,11 +25,15 @@ $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $script:PendingUpdateRelease = $null
 $script:StagedUpdate = $null
 $script:UpdateDownloadInProgress = $false
-$script:UpdateStatusText = "Up to date (v1.8.6)"
+$script:UpdateStatusText = "Up to date (v1.9.0)"
 $script:TrayIcon = $null
 $script:IsExitRequested = $false
+$script:HotkeyId = 9001
+$script:HotkeyRegistered = $false
+$script:HwndSourceRef = $null
+$script:HotkeyHookDelegate = $null
 
-# Persist lightweight preferences (Theme, Appearance, OCR Engine, Formats, Tray, Power, Notifications, Auto-Update)
+# Persist lightweight preferences (Theme, Appearance, OCR Engine, Language, Translate, Hotkey, Tray, Power, Notifications, Auto-Update)
 $script:ConfigDir = Join-Path $env:LOCALAPPDATA "MultiPageScreenOCR"
 $script:ConfigPath = Join-Path $script:ConfigDir "settings.json"
 $script:ThemeMode = "Auto"
@@ -37,6 +41,9 @@ $script:EditorFontSize = 13.5
 $script:ShowGuidedHighlights = $true
 $script:AlwaysOnTop = $false
 $script:SavedEngineMode = "Standard"
+$script:SavedOcrLanguage = "Auto"
+$script:SavedTranslateTo = "Off"
+$script:GlobalHotkeyEnabled = $true
 $script:SavedBoostInk = $false
 $script:SavedIncludeHeaders = $false
 $script:SavedMathLatex = $false
@@ -73,6 +80,9 @@ if (Test-Path $script:ConfigPath) {
         } else {
             $script:SavedEngineMode = "Standard"
         }
+        if (-not [string]::IsNullOrWhiteSpace($cfg.ocrLanguage)) { $script:SavedOcrLanguage = [string]$cfg.ocrLanguage }
+        if (-not [string]::IsNullOrWhiteSpace($cfg.translateTo)) { $script:SavedTranslateTo = [string]$cfg.translateTo }
+        if ($null -ne $cfg.globalHotkeyEnabled) { $script:GlobalHotkeyEnabled = [bool]$cfg.globalHotkeyEnabled }
         if ($null -ne $cfg.boostInk) { $script:SavedBoostInk = [bool]$cfg.boostInk }
         if ($null -ne $cfg.includeHeaders) { $script:SavedIncludeHeaders = [bool]$cfg.includeHeaders }
         if ($null -ne $cfg.mathLatex) { $script:SavedMathLatex = [bool]$cfg.mathLatex }
@@ -93,6 +103,8 @@ if (Test-Path $script:ConfigPath) {
     } catch {}
 }
 
+$script:OcrEngine = Get-WindowsOcrEngine -LanguageTag $script:SavedOcrLanguage
+
 function Save-AppSettings {
     try {
         if (-not (Test-Path $script:ConfigDir)) { New-Item -ItemType Directory -Path $script:ConfigDir -Force | Out-Null }
@@ -102,6 +114,9 @@ function Save-AppSettings {
             showGuidedHighlights = $script:ShowGuidedHighlights
             alwaysOnTop          = $script:AlwaysOnTop
             engine               = $script:SavedEngineMode
+            ocrLanguage          = $script:SavedOcrLanguage
+            translateTo          = $script:SavedTranslateTo
+            globalHotkeyEnabled  = $script:GlobalHotkeyEnabled
             boostInk             = $script:SavedBoostInk
             includeHeaders       = $script:SavedIncludeHeaders
             mathLatex            = $script:SavedMathLatex
@@ -339,7 +354,7 @@ function Select-ScreenRegion {
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
           <Button x:Name="BtnHeaderUpdate" Content="Checking..." Style="{StaticResource BtnNav}" Visibility="Collapsed" Margin="0,0,8,0"/>
-          <Button x:Name="BtnWhatsNew" Content="What's New v1.8.6" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
+          <Button x:Name="BtnWhatsNew" Content="What's New v1.9.0" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
           <Button x:Name="BtnSettings" Content="⚙ Settings" Style="{StaticResource BtnNav}" Padding="14,6" ToolTip="Open Settings Sub-Page (Ctrl+,)"/>
         </StackPanel>
       </Grid>
@@ -467,6 +482,34 @@ function Select-ScreenRegion {
             </Border>
             <Button x:Name="BtnToggleAdvOpts" Content="Options ▾" Style="{StaticResource BtnNav}" Padding="12,4" FontSize="12" Margin="8,0,0,0"/>
           </StackPanel>
+        </Grid>
+
+        <!-- Language Switcher + 1-Click OCR & Translate -->
+        <Grid Margin="0,0,0,8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="210"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="170"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Text="Language:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
+          <ComboBox x:Name="CmbOcrLang" Grid.Column="1" FontSize="12" Padding="8,4" Margin="0,0,12,0" ToolTip="OCR recognition language / script (Windows Offline + AI Vision)"/>
+          <TextBlock Grid.Column="2" Text="Translate:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
+          <ComboBox x:Name="CmbTranslateTo" Grid.Column="3" SelectedIndex="0" FontSize="12" Padding="8,4" ToolTip="1-Click OCR + Translate output language (AI Vision)">
+            <ComboBoxItem Content="Off (Original Script)" Tag="Off"/>
+            <ComboBoxItem Content="English" Tag="English"/>
+            <ComboBoxItem Content="Hindi" Tag="Hindi"/>
+            <ComboBoxItem Content="Tamil" Tag="Tamil"/>
+            <ComboBoxItem Content="Bengali" Tag="Bengali"/>
+            <ComboBoxItem Content="Spanish" Tag="Spanish"/>
+            <ComboBoxItem Content="French" Tag="French"/>
+            <ComboBoxItem Content="German" Tag="German"/>
+            <ComboBoxItem Content="Japanese" Tag="Japanese"/>
+            <ComboBoxItem Content="Arabic" Tag="Arabic"/>
+          </ComboBox>
+          <TextBlock Grid.Column="5" Text="Global Quick-Snap: Ctrl+Shift+O" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="11.5"/>
         </Grid>
 
         <!-- Selected Image / PDF Visual Confirmation & Thumbnail Strip -->
@@ -712,7 +755,7 @@ function Select-ScreenRegion {
                   <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
                     <StackPanel>
                       <TextBlock Text="About MLPocr Desktop" FontWeight="Bold" FontSize="13" Margin="0,0,0,6"/>
-                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.8.6 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
+                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.9.0 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
                       <WrapPanel>
                         <Button x:Name="BtnSetAbout" Content="About &amp; Feature Summary" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,4"/>
                         <Button x:Name="BtnSetReleases" Content="Download &amp; Release History (GitHub)" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,0,4"/>
@@ -724,6 +767,7 @@ function Select-ScreenRegion {
                       <TextBlock Text="Power &amp; Menu Bar / Tray Behavior" FontWeight="Bold" FontSize="13" Margin="0,0,0,8"/>
                       <CheckBox x:Name="ChkSetPreventSleep" Content="Keep PC awake while MLPocr is active (prevent sleep during captures &amp; OCR)" Margin="0,0,0,7"/>
                       <CheckBox x:Name="ChkSetKeepTray" Content="Keep MLPocr in System Tray / Menu Bar when window is closed" Margin="0,0,0,7"/>
+                      <CheckBox x:Name="ChkSetGlobalHotkey" Content="Enable Global Quick-Snap Hotkey (Ctrl+Shift+O) from anywhere on Windows" Margin="0,0,0,7"/>
                       <CheckBox x:Name="ChkSetAppNotify" Content="Show OS push notification when updates are ready"/>
                     </StackPanel>
                   </Border>
@@ -799,6 +843,41 @@ function Select-ScreenRegion {
         </Grid>
       </Border>
     </Grid>
+
+    <!-- In-Window Animated Installing Update View (Keeps Taskbar Icon Alive & Zero Blackout) -->
+    <Grid x:Name="PanelInstallingOverlay" Grid.Row="0" Grid.RowSpan="6" Visibility="Collapsed" Background="#E603060C">
+      <Border Width="510" VerticalAlignment="Center" HorizontalAlignment="Center"
+              Background="{DynamicResource CardBg}" BorderBrush="#0078D4" BorderThickness="1.5" CornerRadius="16" Padding="26,22">
+        <StackPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,14">
+            <Grid Width="44" Height="44" Margin="0,0,14,0">
+              <Ellipse x:Name="ElInstallPulse" Width="44" Height="44" Fill="#0078D4" Opacity="0.28"/>
+              <Border Width="34" Height="34" CornerRadius="10" Background="#0078D4" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="↻" Foreground="White" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0"/>
+              </Border>
+            </Grid>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock x:Name="LblInstallTitle" Text="Installing MLPocr Update..." Foreground="{DynamicResource TextPrimary}" FontSize="16.5" FontWeight="Bold"/>
+              <TextBlock x:Name="LblInstallSub" Text="Keeping app active on your Taskbar — workspace reloads automatically." Foreground="{DynamicResource TextMuted}" FontSize="12"/>
+            </StackPanel>
+          </StackPanel>
+
+          <ProgressBar x:Name="PbInstallAnim" Height="8" Minimum="0" Maximum="100" Value="10"
+                       Foreground="#0078D4" Background="{DynamicResource SubBg}" BorderThickness="0" Margin="0,0,0,14"/>
+
+          <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel>
+              <TextBlock x:Name="LblInstStep1" Text="⏳ 1. Verifying &amp; preparing update package" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,6"/>
+              <TextBlock x:Name="LblInstStep2" Text="○ 2. Installing updated MLPocr modules" FontSize="12.5" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,6"/>
+              <TextBlock x:Name="LblInstStep3" Text="○ 3. Refreshing shortcuts &amp; cleaning old updates" FontSize="12.5" Foreground="{DynamicResource TextMuted}" Margin="0,0,0,6"/>
+              <TextBlock x:Name="LblInstStep4" Text="○ 4. Opening updated MLPocr" FontSize="12.5" Foreground="{DynamicResource TextMuted}"/>
+            </StackPanel>
+          </Border>
+
+          <TextBlock x:Name="LblInstallDetail" Text="Preparing update..." Foreground="#60B5FF" FontSize="12" FontWeight="SemiBold"/>
+        </StackPanel>
+      </Border>
+    </Grid>
   </Grid>
 </Window>
 '@
@@ -831,6 +910,10 @@ if (Test-Path $iconFile) {
     })
 }
 
+$window.Add_SourceInitialized({
+    Sync-GlobalQuickSnapHotkey
+})
+
 # Bind named elements
 $BtnHeaderUpdate  = $window.FindName("BtnHeaderUpdate")
 $BtnWhatsNew      = $window.FindName("BtnWhatsNew")
@@ -854,6 +937,8 @@ $BtnLoadFiles     = $window.FindName("BtnLoadFiles")
 $BtnLoadPdf       = $window.FindName("BtnLoadPdf")
 $CmbOcrEngine     = $window.FindName("CmbOcrEngine")
 $BtnSetupVision   = $window.FindName("BtnSetupVision")
+$CmbOcrLang       = $window.FindName("CmbOcrLang")
+$CmbTranslateTo   = $window.FindName("CmbTranslateTo")
 $BtnFmtNormal     = $window.FindName("BtnFmtNormal")
 $BtnFmtMarkdown   = $window.FindName("BtnFmtMarkdown")
 $BtnFmtTable      = $window.FindName("BtnFmtTable")
@@ -893,6 +978,58 @@ $BtnCopyExcel     = $window.FindName("BtnCopyExcel")
 $BtnSaveCsv       = $window.FindName("BtnSaveCsv")
 $BtnSaveMd        = $window.FindName("BtnSaveMd")
 $BtnSaveTxt       = $window.FindName("BtnSaveTxt")
+$PanelInstallingOverlay = $window.FindName("PanelInstallingOverlay")
+$ElInstallPulse   = $window.FindName("ElInstallPulse")
+$LblInstallTitle  = $window.FindName("LblInstallTitle")
+$LblInstallSub    = $window.FindName("LblInstallSub")
+$PbInstallAnim    = $window.FindName("PbInstallAnim")
+$LblInstStep1     = $window.FindName("LblInstStep1")
+$LblInstStep2     = $window.FindName("LblInstStep2")
+$LblInstStep3     = $window.FindName("LblInstStep3")
+$LblInstStep4     = $window.FindName("LblInstStep4")
+$LblInstallDetail = $window.FindName("LblInstallDetail")
+
+# Populate OCR Language selector (installed Windows WinRT packs + AI Vision script hints)
+if ($CmbOcrLang) {
+    $addedTags = @{}
+    $addLangOpt = {
+        param([string]$Tag, [string]$Label)
+        if ($addedTags.ContainsKey($Tag)) { return }
+        $addedTags[$Tag] = $true
+        $ci = New-Object System.Windows.Controls.ComboBoxItem
+        $ci.Content = $Label
+        $ci.Tag = $Tag
+        [void]$CmbOcrLang.Items.Add($ci)
+    }
+    & $addLangOpt "Auto" "Auto (System / Multi-script)"
+    foreach ($wl in (Get-AvailableWindowsOcrLanguages)) {
+        & $addLangOpt $wl.Tag "$($wl.DisplayName) [$($wl.Tag)]"
+    }
+    foreach ($hint in @(
+        @("Hindi", "Hindi / Devanagari (AI)"),
+        @("Tamil", "Tamil (AI)"),
+        @("Bengali", "Bengali (AI)"),
+        @("Telugu", "Telugu (AI)"),
+        @("Marathi", "Marathi (AI)"),
+        @("Arabic", "Arabic (AI)"),
+        @("Japanese", "Japanese (AI)"),
+        @("Chinese", "Chinese (AI)")
+    )) {
+        & $addLangOpt $hint[0] $hint[1]
+    }
+    $selLangIdx = 0
+    for ($li = 0; $li -lt $CmbOcrLang.Items.Count; $li++) {
+        if ([string]$CmbOcrLang.Items[$li].Tag -eq $script:SavedOcrLanguage) { $selLangIdx = $li; break }
+    }
+    $CmbOcrLang.SelectedIndex = $selLangIdx
+}
+if ($CmbTranslateTo) {
+    $selTrIdx = 0
+    for ($ti = 0; $ti -lt $CmbTranslateTo.Items.Count; $ti++) {
+        if ([string]$CmbTranslateTo.Items[$ti].Tag -eq $script:SavedTranslateTo) { $selTrIdx = $ti; break }
+    }
+    $CmbTranslateTo.SelectedIndex = $selTrIdx
+}
 
 $LblRegion.Text = "Area: Full Primary Screen ($($script:SelectedRegion.Width)x$($script:SelectedRegion.Height))"
 
@@ -1302,6 +1439,8 @@ function Invoke-VisionAsyncWithProgress {
         [string]$CustomEndpoint,
         [string]$CustomModel,
         [string]$MathFormat = "unicode",
+        [string]$SourceLanguage = "Auto",
+        [string]$TranslateTo = "Off",
         [string]$StatusPrefix
     )
     $visionFile = Join-Path $PSScriptRoot "vision-ocr.ps1"
@@ -1309,14 +1448,14 @@ function Invoke-VisionAsyncWithProgress {
     $ps = [PowerShell]::Create()
     try {
         [void]$ps.AddScript({
-            param($VisionPath, $Bmp, $Prov, $Key, $Ep, $Model, $MathFmt)
+            param($VisionPath, $Bmp, $Prov, $Key, $Ep, $Model, $MathFmt, $SrcLang, $TransTo)
             try {
                 . $VisionPath
-                return (Invoke-VisionOcrOnBitmap -Bitmap $Bmp -Provider $Prov -ApiKey $Key -CustomEndpoint $Ep -CustomModel $Model -MathFormat $MathFmt)
+                return (Invoke-VisionOcrOnBitmap -Bitmap $Bmp -Provider $Prov -ApiKey $Key -CustomEndpoint $Ep -CustomModel $Model -MathFormat $MathFmt -SourceLanguage $SrcLang -TranslateTo $TransTo)
             } finally {
                 if ($Bmp) { $Bmp.Dispose() }
             }
-        }).AddArgument($visionFile).AddArgument($bmpClone).AddArgument($Provider).AddArgument($ApiKey).AddArgument($CustomEndpoint).AddArgument($CustomModel).AddArgument($MathFormat)
+        }).AddArgument($visionFile).AddArgument($bmpClone).AddArgument($Provider).AddArgument($ApiKey).AddArgument($CustomEndpoint).AddArgument($CustomModel).AddArgument($MathFormat).AddArgument($SourceLanguage).AddArgument($TranslateTo)
 
         $handle = $ps.BeginInvoke()
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -1421,6 +1560,9 @@ function Sync-SystemTrayIcon {
                 $miOpen.Font = New-Object System.Drawing.Font($cms.Font, [System.Drawing.FontStyle]::Bold)
                 $miOpen.Add_Click({ Show-MainWindowFromTray })
 
+                $miQuickSnap = $cms.Items.Add("Quick-Snap & Copy (Ctrl+Shift+O)")
+                $miQuickSnap.Add_Click({ Invoke-GlobalQuickSnap })
+
                 $miSnap = $cms.Items.Add("Snap Screen Area (3s)")
                 $miSnap.Add_Click({ Show-MainWindowFromTray; $BtnSnapAdd.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Button]::ClickEvent)) })
 
@@ -1507,6 +1649,89 @@ function Invoke-WorkCompleteNotify {
             $tmpTimer.Start()
         }
     } catch {}
+}
+
+function Sync-GlobalQuickSnapHotkey {
+    try {
+        if (-not $window) { return }
+        $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper($window)).Handle
+        if ($hwnd -eq [IntPtr]::Zero) { return }
+
+        if ($null -eq $script:HwndSourceRef) {
+            $script:HwndSourceRef = [System.Windows.Interop.HwndSource]::FromHwnd($hwnd)
+            if ($script:HwndSourceRef) {
+                $script:HotkeyHookDelegate = [System.Windows.Interop.HwndSourceHook]{
+                    param([IntPtr]$h, [int]$msg, [IntPtr]$wParam, [IntPtr]$lParam, [ref]$handled)
+                    if ($msg -eq [NativeInput]::WM_HOTKEY -and $wParam.ToInt32() -eq $script:HotkeyId) {
+                        $handled.Value = $true
+                        $window.Dispatcher.BeginInvoke([Action]{ Invoke-GlobalQuickSnap }) | Out-Null
+                    }
+                    return [IntPtr]::Zero
+                }
+                $script:HwndSourceRef.AddHook($script:HotkeyHookDelegate)
+            }
+        }
+
+        if ($script:GlobalHotkeyEnabled -and -not $script:HotkeyRegistered) {
+            $mods = [NativeInput]::MOD_CONTROL -bor [NativeInput]::MOD_SHIFT -bor [NativeInput]::MOD_NOREPEAT
+            $script:HotkeyRegistered = [NativeInput]::RegisterHotKey($hwnd, $script:HotkeyId, $mods, [NativeInput]::VK_O)
+        } elseif (-not $script:GlobalHotkeyEnabled -and $script:HotkeyRegistered) {
+            [void][NativeInput]::UnregisterHotKey($hwnd, $script:HotkeyId)
+            $script:HotkeyRegistered = $false
+        }
+    } catch {}
+}
+
+function Unregister-GlobalQuickSnapHotkey {
+    try {
+        if ($script:HotkeyRegistered -and $window) {
+            $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper($window)).Handle
+            if ($hwnd -ne [IntPtr]::Zero) {
+                [void][NativeInput]::UnregisterHotKey($hwnd, $script:HotkeyId)
+            }
+            $script:HotkeyRegistered = $false
+        }
+    } catch {}
+}
+
+function Invoke-GlobalQuickSnap {
+    if ($script:QuickSnapActive) { return }
+    $script:QuickSnapActive = $true
+    $bmp = $null
+    try {
+        $rect = Select-ScreenRegion
+        if (-not $rect) { return }
+        $bmp = Capture-ScreenRegion -Rect $rect
+        if (-not $bmp) { return }
+
+        $boost = [bool]$ChkBoostInk.IsChecked
+        $mathFormat = if ($script:SavedTableMode) { "table" } elseif ($script:SavedMarkdownMode) { "markdown" } elseif ($script:SavedMathLatex) { "latex" } else { "unicode" }
+        $wantsTranslate = ($script:SavedTranslateTo -ne "Off")
+        $useVision = ($CmbOcrEngine.SelectedIndex -eq 1) -or ($wantsTranslate -and (($script:VisionProvider -eq "Custom") -or (-not [string]::IsNullOrWhiteSpace($script:VisionApiKey))))
+
+        $text = ""
+        if ($useVision -and (($script:VisionProvider -eq "Custom") -or (-not [string]::IsNullOrWhiteSpace($script:VisionApiKey)))) {
+            $text = Invoke-VisionAsyncWithProgress -Bitmap $bmp -Provider $script:VisionProvider -ApiKey $script:VisionApiKey -CustomEndpoint $script:VisionEndpoint -CustomModel $script:VisionModel -MathFormat $mathFormat -SourceLanguage $script:SavedOcrLanguage -TranslateTo $script:SavedTranslateTo -StatusPrefix "Quick-Snap AI OCR"
+        } else {
+            $text = Invoke-OcrOnBitmap -Bitmap $bmp -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
+        }
+
+        if (-not [string]::IsNullOrWhiteSpace($text)) {
+            $TxtOut.Text = $text
+            Update-OutputStats
+            $null = Set-ClipboardSafe -Text $text
+            $LblStatus.Text = "Quick-Snap copied ($($text.Length) chars) to Clipboard!"
+            Invoke-WorkCompleteNotify -CustomTitle "Quick-Snap Copied! (Ctrl+Shift+O)" -CustomBody "Copied $($text.Length) characters to Clipboard."
+        } else {
+            $LblStatus.Text = "Quick-Snap finished: no readable text found."
+            Invoke-WorkCompleteNotify -CustomTitle "Quick-Snap — No Text" -CustomBody "No readable printed text detected in that area."
+        }
+    } catch {
+        $LblStatus.Text = "Quick-Snap error: $($_.Exception.Message)"
+    } finally {
+        if ($bmp) { $bmp.Dispose() }
+        $script:QuickSnapActive = $false
+    }
 }
 
 Sync-KeepAwakeState
@@ -1702,6 +1927,12 @@ function Run-OcrOnQueue {
         $rawPages = @()
 
         $useVision = ($CmbOcrEngine.SelectedIndex -eq 1)
+        $wantsTranslate = ($script:SavedTranslateTo -ne "Off")
+        if (-not $useVision -and $wantsTranslate) {
+            if ($script:VisionProvider -eq "Custom" -or -not [string]::IsNullOrWhiteSpace($script:VisionApiKey)) {
+                $useVision = $true
+            }
+        }
         if ($useVision -and $script:VisionProvider -eq "Gemini" -and [string]::IsNullOrWhiteSpace($script:VisionApiKey)) {
             $choice = Show-MissingVisionKeyPrompt
             if ($choice -eq "Setup") {
@@ -1759,7 +1990,7 @@ function Run-OcrOnQueue {
                 } catch {}
             }
             if ($useVision) {
-                $text = Invoke-VisionAsyncWithProgress -Bitmap $item.Bitmap -Provider $script:VisionProvider -ApiKey $script:VisionApiKey -CustomEndpoint $script:VisionEndpoint -CustomModel $script:VisionModel -MathFormat $mathFormat -StatusPrefix $prefix
+                $text = Invoke-VisionAsyncWithProgress -Bitmap $item.Bitmap -Provider $script:VisionProvider -ApiKey $script:VisionApiKey -CustomEndpoint $script:VisionEndpoint -CustomModel $script:VisionModel -MathFormat $mathFormat -SourceLanguage $script:SavedOcrLanguage -TranslateTo $script:SavedTranslateTo -StatusPrefix $prefix
             } else {
                 $text = Invoke-OcrOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
                 Set-ExtractingProgressState -Active:$true -Indeterminate:$false -Percent:([Math]::Round((($i + 1) / [double]$total) * 100))
@@ -2019,6 +2250,35 @@ $CmbOcrEngine.Add_SelectionChanged({
     Update-GuidedHighlight
 })
 
+if ($CmbOcrLang) {
+    $CmbOcrLang.Add_SelectionChanged({
+        $selItem = $CmbOcrLang.SelectedItem
+        if (-not $selItem) { return }
+        $tag = [string]$selItem.Tag
+        if ([string]::IsNullOrWhiteSpace($tag)) { $tag = "Auto" }
+        $script:SavedOcrLanguage = $tag
+        $script:OcrEngine = Get-WindowsOcrEngine -LanguageTag $tag
+        Save-AppSettings
+        $LblStatus.Text = "OCR language set to: $($selItem.Content)"
+    })
+}
+
+if ($CmbTranslateTo) {
+    $CmbTranslateTo.Add_SelectionChanged({
+        $selItem = $CmbTranslateTo.SelectedItem
+        if (-not $selItem) { return }
+        $t = [string]$selItem.Tag
+        if ([string]::IsNullOrWhiteSpace($t)) { $t = "Off" }
+        $script:SavedTranslateTo = $t
+        Save-AppSettings
+        if ($t -ne "Off") {
+            $LblStatus.Text = "OCR + Translate active → $t (uses AI Vision during extraction)."
+        } else {
+            $LblStatus.Text = "Translation off — preserving original document language."
+        }
+    })
+}
+
 $ChkBoostInk.Add_Checked({ $script:SavedBoostInk = $true; Save-AppSettings })
 $ChkBoostInk.Add_Unchecked({ $script:SavedBoostInk = $false; Save-AppSettings })
 $ChkIncludeHeaders.Add_Checked({ $script:SavedIncludeHeaders = $true; Save-AppSettings })
@@ -2227,18 +2487,22 @@ function Show-UserGuideDialog {
 }
 
 function Show-WhatsNewDialog {
-    Show-FormattedDialog -Title "What's New in MLPocr v$($script:AppVersion)" -Subtitle "In-Window Settings Sub-Page & Appearance Tab • rahool.me" -Sections @(
+    Show-FormattedDialog -Title "What's New in MLPocr v$($script:AppVersion)" -Subtitle "Dec 17–19 Rollout Bundle • Desktop, Web, Android & Browser Extension" -Sections @(
         @{
-            Heading = "1. In-Window Settings Sub-Page (No Separate Full Window)"
-            Body = "Clicking '⚙ Settings' (or Ctrl+,) now opens a compact Settings sub-page right inside the MLPocr window instead of launching a separate window. Press Esc, '← Back', or click outside to return instantly."
+            Heading = "1. In-Window Animated Installing View (No Taskbar Disappearance)"
+            Body = "Clicking 'Install' now transforms the MLPocr window smoothly into an animated Installing view while keeping the MLPocr icon alive on your Taskbar — zero blackout gap while updating modules, shortcuts, and cleaning old updates."
         },
         @{
-            Heading = "2. Dedicated 'Appearance' Category"
-            Body = "All visual settings now live under Settings -> Appearance: Theme Mode (Auto / Light / Dark + quick pills), Output Font Size (12–17 pt), Next-Step Guided Highlights toggle, and Always on Top."
+            Heading = "2. Regional Language Switcher & 1-Click OCR + Translate"
+            Body = "Pick any installed Windows OCR language pack or AI script (Hindi, Tamil, Bengali, Telugu, Marathi, Arabic, Japanese, Chinese, English) and optionally translate extracted text in a single pass with the new 'Translate' selector."
         },
         @{
-            Heading = "3. Header Background Auto-Updater, Tray, Shortcuts & Sound Volume"
-            Body = "Includes quiet background auto-updates with a header 'Install' pill, old update auto-cleanup, Keep PC Awake, System Tray mode, 13 quick-run shortcuts, and work completion notifications with 0–100% sound volume."
+            Heading = "3. Global Quick-Snap Hotkey (Ctrl+Shift+O) & System Tray"
+            Body = "Press Ctrl+Shift+O from anywhere on Windows (even when MLPocr is minimized to System Tray) to draw an area box, extract text immediately, auto-copy to Clipboard, and notify cleanly."
+        },
+        @{
+            Heading = "4. Fixed Settings Sub-Page, Appearance & Browser Extension"
+            Body = "Consistent fixed-size Settings sub-page across all 5 categories, plus companion Chrome/Edge 'MLPocr Web Clipper' extension and Web Searchable PDF Maker at rahool.me/searchable-pdf."
         }
     )
 }
@@ -2318,42 +2582,153 @@ function Invoke-InstallUpdate {
     $srcFolder = $null
     $tmpZip = Join-Path $env:TEMP "MultiPageOCR-update.zip"
     $tmpExtract = Join-Path $env:TEMP "MultiPageOCR-update-dir"
-    if ($Release.StagedDir -and (Test-Path (Join-Path $Release.StagedDir "MultiPageOCR.ps1"))) {
-        $srcFolder = $Release.StagedDir
-        $LblStatus.Text = "Installing $($Release.Version)..."
-        Set-HeaderUpdateState -State "Downloading" -Label "Installing $($Release.Version)..."
-        Pump-UI
-    } else {
-        if (-not $Release -or -not $Release.ZipUrl) {
-            [System.Windows.MessageBox]::Show($window, "Could not find the Windows package in release $($Release.Version). Please download it from GitHub Releases.", "Update Unavailable", "OK", "Information") | Out-Null
-            return
+    $pulseTimer = $null
+    $pendingExeDir = Join-Path $env:TEMP "mlpocr-pending-exe"
+    $pendingExePath = ""
+
+    $setStepState = {
+        param([int]$StepIndex, [double]$Percent, [string]$Detail)
+        $doneBrush = (New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromRgb(16, 185, 129)))
+        $activeBrush = $window.Resources["TextPrimary"]
+        $mutedBrush = $window.Resources["TextMuted"]
+        $steps = @(
+            @{ Ctrl = $LblInstStep1; Text = "1. Verifying & preparing update package" },
+            @{ Ctrl = $LblInstStep2; Text = "2. Installing updated MLPocr modules" },
+            @{ Ctrl = $LblInstStep3; Text = "3. Refreshing shortcuts & cleaning old updates" },
+            @{ Ctrl = $LblInstStep4; Text = "4. Opening updated MLPocr" }
+        )
+        for ($si = 0; $si -lt $steps.Count; $si++) {
+            $num = $si + 1
+            $ctrl = $steps[$si].Ctrl
+            if (-not $ctrl) { continue }
+            if ($num -lt $StepIndex) {
+                $ctrl.Text = "✓ " + $steps[$si].Text
+                $ctrl.Foreground = $doneBrush
+                $ctrl.FontWeight = [System.Windows.FontWeights]::SemiBold
+            } elseif ($num -eq $StepIndex) {
+                $ctrl.Text = "⏳ " + $steps[$si].Text
+                $ctrl.Foreground = $activeBrush
+                $ctrl.FontWeight = [System.Windows.FontWeights]::Bold
+            } else {
+                $ctrl.Text = "○ " + $steps[$si].Text
+                $ctrl.Foreground = $mutedBrush
+                $ctrl.FontWeight = [System.Windows.FontWeights]::Normal
+            }
         }
-        $LblStatus.Text = "Downloading $($Release.Version)..."
-        Set-HeaderUpdateState -State "Downloading" -Label "Downloading $($Release.Version)..."
+        if ($PbInstallAnim) { $PbInstallAnim.Value = [Math]::Max(0, [Math]::Min(100, $Percent)) }
+        if ($LblInstallDetail -and $Detail) { $LblInstallDetail.Text = $Detail }
         Pump-UI
-        if (Test-Path $tmpExtract) { Remove-Item $tmpExtract -Recurse -Force }
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        Invoke-WebRequest -Uri $Release.ZipUrl -OutFile $tmpZip -UseBasicParsing
-        Expand-Archive -Path $tmpZip -DestinationPath $tmpExtract -Force
-        $srcFolder = Get-ChildItem -Path $tmpExtract -Filter "MultiPageOCR.ps1" -Recurse | Select-Object -First 1 | ForEach-Object { $_.Directory.FullName }
     }
-    if (-not $srcFolder) { throw "Update package was incomplete. Please try again." }
 
-    $targetDir = $PSScriptRoot
-    $updatesRoot = Join-Path $script:ConfigDir "updates"
-    $updLog = Join-Path $script:ConfigDir "updater.log"
-    $updaterScript = New-UpdateInstallScript -SourceDir $srcFolder -TargetDir $targetDir -UpdatesRoot $updatesRoot -TempZip $tmpZip -TempDir $tmpExtract -NewVersion ([string]$Release.Version) -WaitProcessId $PID -LogPath $updLog
-    $encodedCmd = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($updaterScript))
+    try {
+        Show-MainWindowFromTray
+        if ($PanelSettingsOverlay) { $PanelSettingsOverlay.Visibility = [System.Windows.Visibility]::Collapsed }
+        if ($LblInstallTitle) { $LblInstallTitle.Text = "Installing MLPocr $($Release.Version)..." }
+        if ($LblInstallSub) { $LblInstallSub.Text = "Taskbar icon stays active — your updated workspace will appear automatically." }
+        if ($PanelInstallingOverlay) { $PanelInstallingOverlay.Visibility = [System.Windows.Visibility]::Visible }
 
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = "powershell.exe"
-    $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand $encodedCmd"
-    $psi.UseShellExecute = $false
-    $psi.CreateNoWindow = $true
-    $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
-    [void][System.Diagnostics.Process]::Start($psi)
-    $script:IsExitRequested = $true
-    $window.Close()
+        $pulseDir = 1
+        $pulseVal = 0.25
+        $pulseTimer = New-Object System.Windows.Threading.DispatcherTimer
+        $pulseTimer.Interval = [TimeSpan]::FromMilliseconds(45)
+        $pulseTimer.Add_Tick({
+            $pulseVal += (0.04 * $pulseDir)
+            if ($pulseVal -ge 0.65) { $pulseVal = 0.65; $pulseDir = -1 }
+            elseif ($pulseVal -le 0.18) { $pulseVal = 0.18; $pulseDir = 1 }
+            if ($ElInstallPulse) { $ElInstallPulse.Opacity = $pulseVal }
+            if ($PbInstallAnim -and $PbInstallAnim.Value -lt 96) {
+                $PbInstallAnim.Value = [Math]::Min(96, $PbInstallAnim.Value + 0.15)
+            }
+        }.GetNewClosure())
+        $pulseTimer.Start()
+
+        & $setStepState 1 12 "Preparing update package $($Release.Version)..."
+        if ($Release.StagedDir -and (Test-Path (Join-Path $Release.StagedDir "MultiPageOCR.ps1"))) {
+            $srcFolder = $Release.StagedDir
+            Set-HeaderUpdateState -State "Downloading" -Label "Installing $($Release.Version)..."
+        } else {
+            if (-not $Release -or -not $Release.ZipUrl) {
+                throw "Could not find the Windows package in release $($Release.Version). Please download it from GitHub Releases."
+            }
+            Set-HeaderUpdateState -State "Downloading" -Label "Downloading $($Release.Version)..."
+            & $setStepState 1 18 "Downloading MLPocr $($Release.Version)..."
+            if (Test-Path $tmpExtract) { Remove-Item $tmpExtract -Recurse -Force -ErrorAction SilentlyContinue }
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            Invoke-WebRequest -Uri $Release.ZipUrl -OutFile $tmpZip -UseBasicParsing
+            & $setStepState 1 30 "Extracting update archive..."
+            Expand-Archive -Path $tmpZip -DestinationPath $tmpExtract -Force
+            $srcFolder = Get-ChildItem -Path $tmpExtract -Filter "MultiPageOCR.ps1" -Recurse | Select-Object -First 1 | ForEach-Object { $_.Directory.FullName }
+        }
+        if (-not $srcFolder) { throw "Update package was incomplete. Please try again." }
+
+        & $setStepState 2 42 "Copying updated scripts and app resources..."
+        $targetDir = $PSScriptRoot
+        $payloadFiles = @(Get-ChildItem -Path $srcFolder -File -Recurse)
+        $totalFiles = [Math]::Max(1, $payloadFiles.Count)
+        $doneCount = 0
+        foreach ($pf in $payloadFiles) {
+            $relSub = $pf.FullName.Substring($srcFolder.Length).TrimStart('\','/')
+            $dstFile = Join-Path $targetDir $relSub
+            $dstParent = Split-Path -Parent $dstFile
+            if (-not (Test-Path $dstParent)) { New-Item -ItemType Directory -Path $dstParent -Force | Out-Null }
+            if ($pf.Name -ieq "MLPocr.exe") {
+                $curExe = Join-Path $targetDir "MLPocr.exe"
+                $needExeSwap = $true
+                if (Test-Path $curExe) {
+                    try {
+                        $hNew = (Get-FileHash $pf.FullName -Algorithm SHA256).Hash
+                        $hOld = (Get-FileHash $curExe -Algorithm SHA256).Hash
+                        if ($hNew -eq $hOld) { $needExeSwap = $false }
+                    } catch {}
+                }
+                if ($needExeSwap) {
+                    if (-not (Test-Path $pendingExeDir)) { New-Item -ItemType Directory -Path $pendingExeDir -Force | Out-Null }
+                    $pendingExePath = Join-Path $pendingExeDir "MLPocr.exe"
+                    Copy-Item -Path $pf.FullName -Destination $pendingExePath -Force
+                }
+            } else {
+                Copy-Item -Path $pf.FullName -Destination $dstFile -Force
+            }
+            $doneCount++
+            $stepPct = 42 + [Math]::Round(($doneCount / [double]$totalFiles) * 30)
+            & $setStepState 2 $stepPct "Installed $relSub ($doneCount/$totalFiles)..."
+        }
+
+        & $setStepState 3 78 "Refreshing Desktop/Start shortcuts & cleaning old updates..."
+        $updatesRoot = Join-Path $script:ConfigDir "updates"
+        $null = Update-WindowsAppShortcuts -TargetDir $targetDir -Version ([string]$Release.Version)
+        $null = Remove-OldUpdateArtifacts -UpdatesRoot $updatesRoot -CurrentVersion ([string]$Release.Version)
+        foreach ($tmpItem in @($tmpZip, $tmpExtract)) {
+            if (Test-Path $tmpItem) { Remove-Item $tmpItem -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+        if (Test-Path $updatesRoot) { Remove-Item $updatesRoot -Recurse -Force -ErrorAction SilentlyContinue }
+
+        & $setStepState 4 100 "Installed $($Release.Version)! Opening updated MLPocr..."
+        if ($pulseTimer) { $pulseTimer.Stop(); $pulseTimer = $null }
+        if ($ElInstallPulse) { $ElInstallPulse.Opacity = 0.5 }
+        Pump-UI
+        Start-Sleep -Milliseconds 320
+
+        $updLog = Join-Path $script:ConfigDir "updater.log"
+        $updaterScript = New-UpdateInstallScript -SourceDir $targetDir -TargetDir $targetDir -UpdatesRoot "" -TempZip "" -TempDir $(if ($pendingExePath) { $pendingExeDir } else { "" }) -NewVersion ([string]$Release.Version) -WaitProcessId $PID -LogPath $updLog -PendingExePath $pendingExePath -FilesAlreadyCopied
+        $encodedCmd = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($updaterScript))
+
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = "powershell.exe"
+        $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand $encodedCmd"
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+        [void][System.Diagnostics.Process]::Start($psi)
+
+        $script:IsExitRequested = $true
+        $window.Close()
+    } catch {
+        if ($pulseTimer) { try { $pulseTimer.Stop() } catch {} }
+        if ($PanelInstallingOverlay) { $PanelInstallingOverlay.Visibility = [System.Windows.Visibility]::Collapsed }
+        Set-HeaderUpdateState -State "Available" -Label "Update $($Release.Version)"
+        throw
+    }
 }
 
 function Show-WindowsUpdatePushToast {
@@ -2526,6 +2901,7 @@ function Invoke-AppShortcutAction {
     $window.Dispatcher.BeginInvoke([Action]{
         try {
             switch ($ActionId) {
+                "QuickSnap" { Invoke-GlobalQuickSnap }
                 "Snap" { $BtnSnapAdd.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Button]::ClickEvent)) }
                 "Paste" { Invoke-PasteFromClipboard }
                 "RunOcr" { Run-OcrOnQueue }
@@ -2598,6 +2974,7 @@ function Refresh-SettingsSubPageState {
         $window.FindName("LblSetAppVersion").Text = "MLPocr Desktop v$($script:AppVersion) • MIT Open Source • rahool.me"
         $window.FindName("ChkSetPreventSleep").IsChecked = [bool]$script:PreventSleep
         $window.FindName("ChkSetKeepTray").IsChecked = [bool]$script:KeepInTray
+        $window.FindName("ChkSetGlobalHotkey").IsChecked = [bool]$script:GlobalHotkeyEnabled
         $window.FindName("ChkSetAppNotify").IsChecked = [bool]$script:UpdateNotifyEnabled
         $window.FindName("ChkSetAutoUpdate").IsChecked = [bool]$script:AutoUpdateEnabled
         $window.FindName("LblSetUpdStatus").Text = "Status: $($script:UpdateStatusText)"
@@ -2725,6 +3102,7 @@ function Initialize-SettingsSubPage {
 
     $chkSleep = $window.FindName("ChkSetPreventSleep")
     $chkTray  = $window.FindName("ChkSetKeepTray")
+    $chkHot   = $window.FindName("ChkSetGlobalHotkey")
     $chkAppN  = $window.FindName("ChkSetAppNotify")
     $chkAutoU = $window.FindName("ChkSetAutoUpdate")
     $lblUpdSt = $window.FindName("LblSetUpdStatus")
@@ -2732,6 +3110,11 @@ function Initialize-SettingsSubPage {
 
     $chkSleep.Add_Click({ $script:PreventSleep = [bool]$chkSleep.IsChecked; Sync-KeepAwakeState; Save-AppSettings })
     $chkTray.Add_Click({ $script:KeepInTray = [bool]$chkTray.IsChecked; Sync-SystemTrayIcon; Save-AppSettings })
+    $chkHot.Add_Click({
+        $script:GlobalHotkeyEnabled = [bool]$chkHot.IsChecked
+        Sync-GlobalQuickSnapHotkey
+        Save-AppSettings
+    })
     $chkAutoU.Add_Click({ $script:AutoUpdateEnabled = [bool]$chkAutoU.IsChecked; Save-AppSettings })
 
     $window.FindName("BtnSetCheckUpd").Add_Click({
@@ -2760,6 +3143,7 @@ function Initialize-SettingsSubPage {
     # --- Tab 4: Shortcuts ---
     $pnlRows = $window.FindName("PanelShortcutRows")
     $shortcutList = @(
+        @{ Id="QuickSnap";    Key="Ctrl + Shift + O"; Title="Global Quick-Snap & Copy";   Desc="Works anywhere on Windows — crop, OCR & copy silently" },
         @{ Id="Snap";         Key="Ctrl + Shift + S"; Title="Snap Screen Area (3s)";      Desc="Capture a single screen shot into queue" },
         @{ Id="Paste";        Key="Ctrl + V";         Title="Paste Clipboard Image";      Desc="Import screenshot(s) from Windows clipboard" },
         @{ Id="RunOcr";       Key="Ctrl + Enter";     Title="Run OCR Queue & Copy";       Desc="Extract text from queued items & copy" },
@@ -2978,7 +3362,7 @@ $window.Add_ContentRendered({
         Save-AppSettings
         $window.Dispatcher.BeginInvoke([Action]{
             try {
-                if ([System.Windows.MessageBox]::Show($window, "MLPocr upgraded to v$($script:AppVersion)!`n`n• In-Window Settings Sub-Page (no separate full window)`n• Dedicated 'Appearance' Category (Theme, Font Size, Guides, Always on Top)`n• Background Header Auto-Updater + Old Update Auto-Cleanup`n`nOpen 'What's New' now?", "Welcome to MLPocr v$($script:AppVersion)", "YesNo", "Information") -eq "Yes") {
+                if ([System.Windows.MessageBox]::Show($window, "MLPocr upgraded to v$($script:AppVersion)!`n`n• In-Window Animated Installing View (Taskbar icon stays active)`n• Regional Language Switcher & 1-Click OCR + Translate`n• Global Quick-Snap Hotkey (Ctrl+Shift+O) from anywhere on Windows`n`nOpen 'What's New' now?", "Welcome to MLPocr v$($script:AppVersion)", "YesNo", "Information") -eq "Yes") {
                     Show-WhatsNewDialog
                 }
             } catch {}
@@ -3049,6 +3433,7 @@ $window.Add_Closing({
 })
 
 $window.Add_Closed({
+    Unregister-GlobalQuickSnapHotkey
     Set-PreventSleepState -Enabled $false
     if ($script:TrayIcon) {
         try {

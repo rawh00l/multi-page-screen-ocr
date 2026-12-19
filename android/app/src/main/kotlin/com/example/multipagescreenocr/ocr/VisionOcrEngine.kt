@@ -38,12 +38,18 @@ object VisionOcrEngine {
   private const val OCR_PROMPT_MARKDOWN =
     "Transcribe EVERY line, heading, list, table, code snippet, and equation in this image completely from top to bottom as clean Notion/Obsidian-ready Markdown. Use # / ## headings for titles and section headers, - or 1. for bullet/numbered lists, fenced ``` code blocks for code, | Column 1 | Column 2 | GitHub-Flavored Markdown tables for any tables, and standard \$...\$ inline / \$\$...\$\$ display LaTeX for mathematical equations and matrices. Preserve original script/language (English, Hindi, Tamil, etc.) verbatim. Output ONLY the Markdown note itself with no conversational preamble and no outer ```markdown wrapper."
 
-  fun buildOcrPrompt(mathFormat: MathFormat = MathFormat.UNICODE): String {
-    return when (mathFormat) {
+  fun buildOcrPrompt(mathFormat: MathFormat = MathFormat.UNICODE, translateTo: String = "Off"): String {
+    val base = when (mathFormat) {
       MathFormat.LATEX -> OCR_PROMPT_LATEX
       MathFormat.TABLE -> OCR_PROMPT_TABLE
       MathFormat.MARKDOWN -> OCR_PROMPT_MARKDOWN
       MathFormat.UNICODE -> OCR_PROMPT_UNICODE
+    }
+    val cleanTrans = translateTo.trim()
+    return if (cleanTrans.isNotEmpty() && !cleanTrans.equals("Off", ignoreCase = true)) {
+      "$base After reading, TRANSLATE the entire extracted text naturally and accurately into $cleanTrans, keeping headings, bullet points, tables, and equations intact. Output ONLY the $cleanTrans translation."
+    } else {
+      base
     }
   }
 
@@ -270,10 +276,11 @@ object VisionOcrEngine {
     apiKey: String,
     customEndpoint: String,
     customModel: String,
-    mathFormat: MathFormat = MathFormat.UNICODE
+    mathFormat: MathFormat = MathFormat.UNICODE,
+    translateTo: String = "Off"
   ): String = withContext(Dispatchers.IO) {
     val b64 = bitmapToJpegBase64(bitmap)
-    val prompt = buildOcrPrompt(mathFormat)
+    val prompt = buildOcrPrompt(mathFormat, translateTo)
     when (provider) {
       VisionProvider.GEMINI -> {
         val key = apiKey.trim()

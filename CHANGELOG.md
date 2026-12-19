@@ -2,6 +2,19 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.9.0] - 2026-12-19
+### Added & Improved (Dec 17–19 Bundle: Days 4, 5 & 6 + PC In-Window Installing UX)
+- **In-Window Animated Installing View (`MultiPageOCR.ps1`, `ocr-core.ps1`):**
+  - Clicking **Install** in the header now switches the open MLPocr window cleanly into a centered **`PanelInstallingOverlay`** animated Installing view (pulsing MLPocr emblem, live progress bar, and 4-step live checklist) instead of hiding/closing the window prematurely — keeping the **Taskbar icon 100% visible with zero blackout** while copying updated scripts, refreshing Desktop/Start shortcuts, cleaning old update caches, and reloading seamlessly.
+- **Day 4 — 1-Click OCR + Translate & Regional Language Switcher (Web, Windows & Android):**
+  - **Web (`rahool.me`):** Added **`Language`** selector (`Auto`, English, Hindi, Tamil, Bengali, Telugu, Marathi, Arabic, Chinese, Japanese, Spanish, French, German) with dynamic `Tesseract.js` worker switching, **`Translate`** target language selector for single-pass AI Vision OCR + translation, and **`Translate Output`** button backed by `/api/ocr` (`mode: "translate"`).
+  - **Windows (`MultiPageOCR.ps1`, `ocr-core.ps1`, `vision-ocr.ps1`):** Added dynamic installed Windows OCR language picker (`Get-AvailableWindowsOcrLanguages`) + AI script hint & `Translate` selector.
+  - **Android (`v1.9.0`):** Added **`Translate`** selector chip row (`Original`, English, Hindi, Tamil, Bengali, Spanish, French, Japanese) wired into `VisionOcrEngine`.
+- **Day 5 — Global Quick-Snap Hotkey (`Ctrl+Shift+O`) & Tray Quick-Snap (Windows):**
+  - Added global Win32 `RegisterHotKey` (`Ctrl+Shift+O`) listener (`Sync-GlobalQuickSnapHotkey`) working from anywhere on Windows even when minimized to the System Tray, plus **`Quick-Snap & Copy (Ctrl+Shift+O)`** inside the System Tray menu and Settings -> Shortcuts / Application toggle (`ChkSetGlobalHotkey`).
+- **Day 6 — `MLPocr Web Clipper` Chrome & Edge Browser Extension (MV3):**
+  - Added `extensions/mlpocr-web-clipper/` (Manifest V3 extension with drag-cropper overlay, `OffscreenCanvas` exact cropper, full visible tab capture, format & translation prefs, and direct handoff to `https://rahool.me` via `content-bridge.js`) and `/api/download?asset=ext` download target (`MLPocr-Web-Clipper-Extension.zip`).
+
 ## [1.8.6] - 2026-12-16
 ### Added & Improved
 - **Web (`rahool.me`) — Day 3 Feature: Searchable PDF ("Sandwich PDF") Maker (`/searchable-pdf`):**

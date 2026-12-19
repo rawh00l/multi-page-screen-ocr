@@ -163,11 +163,48 @@
     return elChkMathLatex && elChkMathLatex.checked ? "latex" : "unicode";
   }
 
-  function getOcrPrompt(mathFormat) {
-    if (mathFormat === "latex") return OCR_PROMPT_LATEX;
-    if (mathFormat === "table") return OCR_PROMPT_TABLE;
-    if (mathFormat === "markdown") return OCR_PROMPT_MARKDOWN;
-    return OCR_PROMPT_UNICODE;
+  const TESSERACT_LANG_LABELS = {
+    Auto: "Auto",
+    eng: "English",
+    hin: "Hindi",
+    tam: "Tamil",
+    ben: "Bengali",
+    tel: "Telugu",
+    mar: "Marathi",
+    ara: "Arabic",
+    chi_sim: "Chinese",
+    jpn: "Japanese",
+    spa: "Spanish",
+    fra: "French",
+    deu: "German",
+  };
+
+  function getSelectedOcrLangCode() {
+    const raw = (elSelOcrLang?.value || "Auto").trim();
+    return raw || "Auto";
+  }
+
+  function getSelectedTranslateTo() {
+    const raw = (elSelTranslateTo?.value || "Off").trim();
+    return raw || "Off";
+  }
+
+  function getOcrPrompt(mathFormat, sourceLang = getSelectedOcrLangCode(), translateTo = getSelectedTranslateTo()) {
+    let base = OCR_PROMPT_UNICODE;
+    if (mathFormat === "latex") base = OCR_PROMPT_LATEX;
+    else if (mathFormat === "table") base = OCR_PROMPT_TABLE;
+    else if (mathFormat === "markdown") base = OCR_PROMPT_MARKDOWN;
+
+    const langLabel = TESSERACT_LANG_LABELS[sourceLang] || sourceLang;
+    const srcHint =
+      sourceLang && sourceLang !== "Auto"
+        ? ` The primary script/language in the image is ${langLabel} — recognize its characters accurately.`
+        : "";
+    const transHint =
+      translateTo && translateTo !== "Off"
+        ? ` After reading, TRANSLATE the entire extracted text naturally and accurately into ${translateTo}, preserving headings, lists, tables, and mathematical symbols cleanly. Output ONLY the ${translateTo} translation.`
+        : "";
+    return base + srcHint + transHint;
   }
 
   function normalizeMathGlitches(text) {
@@ -214,6 +251,7 @@
   let tabScopedGeminiKey = "";
   let tabCachedModels = [];
   let tesseractWorker = null;
+  let tesseractWorkerLang = "";
   let isEditingSavedKey = false;
 
   const state = {
@@ -263,6 +301,9 @@
   const elChkMathLatex = document.getElementById("chkMathLatex");
   const elChkTableMode = document.getElementById("chkTableMode");
   const elFormatBtns = Array.from(document.querySelectorAll("[data-format]"));
+  const elSelOcrLang = document.getElementById("selOcrLang");
+  const elSelTranslateTo = document.getElementById("selTranslateTo");
+  const elBtnTranslateOut = document.getElementById("btnTranslateOutput");
   const elBtnToggleOptions = document.getElementById("btnToggleOptions");
   const elAdvOptionsRow = document.getElementById("advancedOptionsRow");
 
@@ -1061,9 +1102,17 @@
     if (!window.Tesseract) {
       throw new Error("Offline print OCR library is still loading. Check internet once and retry.");
     }
-    if (!tesseractWorker) {
-      setProgress(true, 15, "Loading offline OCR engine (first time only)...");
-      tesseractWorker = await window.Tesseract.createWorker("eng");
+    const rawLang = getSelectedOcrLangCode();
+    const tessLang = rawLang === "Auto" ? "eng" : rawLang;
+    if (!tesseractWorker || tesseractWorkerLang !== tessLang) {
+      if (tesseractWorker) {
+        try { await tesseractWorker.terminate(); } catch {}
+        tesseractWorker = null;
+      }
+      const langTitle = TESSERACT_LANG_LABELS[tessLang] || tessLang;
+      setProgress(true, 15, `Loading offline ${langTitle} OCR pack...`);
+      tesseractWorker = await window.Tesseract.createWorker(tessLang);
+      tesseractWorkerLang = tessLang;
     }
     const prep = await preprocessCanvas(dataUrl, {
       boostInk: elChkBoostInk.checked,
@@ -1131,10 +1180,12 @@ function extractGeminiTextLocal(data) {
 
     const base64 = jpegDataUrl.replace(/^data:[^;]+;base64,/, "");
     const mathFormat = getSelectedMathFormat();
+    const sourceLang = TESSERACT_LANG_LABELS[getSelectedOcrLangCode()] || getSelectedOcrLangCode();
+    const translateTo = getSelectedTranslateTo();
     const contents = [
       {
         parts: [
-          { text: getOcrPrompt(mathFormat) },
+          { text: getOcrPrompt(mathFormat, sourceLang, translateTo) },
           { inline_data: { mime_type: "image/jpeg", data: base64 } },
         ],
       },
@@ -1214,6 +1265,8 @@ function extractGeminiTextLocal(data) {
     const base64 = jpegDataUrl.replace(/^data:[^;]+;base64,/, "");
     const acctUser = window.MlpAuth?.getState?.()?.user;
     const mathFormat = getSelectedMathFormat();
+    const sourceLang = TESSERACT_LANG_LABELS[getSelectedOcrLangCode()] || getSelectedOcrLangCode();
+    const translateTo = getSelectedTranslateTo();
     const resp = await fetch("/api/ocr", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1221,6 +1274,8 @@ function extractGeminiTextLocal(data) {
         imageBase64: base64,
         mimeType: "image/jpeg",
         mathFormat,
+        sourceLang,
+        translateTo,
         useSavedAccountKey: Boolean(acctUser?.hasSavedKey),
       }),
     });
@@ -1311,6 +1366,10 @@ function extractGeminiTextLocal(data) {
       return;
     }
 
+    const wantsTranslate = getSelectedTranslateTo() !== "Off";
+    if (state.engine === "standard" && wantsTranslate) {
+      setEngine("vision", { confirmedCloudUpload: true });
+    }
     state.lastSnapshots = state.queue.map((q) => ({ name: q.name, dataUrl: q.dataUrl }));
     state.compareIdx = 0;
     updateCompareView();
@@ -1695,6 +1754,84 @@ function extractGeminiTextLocal(data) {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  });
+
+  if (elBtnTranslateOut) {
+    elBtnTranslateOut.addEventListener("click", async () => {
+      const txt = (elOutput.value || "").trim();
+      if (!txt) return;
+      const target = getSelectedTranslateTo();
+      if (!target || target === "Off") {
+        showFriendlyAlert("Pick a target language in the Translate dropdown first (e.g. English, Hindi, Tamil).", "warn");
+        return;
+      }
+      const origTxt = elBtnTranslateOut.textContent;
+      elBtnTranslateOut.disabled = true;
+      elBtnTranslateOut.textContent = "Translating...";
+      try {
+        const acctUser = window.MlpAuth?.getState?.()?.user;
+        if (tabScopedGeminiKey) {
+          const model = (tabCachedModels[0] || "gemini-flash-lite-latest");
+          const resp = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(tabScopedGeminiKey)}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: `Translate the following text into ${target}, keeping formatting, lists, tables, and equations intact:\n\n${txt}` }] }],
+                generationConfig: { temperature: 0.1, maxOutputTokens: 8192 },
+              }),
+            }
+          );
+          if (!resp.ok) throw new Error(`Translation failed (${resp.status}).`);
+          const j = await resp.json();
+          const out = extractGeminiTextLocal(j);
+          if (out) { elOutput.value = out; updateOutputStats(); }
+        } else {
+          const resp = await fetch("/api/ocr", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              mode: "translate",
+              textToTranslate: txt,
+              translateTo: target,
+              useSavedAccountKey: Boolean(acctUser?.hasSavedKey),
+            }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) throw new Error(data.error || `Translation failed (${resp.status}).`);
+          if (data.text) { elOutput.value = String(data.text).trim(); updateOutputStats(); }
+        }
+      } catch (err) {
+        showFriendlyAlert(err?.message || "Could not translate extracted text.", "error");
+      } finally {
+        elBtnTranslateOut.disabled = false;
+        elBtnTranslateOut.textContent = origTxt;
+      }
+    });
+  }
+
+  // Receive clipped captures from MLPocr Web Clipper (Chrome/Edge Extension)
+  window.addEventListener("message", (ev) => {
+    if (ev.origin !== window.location.origin) return;
+    if (!ev.data || ev.data.type !== "MLPOCR_CLIP_IMAGE" || !ev.data.clip?.dataUrl) return;
+    const clip = ev.data.clip;
+    if (state.queue.length >= 50) return;
+    const img = new Image();
+    img.onload = () => {
+      state.queue.push({
+        id: clip.id || `clip-${Date.now()}`,
+        name: clip.name || `web-clip-${state.queue.length + 1}.png`,
+        dataUrl: clip.dataUrl,
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+      });
+      if (clip.format) setOutputFormat(clip.format);
+      if (clip.translateTo && elSelTranslateTo) elSelTranslateTo.value = clip.translateTo;
+      updateQueueUi();
+      showFriendlyAlert(`Received "${clip.name || "Web Clip"}" from MLPocr Web Clipper! Click Extract & Copy Text.`, "info");
+    };
+    img.src = clip.dataUrl;
   });
 
   window.addEventListener("mlp:auth-changed", (e) => {

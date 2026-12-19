@@ -128,17 +128,28 @@ function Get-GeminiResponseText {
 }
 
 function Get-VisionOcrPrompt {
-    param([string]$MathFormat = "unicode")
+    param(
+        [string]$MathFormat = "unicode",
+        [string]$SourceLanguage = "Auto",
+        [string]$TranslateTo = "Off"
+    )
+    $langHint = if (-not [string]::IsNullOrWhiteSpace($SourceLanguage) -and $SourceLanguage -ne "Auto") {
+        " The primary language/script in the image is $SourceLanguage — recognize its characters accurately."
+    } else { "" }
+    $transHint = if (-not [string]::IsNullOrWhiteSpace($TranslateTo) -and $TranslateTo -ne "Off") {
+        " After reading, TRANSLATE the entire extracted text naturally and accurately into $TranslateTo, preserving headings, bullet points, table columns, and math symbols/equations cleanly. Output ONLY the $TranslateTo translation."
+    } else { "" }
+
     if ($MathFormat -eq "latex") {
-        return 'Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim, preserving line breaks and MCQ options cleanly. Format ALL mathematical expressions, powers, fractions, roots, integrals, and matrices using clean standard LaTeX ($...$ inline and $$...$$ for display equations/matrices with \begin{bmatrix}...\end{bmatrix}, \frac{...}{...}, \pm, etc.) so it can be pasted directly into Microsoft Word, Notion, or Overleaf. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.'
+        return ('Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim, preserving line breaks and MCQ options cleanly. Format ALL mathematical expressions, powers, fractions, roots, integrals, and matrices using clean standard LaTeX ($...$ inline and $$...$$ for display equations/matrices with \begin{bmatrix}...\end{bmatrix}, \frac{...}{...}, \pm, etc.) so it can be pasted directly into Microsoft Word, Notion, or Overleaf. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.' + $langHint + $transHint)
     }
     if ($MathFormat -eq "table") {
-        return 'Transcribe EVERY line, heading, and table in this image completely from top to bottom. Represent EVERY table, marksheet, schedule, invoice, or multi-column grid as clean GitHub-Flavored Markdown tables using | Column 1 | Column 2 | rows with a | --- | --- | separator line and one row per line. Preserve empty cells as | | cleanly and keep original Unicode text (English, Hindi, Tamil, currency/math symbols). Output ONLY the transcribed text and Markdown tables with no commentary or markdown code fences.'
+        return ('Transcribe EVERY line, heading, and table in this image completely from top to bottom. Represent EVERY table, marksheet, schedule, invoice, or multi-column grid as clean GitHub-Flavored Markdown tables using | Column 1 | Column 2 | rows with a | --- | --- | separator line and one row per line. Preserve empty cells as | | cleanly and keep original Unicode text (English, Hindi, Tamil, currency/math symbols). Output ONLY the transcribed text and Markdown tables with no commentary or markdown code fences.' + $langHint + $transHint)
     }
     if ($MathFormat -eq "markdown") {
-        return 'Transcribe EVERY line, heading, list, table, code snippet, and equation in this image completely from top to bottom as clean Notion/Obsidian-ready Markdown. Use # / ## headings for titles and section headers, - or 1. for bullet/numbered lists, fenced ``` code blocks for code, | Column 1 | Column 2 | GitHub-Flavored Markdown tables for any tables, and standard $...$ inline / $$...$$ display LaTeX for mathematical equations and matrices. Preserve original script/language (English, Hindi, Tamil, etc.) verbatim. Output ONLY the Markdown note itself with no conversational preamble and no outer ```markdown wrapper.'
+        return ('Transcribe EVERY line, heading, list, table, code snippet, and equation in this image completely from top to bottom as clean Notion/Obsidian-ready Markdown. Use # / ## headings for titles and section headers, - or 1. for bullet/numbered lists, fenced ``` code blocks for code, | Column 1 | Column 2 | GitHub-Flavored Markdown tables for any tables, and standard $...$ inline / $$...$$ display LaTeX for mathematical equations and matrices. Preserve original script/language (English, Hindi, Tamil, etc.) verbatim unless translating. Output ONLY the Markdown note itself with no conversational preamble and no outer ```markdown wrapper.' + $langHint + $transHint)
     }
-    return 'Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. NEVER use LaTeX syntax, $ dollar signs, \begin{bmatrix}, \frac, or backslash commands — output ONLY pure plain Unicode text (e.g., write x², -36, |A|, ±, √, ∫, ∑, ≤, ≥, ≠, ÷, ×). For matrices and determinants, draw aligned multi-line Unicode box brackets (⎡ ... ⎤ / ⎢ ... ⎥ / ⎣ ... ⎦, or | ... | for determinants) with each row on its own line. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.'
+    return ('Transcribe EVERY line, heading, numbered item, branch, and handwritten label in this image completely from top to bottom. Include cursive and handwritten notes verbatim. Preserve line breaks and list numbers. NEVER use LaTeX syntax, $ dollar signs, \begin{bmatrix}, \frac, or backslash commands — output ONLY pure plain Unicode text (e.g., write x², -36, |A|, ±, √, ∫, ∑, ≤, ≥, ≠, ÷, ×). For matrices and determinants, draw aligned multi-line Unicode box brackets (⎡ ... ⎤ / ⎢ ... ⎥ / ⎣ ... ⎦, or | ... | for determinants) with each row on its own line. Do not stop early, summarize, or omit lines. Output ONLY the transcribed text with no commentary or markdown code fences.' + $langHint + $transHint)
 }
 
 function Convert-LatexMathToUnicode {
@@ -254,7 +265,9 @@ function Invoke-VisionOcrOnBitmap {
         [string]$ApiKey = "",
         [string]$CustomEndpoint = "http://localhost:11434/v1/chat/completions",
         [string]$CustomModel = "llama3.2-vision",
-        [string]$MathFormat = "unicode"
+        [string]$MathFormat = "unicode",
+        [string]$SourceLanguage = "Auto",
+        [string]$TranslateTo = "Off"
     )
     $w = $Bitmap.Width
     $h = $Bitmap.Height
@@ -285,7 +298,7 @@ function Invoke-VisionOcrOnBitmap {
     }
 
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $prompt = Get-VisionOcrPrompt -MathFormat $MathFormat
+    $prompt = Get-VisionOcrPrompt -MathFormat $MathFormat -SourceLanguage $SourceLanguage -TranslateTo $TranslateTo
 
     if ($Provider -eq "Gemini") {
         if ([string]::IsNullOrWhiteSpace($ApiKey)) {

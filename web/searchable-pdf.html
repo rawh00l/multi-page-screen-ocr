@@ -19,7 +19,7 @@
   <meta property="og:url" content="https://rahool.me/searchable-pdf" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.8.1h" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.9.0" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -158,6 +158,42 @@
                 </div>
                 <button id="btnToggleOptions" type="button" class="btn btn-sm btn-quiet" aria-expanded="false">Options ▾</button>
               </div>
+
+              <div class="lang-bar">
+                <label class="lang-field">
+                  <span>Language:</span>
+                  <select id="selOcrLang" class="select-sm" aria-label="OCR Language">
+                    <option value="Auto">Auto (English)</option>
+                    <option value="eng">English (eng)</option>
+                    <option value="hin">Hindi / Devanagari</option>
+                    <option value="tam">Tamil</option>
+                    <option value="ben">Bengali</option>
+                    <option value="tel">Telugu</option>
+                    <option value="mar">Marathi</option>
+                    <option value="ara">Arabic</option>
+                    <option value="chi_sim">Chinese (Simp.)</option>
+                    <option value="jpn">Japanese</option>
+                    <option value="spa">Spanish</option>
+                    <option value="fra">French</option>
+                    <option value="deu">German</option>
+                  </select>
+                </label>
+                <label class="lang-field">
+                  <span>Translate:</span>
+                  <select id="selTranslateTo" class="select-sm" aria-label="Translate OCR output to">
+                    <option value="Off">Off (Original)</option>
+                    <option value="English">English</option>
+                    <option value="Hindi">Hindi</option>
+                    <option value="Tamil">Tamil</option>
+                    <option value="Bengali">Bengali</option>
+                    <option value="Spanish">Spanish</option>
+                    <option value="French">French</option>
+                    <option value="German">German</option>
+                    <option value="Japanese">Japanese</option>
+                    <option value="Arabic">Arabic</option>
+                  </select>
+                </label>
+              </div>
               <div id="advancedOptionsRow" class="checkbox-group options-drawer" style="display: none;">
                 <label><input id="chkBoostInk" type="checkbox" checked /> Boost faded ink</label>
                 <label><input id="chkUpscale" type="checkbox" checked /> 2x Upscale (Print)</label>
@@ -201,6 +237,7 @@
                   <button id="btnDownloadCsv" type="button" class="btn btn-sm">Save .csv</button>
                   <button id="btnDownloadMd" type="button" class="btn btn-sm">Save .md</button>
                   <button id="btnDownloadTxt" type="button" class="btn btn-sm">Save .txt</button>
+                  <button id="btnTranslateOutput" type="button" class="btn btn-sm">Translate Output</button>
                   <button id="btnCleanText" type="button" class="btn btn-sm btn-quiet">Clean</button>
                   <button id="btnClearOutput" type="button" class="btn btn-sm btn-danger-outline">Clear</button>
                 </div>
@@ -257,7 +294,7 @@
   <script defer>window.addEventListener("DOMContentLoaded",function(){if(window.pdfjsLib)window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";});</script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" defer></script>
-  <script src="/assets/js/site.js?v=1.8.6" defer></script>
-  <script src="/assets/js/ocr-web.js?v=1.8.6" defer></script>
+  <script src="/assets/js/site.js?v=1.9.0" defer></script>
+  <script src="/assets/js/ocr-web.js?v=1.9.0" defer></script>
 </body>
 </html>

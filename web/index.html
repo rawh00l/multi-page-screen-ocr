@@ -31,7 +31,7 @@
   <meta name="twitter:title" content="MLPocr — Free Image, PDF &amp; Handwriting OCR" />
   <meta name="twitter:description" content="Unlimited offline browser PDF/image OCR + free daily AI Handwriting Vision + Windows &amp; Android apps." />
   <meta name="twitter:image" content="https://rahool.me/assets/img/hero-ocr.jpg" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.8.1h" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.9.0" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -44,7 +44,7 @@
           "image": "https://rahool.me/assets/img/hero-ocr.jpg",
           "applicationCategory": "UtilitiesApplication",
           "operatingSystem": "Web, Windows 10, Windows 11, Android 8.0+",
-          "softwareVersion": "1.8.6",
+          "softwareVersion": "1.9.0",
           "downloadUrl": "https://github.com/rawh00l/multi-page-screen-ocr/releases/latest",
           "isAccessibleForFree": true,
           "featureList": [
@@ -73,7 +73,9 @@
           },
           "sameAs": [
             "https://github.com/rawh00l/multi-page-screen-ocr",
-            "https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.8.6"
+            "1-Click OCR + Translate and regional script switcher (Hindi, Tamil, Bengali, Arabic, Japanese, English)",
+            "Chrome & Edge Web Clipper extension + Windows Global Quick-Snap hotkey (Ctrl+Shift+O)",
+            "https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.9.0"
           ],
           "offers": {
             "@type": "Offer",
@@ -166,7 +168,7 @@
           decoding="async"
         />
         <a href="#downloads" class="hero-frame-pill">
-          MLPocr v1.8.6 for Windows &amp; Android is live &nbsp;›
+          MLPocr v1.9.0 — Apps, Web Clipper &amp; OCR+Translate live &nbsp;›
         </a>
       </div>
 
@@ -220,8 +222,8 @@
 
           <div class="window-meta">
             <span id="quotaBadge" class="badge badge-brand">Free Daily Quota / Tab Key</span>
-            <button id="btnWhatsNewWeb" type="button" class="btn btn-sm btn-quiet" title="View What's New in v1.8.6 &amp; Keyboard Shortcuts">
-              What's New v1.8.6 • Shortcuts
+            <button id="btnWhatsNewWeb" type="button" class="btn btn-sm btn-quiet" title="View What's New in v1.9.0 &amp; Keyboard Shortcuts">
+              What's New v1.9.0 • Shortcuts
             </button>
             <button id="btnToggleByokDrawer" type="button" class="btn btn-sm btn-quiet" style="display: none;">
               Use your own Gemini key
@@ -232,16 +234,16 @@
         <div class="window-body">
           <div id="whatsNewDrawer" class="whats-new-panel" aria-label="What's New and Shortcuts">
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap;">
-              <strong>✨ What's New in MLPocr v1.8.6 + Quick Shortcuts</strong>
+              <strong>✨ What's New in MLPocr v1.9.0 (Dec 17–19 Bundle) + Quick Shortcuts</strong>
               <div style="display: flex; gap: 10px; align-items: center;">
                 <a href="/guide" style="font-size: 0.8rem;">Full Step-by-Step Guide ↗</a>
-                <a href="https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md" target="_blank" rel="noopener" style="font-size: 0.8rem;">Release History (v1.0.0–v1.8.6) ↗</a>
+                <a href="https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md" target="_blank" rel="noopener" style="font-size: 0.8rem;">Release History (v1.0.0–v1.9.0) ↗</a>
               </div>
             </div>
             <ul style="margin: 0 0 8px 18px; padding: 0; color: var(--text-secondary);">
-              <li><strong>New Day 3 Feature — Searchable PDF Maker:</strong> Turn any scanned PDF or batch of photos into a selectable, <code>Ctrl+F</code> searchable PDF cleanly in browser memory via <strong>Save Searchable .pdf</strong> (<a href="/searchable-pdf">/searchable-pdf</a>).</li>
-              <li><strong>Desktop &amp; Android v1.8.6 Settings Sub-Page:</strong> Fixed subtle height on Windows Settings overlay so tabs never jump when switching categories, plus matching 5-category <strong>Settings</strong> (General, Appearance, Application, Shortcuts, Notifications) with Keep Screen Awake &amp; completion chime on Android.</li>
-              <li><strong>Markdown (.md) &amp; Table (Excel / CSV):</strong> Format notes cleanly for Notion/Obsidian (<strong>Save .md</strong>), export tables via <strong>Copy for Excel</strong> / <strong>Save .csv</strong>, or sign in optionally to sync your Gemini key. Shortcuts: <span class="kbd-cap">Ctrl+V</span> Paste · <span class="kbd-cap">Ctrl+Enter</span> Extract · <span class="kbd-cap">Esc</span> Close.</li>
+              <li><strong>1-Click OCR + Translate &amp; Regional Language Switcher:</strong> Switch printed OCR &amp; AI script (Hindi, Tamil, Bengali, Telugu, Marathi, Arabic, Japanese, Chinese, English) and translate in a single pass or click <strong>Translate Output</strong>.</li>
+              <li><strong>Windows Global Quick-Snap (<code>Ctrl+Shift+O</code>) &amp; Animated Updater:</strong> Crop &amp; auto-copy from anywhere on Windows (even from System Tray), plus an in-window animated Installing view that keeps your Taskbar icon visible cleanly.</li>
+              <li><strong>MLPocr Web Clipper (Chrome / Edge MV3) &amp; Searchable PDF:</strong> Drag-crop any YouTube frame or slide straight into <code>rahool.me</code>, or save <code>Ctrl+F</code> searchable PDFs via <a href="/searchable-pdf">Save Searchable .pdf</a>. Shortcuts: <span class="kbd-cap">Ctrl+V</span> Paste · <span class="kbd-cap">Ctrl+Enter</span> Extract · <span class="kbd-cap">Esc</span> Close.</li>
             </ul>
           </div>
 
@@ -309,6 +311,42 @@
                 <button id="btnToggleOptions" type="button" class="btn btn-sm btn-quiet" aria-expanded="false">Options ▾</button>
               </div>
 
+              <div class="lang-bar">
+                <label class="lang-field">
+                  <span>Language:</span>
+                  <select id="selOcrLang" class="select-sm" aria-label="OCR Language">
+                    <option value="Auto">Auto (English)</option>
+                    <option value="eng">English (eng)</option>
+                    <option value="hin">Hindi / Devanagari</option>
+                    <option value="tam">Tamil</option>
+                    <option value="ben">Bengali</option>
+                    <option value="tel">Telugu</option>
+                    <option value="mar">Marathi</option>
+                    <option value="ara">Arabic</option>
+                    <option value="chi_sim">Chinese (Simp.)</option>
+                    <option value="jpn">Japanese</option>
+                    <option value="spa">Spanish</option>
+                    <option value="fra">French</option>
+                    <option value="deu">German</option>
+                  </select>
+                </label>
+                <label class="lang-field">
+                  <span>Translate:</span>
+                  <select id="selTranslateTo" class="select-sm" aria-label="Translate OCR output to">
+                    <option value="Off">Off (Original)</option>
+                    <option value="English">English</option>
+                    <option value="Hindi">Hindi</option>
+                    <option value="Tamil">Tamil</option>
+                    <option value="Bengali">Bengali</option>
+                    <option value="Spanish">Spanish</option>
+                    <option value="French">French</option>
+                    <option value="German">German</option>
+                    <option value="Japanese">Japanese</option>
+                    <option value="Arabic">Arabic</option>
+                  </select>
+                </label>
+              </div>
+
               <div id="advancedOptionsRow" class="checkbox-group options-drawer" style="display: none;">
                 <label><input id="chkBoostInk" type="checkbox" checked /> Boost faded ink</label>
                 <label><input id="chkUpscale" type="checkbox" checked /> 2x Upscale (Print)</label>
@@ -368,6 +406,7 @@
                   <button id="btnDownloadMd" type="button" class="btn btn-sm">Save .md</button>
                   <button id="btnDownloadPdf" type="button" class="btn btn-sm">Save Searchable .pdf</button>
                   <button id="btnDownloadTxt" type="button" class="btn btn-sm">Save .txt</button>
+                  <button id="btnTranslateOutput" type="button" class="btn btn-sm">Translate Output</button>
                   <button id="btnCleanText" type="button" class="btn btn-sm btn-quiet">Clean</button>
                   <button id="btnClearOutput" type="button" class="btn btn-sm btn-danger-outline">Clear</button>
                 </div>
@@ -398,28 +437,28 @@
         <div>
           <h2 class="section-display" style="color: #ffffff;">POWERFUL CHOICES</h2>
           <p class="section-sub" style="color: rgba(255,255,255,0.78);">
-            Go beyond the browser with native MLPocr v1.8.6 utilities built for automated multi-page capture, single-file <code>MLPocr-Setup.exe</code> install, fixed-size 5-category Settings, Markdown &amp; CSV exports, and offline privacy.
+            Go beyond the browser with MLPocr v1.9.0 native apps &amp; Chrome/Edge Web Clipper: Global <code>Ctrl+Shift+O</code> Quick-Snap, OCR + Translate, in-window animated updates, Searchable PDF, Markdown &amp; CSV.
           </p>
         </div>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
           <a href="https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md" target="_blank" rel="noopener" class="btn" style="color:#fff; border-color: rgba(255,255,255,0.28);">
-            Release History (v1.0.0–v1.8.6) ↗
+            Release History (v1.0.0–v1.9.0) ↗
           </a>
           <a href="/api/download?asset=release" data-download-asset="release" class="btn" style="color:#fff; border-color: rgba(255,255,255,0.28);">
-            View v1.8.6 Release ↗
+            View v1.9.0 Release ↗
           </a>
         </div>
       </div>
 
       <div id="recommendedDownload" class="download-highlight">
         <div>
-          <strong data-rec-title>Recommended for Your Device — MLPocr v1.8.6</strong>
+          <strong data-rec-title>Recommended for Your Device — MLPocr v1.9.0</strong>
           <div data-rec-sub style="font-size: 0.86rem; color: rgba(255,255,255,0.74); margin-top: 3px;">
-            Capture scrolling slides automatically on Windows or float a crop bubble over any reader app on Android. Free optional sign-in or 1-click Guest download.
+            Capture scrolling slides automatically on Windows, press Ctrl+Shift+O anywhere, or snip Chrome/Edge tabs with Web Clipper. Free optional sign-in or 1-click Guest download.
           </div>
         </div>
         <a data-rec-link href="/api/download?asset=win" data-download-asset="win" class="btn btn-primary">
-          Download v1.8.6
+          Download v1.9.0
         </a>
       </div>
 
@@ -481,6 +520,24 @@
             <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
               <a class="btn btn-sm" style="color:#fff;" href="/api/download?asset=armv7" data-download-asset="armv7">ARMv7 APK</a>
               <a class="btn btn-sm" style="color:#fff;" href="/api/download?asset=x86_64" data-download-asset="x86_64">x86_64 APK</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <div>
+            <h3>Chrome &amp; Edge Web Clipper</h3>
+            <p>Lightweight Manifest V3 browser extension for instant 1-drag cropping over YouTube videos, canvas slides &amp; web PDFs.</p>
+            <ul class="glass-features">
+              <li><strong>Drag Crop Box:</strong> Select any frame or diagram right inside your active browser tab.</li>
+              <li><strong>Instant Handoff:</strong> Sends cropped PNGs straight into <code>rahool.me</code> OCR &amp; Translate queue automatically.</li>
+              <li><strong>Zero Tracking:</strong> Uses minimal <code>activeTab</code> permission only when you click Snip.</li>
+            </ul>
+          </div>
+          <div>
+            <div class="glass-spec">MV3 Extension ZIP • Chrome, Edge, Brave</div>
+            <div style="margin-top: 12px;">
+              <a class="btn btn-primary btn-sm" href="/api/download?asset=ext" data-download-asset="ext">Download Extension (.zip)</a>
             </div>
           </div>
         </div>
@@ -625,7 +682,7 @@ Step 4: Click Extract &amp; Copy Text -> Clean .txt export ready</div>
           <div class="stage-panel" data-panel="wf-apps">
             <div class="stage-header">
               <span>NATIVE DESKTOP &amp; MOBILE</span>
-              <span>MLPOCR v1.8.6</span>
+              <span>MLPOCR v1.9.0</span>
             </div>
             <div class="extracted-clean" style="font-size: 0.9rem;">
 Windows App (ZIP):
@@ -877,9 +934,10 @@ Android App (ARM64 / ARMv7 / x86_64 APKs):
           <a href="/screenshot-ocr">Screenshot Clipboard OCR</a>
         </div>
         <div class="footer-col">
-          <h4>Native Apps (v1.8.6)</h4>
-          <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.6/MLPocr-Setup.exe" rel="noopener">Windows Installer (.exe)</a>
-          <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.6/MultiPageScreenOCR-arm64-v8a.apk" rel="noopener">Android ARM64 APK</a>
+          <h4>Native Apps (v1.9.0)</h4>
+          <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.9.0/MLPocr-Setup.exe" rel="noopener">Windows Installer (.exe)</a>
+          <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.9.0/MultiPageScreenOCR-arm64-v8a.apk" rel="noopener">Android ARM64 APK</a>
+          <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.9.0/MLPocr-Web-Clipper-Extension.zip" rel="noopener">Chrome / Edge Web Clipper</a>
           <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases" target="_blank" rel="noopener">Release Archive</a>
         </div>
         <div class="footer-col">
@@ -916,7 +974,7 @@ Android App (ARM64 / ARMv7 / x86_64 APKs):
   </script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" defer></script>
-  <script src="/assets/js/site.js?v=1.8.6" defer></script>
-  <script src="/assets/js/ocr-web.js?v=1.8.6" defer></script>
+  <script src="/assets/js/site.js?v=1.9.0" defer></script>
+  <script src="/assets/js/ocr-web.js?v=1.9.0" defer></script>
 </body>
 </html>

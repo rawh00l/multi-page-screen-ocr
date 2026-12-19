@@ -22,6 +22,12 @@ public class NativeInput {
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
     public static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern uint SetThreadExecutionState(uint esFlags);
 
@@ -29,6 +35,11 @@ public class NativeInput {
     public const uint ES_SYSTEM_REQUIRED = 0x00000001;
     public const uint ES_DISPLAY_REQUIRED = 0x00000002;
     public const uint WM_SETICON = 0x0080;
+    public const int  WM_HOTKEY = 0x0312;
+    public const uint MOD_CONTROL = 0x0002;
+    public const uint MOD_SHIFT = 0x0004;
+    public const uint MOD_NOREPEAT = 0x4000;
+    public const uint VK_O = 0x4F;
     public const uint MOUSEEVENTF_WHEEL = 0x0800;
     public const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
     public const uint MOUSEEVENTF_LEFTUP = 0x0004;
@@ -87,8 +98,35 @@ function Await-WinRTAction {
     $netTask.Wait(-1) | Out-Null
 }
 
+function Get-AvailableWindowsOcrLanguages {
+    $list = New-Object System.Collections.Generic.List[hashtable]
+    try {
+        foreach ($lang in [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages) {
+            if ($lang -and -not [string]::IsNullOrWhiteSpace($lang.LanguageTag)) {
+                $list.Add(@{
+                    Tag         = [string]$lang.LanguageTag
+                    DisplayName = [string]$lang.DisplayName
+                })
+            }
+        }
+    } catch {}
+    return ,([hashtable[]]$list.ToArray())
+}
+
 function Get-WindowsOcrEngine {
-    $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+    param([string]$LanguageTag = "Auto")
+    $engine = $null
+    if (-not [string]::IsNullOrWhiteSpace($LanguageTag) -and $LanguageTag -ne "Auto") {
+        try {
+            $lang = [Windows.Globalization.Language]::new($LanguageTag)
+            if ([Windows.Media.Ocr.OcrEngine]::IsLanguageSupported($lang)) {
+                $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang)
+            }
+        } catch {}
+    }
+    if (-not $engine) {
+        $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+    }
     if (-not $engine) {
         $lang = [Windows.Globalization.Language]::new("en-US")
         $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang)
@@ -968,6 +1006,8 @@ function New-UpdateInstallScript {
         [Parameter(Mandatory)][string]$NewVersion,
         [int]$WaitProcessId = 0,
         [string]$LogPath = "",
+        [string]$PendingExePath = "",
+        [switch]$FilesAlreadyCopied,
         [switch]$NoLaunch
     )
     $escSrc = $SourceDir -replace "'", "''"
@@ -977,6 +1017,8 @@ function New-UpdateInstallScript {
     $escTmp = $TempDir -replace "'", "''"
     $escVer = $NewVersion.TrimStart("v", "V") -replace "'", "''"
     $escLog = $LogPath -replace "'", "''"
+    $escExe = $PendingExePath -replace "'", "''"
+    $alreadyFlag = if ($FilesAlreadyCopied) { '$true' } else { '$false' }
     $launchFlag = if ($NoLaunch) { '$false' } else { '$true' }
 
     return @"
@@ -986,11 +1028,11 @@ function Write-UpdLog([string]`$msg) {
     if ([string]::IsNullOrWhiteSpace(`$logFile)) { return }
     try { "[`$(Get-Date -Format s)] `$msg" | Add-Content -Path `$logFile -Encoding UTF8 } catch {}
 }
-Write-UpdLog "Updater started (waitPid=$WaitProcessId, src='$escSrc', dst='$escDst', ver='$escVer')"
+Write-UpdLog "Updater started (waitPid=$WaitProcessId, src='$escSrc', dst='$escDst', ver='$escVer', preCopied=$alreadyFlag)"
 if ($WaitProcessId -gt 0) {
-    1..40 | ForEach-Object {
+    1..80 | ForEach-Object {
         if (-not (Get-Process -Id $WaitProcessId -ErrorAction SilentlyContinue)) { return }
-        Start-Sleep -Milliseconds 250
+        Start-Sleep -Milliseconds 60
     }
     try {
         if (Get-Process -Id $WaitProcessId -ErrorAction SilentlyContinue) {
@@ -1005,17 +1047,33 @@ foreach (`$proc in (Get-Process -Name 'MLPocr' -ErrorAction SilentlyContinue)) {
         }
     } catch {}
 }
-Start-Sleep -Milliseconds 300
+Start-Sleep -Milliseconds 90
 
-`$copiedOk = `$false
-for (`$try = 1; `$try -le 6; `$try++) {
-    try {
-        Copy-Item -Path '$escSrc\*' -Destination '$escDst' -Recurse -Force -ErrorAction Stop
-        `$copiedOk = `$true
-        break
-    } catch {
-        Write-UpdLog "Copy attempt `$try failed: `$(`$_.Exception.Message)"
-        Start-Sleep -Milliseconds 300
+`$copiedOk = `$true
+if (-not $alreadyFlag) {
+    `$copiedOk = `$false
+    for (`$try = 1; `$try -le 6; `$try++) {
+        try {
+            Copy-Item -Path '$escSrc\*' -Destination '$escDst' -Recurse -Force -ErrorAction Stop
+            `$copiedOk = `$true
+            break
+        } catch {
+            Write-UpdLog "Copy attempt `$try failed: `$(`$_.Exception.Message)"
+            Start-Sleep -Milliseconds 200
+        }
+    }
+} elseif (-not [string]::IsNullOrWhiteSpace('$escExe') -and (Test-Path '$escExe')) {
+    `$copiedOk = `$false
+    `$dstExe = Join-Path '$escDst' 'MLPocr.exe'
+    for (`$try = 1; `$try -le 8; `$try++) {
+        try {
+            Copy-Item -Path '$escExe' -Destination `$dstExe -Force -ErrorAction Stop
+            `$copiedOk = `$true
+            break
+        } catch {
+            Write-UpdLog "Exe swap attempt `$try failed: `$(`$_.Exception.Message)"
+            Start-Sleep -Milliseconds 120
+        }
     }
 }
 Write-UpdLog "Copy result: `$copiedOk"

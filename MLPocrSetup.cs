@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: AssemblyDescription("MLPocr Desktop Installer (Multi-Page Screen, PDF & Handwriting OCR)")]
 [assembly: AssemblyProduct("MLPocr")]
 [assembly: AssemblyCompany("Rahul Patel (rahool.me)")]
-[assembly: AssemblyVersion("1.8.6.0")]
-[assembly: AssemblyFileVersion("1.8.6.0")]
+[assembly: AssemblyVersion("1.9.0.0")]
+[assembly: AssemblyFileVersion("1.9.0.0")]
 
 namespace MlpOcrSetup
 {

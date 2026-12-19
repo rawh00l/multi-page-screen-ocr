@@ -19,11 +19,23 @@ const OCR_PROMPT_TABLE =
 const OCR_PROMPT_MARKDOWN =
   "Transcribe EVERY line, heading, list, table, code snippet, and equation in this image completely from top to bottom as clean Notion/Obsidian-ready Markdown. Use # / ## headings for titles and section headers, - or 1. for bullet/numbered lists, fenced ``` code blocks for code, | Column 1 | Column 2 | GitHub-Flavored Markdown tables for any tables, and standard $...$ inline / $$...$$ display LaTeX for mathematical equations and matrices. Preserve original script/language (English, Hindi, Tamil, etc.) verbatim. Output ONLY the Markdown note itself with no conversational preamble and no outer ```markdown wrapper.";
 
-export function getOcrPrompt(mathFormat = "unicode") {
-  if (mathFormat === "latex") return OCR_PROMPT_LATEX;
-  if (mathFormat === "table") return OCR_PROMPT_TABLE;
-  if (mathFormat === "markdown") return OCR_PROMPT_MARKDOWN;
-  return OCR_PROMPT_UNICODE;
+export function getOcrPrompt(mathFormat = "unicode", sourceLang = "Auto", translateTo = "Off") {
+  let base = OCR_PROMPT_UNICODE;
+  if (mathFormat === "latex") base = OCR_PROMPT_LATEX;
+  else if (mathFormat === "table") base = OCR_PROMPT_TABLE;
+  else if (mathFormat === "markdown") base = OCR_PROMPT_MARKDOWN;
+
+  const cleanSrc = String(sourceLang || "Auto").trim();
+  const cleanTrans = String(translateTo || "Off").trim();
+  const srcHint =
+    cleanSrc && cleanSrc !== "Auto"
+      ? ` The primary script/language in the image is ${cleanSrc} — recognize its characters accurately.`
+      : "";
+  const transHint =
+    cleanTrans && cleanTrans !== "Off"
+      ? ` After reading, TRANSLATE the entire extracted text naturally and accurately into ${cleanTrans}, keeping headings, bullet lists, tables, and mathematical equations intact. Output ONLY the ${cleanTrans} translation.`
+      : "";
+  return base + srcHint + transHint;
 }
 
 export function stripOuterMarkdownFence(text) {
@@ -325,6 +337,11 @@ export async function onRequestPost(context) {
     );
   }
 
+  const reqMode = String(body?.mode || "ocr").trim().toLowerCase();
+  const sourceLang = String(body?.sourceLang || "Auto").trim().slice(0, 48);
+  const translateTo = String(body?.translateTo || "Off").trim().slice(0, 48);
+  const textToTranslate = reqMode === "translate" ? String(body?.textToTranslate || "").trim() : "";
+
   const imageBase64 = String(body?.imageBase64 || "").replace(/^data:[^;]+;base64,/, "").trim();
   const mimeType = String(body?.mimeType || "image/jpeg").trim().toLowerCase();
   const rawFormat = String(body?.mathFormat || "").trim().toLowerCase();
@@ -337,14 +354,23 @@ export async function onRequestPost(context) {
       ? "markdown"
       : "unicode";
 
-  if (!imageBase64 || !ALLOWED_MIMES.has(mimeType)) {
-    return jsonResponse({ error: "Please upload a valid PNG, JPG, or WebP image." }, 400);
-  }
-  if (imageBase64.length > MAX_BASE64_CHARS) {
-    return jsonResponse(
-      { error: "Image is too large for web upload. Try cropping or reducing resolution." },
-      413
-    );
+  if (reqMode === "translate") {
+    if (!textToTranslate || textToTranslate.length > 30000) {
+      return jsonResponse({ error: "Please provide extracted text (under 30,000 characters) to translate." }, 400);
+    }
+    if (!translateTo || translateTo === "Off") {
+      return jsonResponse({ error: "Please choose a target language to translate into." }, 400);
+    }
+  } else {
+    if (!imageBase64 || !ALLOWED_MIMES.has(mimeType)) {
+      return jsonResponse({ error: "Please upload a valid PNG, JPG, or WebP image." }, 400);
+    }
+    if (imageBase64.length > MAX_BASE64_CHARS) {
+      return jsonResponse(
+        { error: "Image is too large for web upload. Try cropping or reducing resolution." },
+        413
+      );
+    }
   }
 
   const ip = getClientIp(request);
@@ -381,14 +407,25 @@ export async function onRequestPost(context) {
       ? cachedModels
       : FAST_DEFAULT_MODELS;
 
-  const baseContents = [
-    {
-      parts: [
-        { text: getOcrPrompt(mathFormat) },
-        { inline_data: { mime_type: mimeType, data: imageBase64 } },
-      ],
-    },
-  ];
+  const baseContents =
+    reqMode === "translate"
+      ? [
+          {
+            parts: [
+              {
+                text: `Translate the following extracted text naturally and accurately into ${translateTo}. Preserve headings, Markdown formatting, table columns, and math symbols cleanly. Output ONLY the ${translateTo} translation without commentary.\n\n${textToTranslate}`,
+              },
+            ],
+          },
+        ]
+      : [
+          {
+            parts: [
+              { text: getOcrPrompt(mathFormat, sourceLang, translateTo) },
+              { inline_data: { mime_type: mimeType, data: imageBase64 } },
+            ],
+          },
+        ];
 
   let lastStatus = 502;
   let lastMessage = "AI Vision service is temporarily busy. Please try again in a moment.";

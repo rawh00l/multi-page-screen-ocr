@@ -109,7 +109,8 @@ data class OcrUiState(
   val keepScreenAwake: Boolean = false,
   val workNotifyEnabled: Boolean = true,
   val workSoundEnabled: Boolean = true,
-  val workSoundVolume: Int = 75
+  val workSoundVolume: Int = 75,
+  val translateTo: String = "Off"
 )
 
 private data class CoreFlags(
@@ -148,7 +149,8 @@ private data class ExtraSettingsPrefs(
   val keepScreenAwake: Boolean,
   val workNotifyEnabled: Boolean,
   val workSoundEnabled: Boolean,
-  val workSoundVolume: Int
+  val workSoundVolume: Int,
+  val translateTo: String
 )
 
 class MainScreenViewModel(application: Application) : AndroidViewModel(application) {
@@ -210,6 +212,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private val _workNotifyEnabled = MutableStateFlow(prefs.getBoolean("work_notify", true))
   private val _workSoundEnabled = MutableStateFlow(prefs.getBoolean("work_sound", true))
   private val _workSoundVolume = MutableStateFlow(prefs.getInt("work_sound_vol", 75).coerceIn(0, 100))
+  private val _translateTo = MutableStateFlow(prefs.getString("translate_to", "Off") ?: "Off")
   private var idleReleaseJob: Job? = null
 
   init {
@@ -283,7 +286,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   }
 
   private val extraSettingsFlow = combine<Any, ExtraSettingsPrefs>(
-    listOf(_editorFontSp, _showGuidedHighlights, _keepScreenAwake, _workNotifyEnabled, _workSoundEnabled, _workSoundVolume)
+    listOf(_editorFontSp, _showGuidedHighlights, _keepScreenAwake, _workNotifyEnabled, _workSoundEnabled, _workSoundVolume, _translateTo)
   ) { arr ->
     ExtraSettingsPrefs(
       editorFontSp = arr[0] as Float,
@@ -291,7 +294,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       keepScreenAwake = arr[2] as Boolean,
       workNotifyEnabled = arr[3] as Boolean,
       workSoundEnabled = arr[4] as Boolean,
-      workSoundVolume = arr[5] as Int
+      workSoundVolume = arr[5] as Int,
+      translateTo = arr[6] as String
     )
   }
 
@@ -361,7 +365,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       keepScreenAwake = ext.keepScreenAwake,
       workNotifyEnabled = ext.workNotifyEnabled,
       workSoundEnabled = ext.workSoundEnabled,
-      workSoundVolume = ext.workSoundVolume
+      workSoundVolume = ext.workSoundVolume,
+      translateTo = ext.translateTo
     )
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OcrUiState())
 
@@ -595,6 +600,15 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     val clamped = volume.coerceIn(0, 100)
     _workSoundVolume.value = clamped
     prefs.edit().putInt("work_sound_vol", clamped).apply()
+  }
+
+  fun setTranslateTo(target: String) {
+    val clean = target.trim().ifEmpty { "Off" }
+    _translateTo.value = clean
+    prefs.edit().putString("translate_to", clean).apply()
+    if (!clean.equals("Off", ignoreCase = true) && _ocrMode.value != OcrEngineMode.AI_VISION) {
+      setOcrMode(OcrEngineMode.AI_VISION)
+    }
   }
 
   fun clearOutputFormatToNormal() {
@@ -923,7 +937,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
                 _markdownMode.value -> MathFormat.MARKDOWN
                 _mathLatex.value -> MathFormat.LATEX
                 else -> MathFormat.UNICODE
-              }
+              },
+              translateTo = _translateTo.value
             )
           }.getOrElse { err ->
             lastOcrError = formatFriendlyError(err.message)

@@ -710,6 +710,21 @@ fun MainScreen(
             )
           }
 
+          Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Text("Translate:", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = textMuted)
+            listOf("Off", "English", "Hindi", "Tamil", "Bengali", "Spanish", "French", "Japanese").forEach { lang ->
+              FilterChip(
+                selected = uiState.translateTo == lang,
+                onClick = { viewModel.setTranslateTo(lang) },
+                label = { Text(if (lang == "Off") "Original" else lang, fontSize = 11.sp) }
+              )
+            }
+          }
+
           if (showAdvancedOptions) {
             Surface(
               color = subBg,
@@ -1239,9 +1254,9 @@ private fun InfoModalDialog(type: InfoDialogType, isDark: Boolean, onDismiss: ()
     """.trimIndent()
 
     InfoDialogType.WHATS_NEW -> "What's New in v${BuildConfig.VERSION_NAME}" to """
-      • Categorized Settings Sub-Page (New in v1.8.6): Tap '⚙ Settings' in the header for organized tabs: 1. General, 2. Appearance (Theme, Font Size, Guided Cues), 3. Application (About, Keep Screen Awake, Updates), 4. Shortcuts (1-tap quick actions), and 5. Notifications (Work completion alerts & Sound Volume slider).
-      • Markdown (.md) & Table (CSV/Excel): Convert notes into # headings/lists/math with 'Save .md' or export tables with 'Copy Excel' & 'Save .csv'.
-      • Searchable PDF Maker on rahool.me: Create Ctrl+F searchable Sandwich PDFs free in your browser.
+      • 1-Click OCR + Translate (New in v1.9.0): Pick a target language (English, Hindi, Tamil, Bengali, Spanish, French, Japanese) right below Output Format to extract and translate notes in one pass.
+      • 5-Category Settings Sub-Page: Tap '⚙ Settings' in the header for General, Appearance (Theme, Font Size, Guided Cues), Application (Keep Screen Awake, Updates), Shortcuts, and Notifications (Sound + Volume).
+      • Searchable PDF & Browser Extension: Use rahool.me/searchable-pdf or install MLPocr Web Clipper on Chrome/Edge to snip slides directly into MLPocr.
     """.trimIndent()
 
     InfoDialogType.GUIDE -> "How to Use (All Features)" to """

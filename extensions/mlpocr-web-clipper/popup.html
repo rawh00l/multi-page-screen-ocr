@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>MLPocr Web Clipper</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="wrap">
+    <div class="head">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="MLPocr" width="24" height="24" />
+        <div>
+          <div class="title">MLPocr Web Clipper</div>
+          <div class="sub">rahool.me • v1.9.0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <button id="btnSnipArea" type="button" class="btn btn-primary">Snip Area on Current Tab</button>
+      <button id="btnFullTab" type="button" class="btn btn-secondary">Capture Full Visible Tab</button>
+    </div>
+
+    <div class="card">
+      <label class="field">
+        <span>Output Format</span>
+        <select id="selFormat">
+          <option value="unicode">Normal Text</option>
+          <option value="markdown">Markdown (.md)</option>
+          <option value="table">Table (Excel / CSV)</option>
+          <option value="latex">LaTeX Math</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Translate To</span>
+        <select id="selTranslate">
+          <option value="Off">Off (Original Language)</option>
+          <option value="English">English</option>
+          <option value="Hindi">Hindi</option>
+          <option value="Tamil">Tamil</option>
+          <option value="Bengali">Bengali</option>
+          <option value="Spanish">Spanish</option>
+          <option value="French">French</option>
+          <option value="German">German</option>
+          <option value="Japanese">Japanese</option>
+        </select>
+      </label>
+    </div>
+
+    <div id="lastClipCard" class="card hidden">
+      <div class="clip-head">Last Captured Clip</div>
+      <img id="lastClipImg" alt="Last clip preview" />
+      <div class="clip-actions">
+        <button id="btnSendClip" type="button" class="btn btn-primary btn-sm">Open in rahool.me</button>
+        <button id="btnDownloadClip" type="button" class="btn btn-secondary btn-sm">Save PNG</button>
+      </div>
+    </div>
+
+    <div id="statusMsg" class="status">Select an area on YouTube frames, canvas slides, or web PDFs.</div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
