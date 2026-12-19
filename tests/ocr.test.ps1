@@ -413,6 +413,12 @@ if (-not $pickedZip -or $pickedZip.name -ne "Multi-Page-Screen-OCR-win.zip") {
     throw "Select-WindowsReleaseZipAsset picked wrong ZIP: $($pickedZip.name)"
 }
 
+# 22. Verify custom-dir silent uninstall does NOT delete user's global Uninstall registry or shortcuts
+$setupSrcText = Get-Content -Raw $setupCsPath
+if ($setupSrcText -notmatch 'isDefaultLocation' -or $setupSrcText -notmatch 'RunUninstall\([^\)]*isDefaultLocation') {
+    throw "MLPocrSetup.cs must isolate custom-dir uninstall from deleting global Installed Apps registry/shortcuts."
+}
+
 Set-PreventSleepState -Enabled $false
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: AssemblyDescription("MLPocr Desktop Installer (Multi-Page Screen, PDF & Handwriting OCR)")]
 [assembly: AssemblyProduct("MLPocr")]
 [assembly: AssemblyCompany("Rahul Patel (rahool.me)")]
-[assembly: AssemblyVersion("1.9.1.0")]
-[assembly: AssemblyFileVersion("1.9.1.0")]
+[assembly: AssemblyVersion("1.9.2.0")]
+[assembly: AssemblyFileVersion("1.9.2.0")]
 
 namespace MlpOcrSetup
 {
@@ -57,17 +57,22 @@ namespace MlpOcrSetup
                 "MultiPageScreenOCR"
             );
             string targetDir = string.IsNullOrWhiteSpace(customDir) ? defaultDir : customDir;
+            bool isDefaultLocation = string.Equals(
+                Path.GetFullPath(targetDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                Path.GetFullPath(defaultDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                StringComparison.OrdinalIgnoreCase
+            );
 
             if (uninstall)
             {
-                return RunUninstall(targetDir, silent);
+                return RunUninstall(targetDir, silent, isDefaultLocation);
             }
 
             if (silent)
             {
                 try
                 {
-                    PerformInstall(targetDir, createDesktop: true, createStartMenu: true, writeRegistry: customDir == null, progress: null);
+                    PerformInstall(targetDir, createDesktop: isDefaultLocation, createStartMenu: isDefaultLocation, writeRegistry: isDefaultLocation, progress: null);
                     if (launchAfter)
                     {
                         LaunchInstalledApp(targetDir);
@@ -283,7 +288,7 @@ namespace MlpOcrSetup
             }
         }
 
-        private static int RunUninstall(string targetDir, bool silent)
+        private static int RunUninstall(string targetDir, bool silent, bool removeSystemEntries)
         {
             if (!silent)
             {
@@ -298,15 +303,18 @@ namespace MlpOcrSetup
 
             StopRunningApp(targetDir);
 
-            try
+            if (removeSystemEntries)
             {
-                string deskLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "MLPocr.lnk");
-                if (File.Exists(deskLnk)) File.Delete(deskLnk);
-                string smDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "MLPocr");
-                if (Directory.Exists(smDir)) Directory.Delete(smDir, true);
-                Registry.CurrentUser.DeleteSubKeyTree(RegistryUninstallKey, false);
+                try
+                {
+                    string deskLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "MLPocr.lnk");
+                    if (File.Exists(deskLnk)) File.Delete(deskLnk);
+                    string smDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "MLPocr");
+                    if (Directory.Exists(smDir)) Directory.Delete(smDir, true);
+                    Registry.CurrentUser.DeleteSubKeyTree(RegistryUninstallKey, false);
+                }
+                catch { }
             }
-            catch { }
 
             string[] runtimeFiles = {
                 "MLPocr.exe", "MultiPageOCR.ps1", "ocr-core.ps1", "vision-ocr.ps1",

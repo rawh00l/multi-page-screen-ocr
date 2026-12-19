@@ -2,6 +2,12 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.9.2] - 2026-12-19
+### Fixed
+- **Windows Installed Apps & Shortcuts Isolation (`MLPocrSetup.cs`, `MultiPageOCR.ps1`):**
+  - Fixed `RunUninstall` in `MLPocrSetup.cs` so `--uninstall --dir=<custom_folder>` only deletes Desktop/Start Menu shortcuts and the `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\MultiPageScreenOCR` Installed Apps registry entry when uninstalling the real default installation directory (`%LocalAppData%\MultiPageScreenOCR`), never during custom-directory test runs.
+  - Updated `Update-WindowsAppShortcuts` in `MultiPageOCR.ps1` to automatically create/repair the `HKCU` Installed Apps entry if missing.
+
 ## [1.9.1] - 2026-12-19
 ### Fixed
 - **Windows Auto-Updater Release ZIP Filter (`ocr-core.ps1`, `MultiPageOCR.ps1`):**

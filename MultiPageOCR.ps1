@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.9.1"
+$script:AppVersion = "1.9.2"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:LastSnapshots = New-Object System.Collections.Generic.List[hashtable]
 $script:CompareIdx = 0
@@ -25,7 +25,7 @@ $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $script:PendingUpdateRelease = $null
 $script:StagedUpdate = $null
 $script:UpdateDownloadInProgress = $false
-$script:UpdateStatusText = "Up to date (v1.9.1)"
+$script:UpdateStatusText = "Up to date (v1.9.2)"
 $script:TrayIcon = $null
 $script:IsExitRequested = $false
 $script:HotkeyId = 9001
@@ -354,7 +354,7 @@ function Select-ScreenRegion {
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
           <Button x:Name="BtnHeaderUpdate" Content="Checking..." Style="{StaticResource BtnNav}" Visibility="Collapsed" Margin="0,0,8,0"/>
-          <Button x:Name="BtnWhatsNew" Content="What's New v1.9.1" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
+          <Button x:Name="BtnWhatsNew" Content="What's New v1.9.2" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
           <Button x:Name="BtnSettings" Content="⚙ Settings" Style="{StaticResource BtnNav}" Padding="14,6" ToolTip="Open Settings Sub-Page (Ctrl+,)"/>
         </StackPanel>
       </Grid>
@@ -755,7 +755,7 @@ function Select-ScreenRegion {
                   <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
                     <StackPanel>
                       <TextBlock Text="About MLPocr Desktop" FontWeight="Bold" FontSize="13" Margin="0,0,0,6"/>
-                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.9.1 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
+                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.9.2 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
                       <WrapPanel>
                         <Button x:Name="BtnSetAbout" Content="About &amp; Feature Summary" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,4"/>
                         <Button x:Name="BtnSetReleases" Content="Download &amp; Release History (GitHub)" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,0,4"/>
@@ -1533,8 +1533,23 @@ function Update-WindowsAppShortcuts {
             $s.Save()
         }
         $regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MultiPageScreenOCR"
+        $cleanVer = $Version.TrimStart("v", "V")
+        $uninstExe = Join-Path $TargetDir "Uninstall.exe"
+        if (-not (Test-Path $regPath) -and (Test-Path $exe)) {
+            $null = New-Item -Path $regPath -Force
+            Set-ItemProperty -Path $regPath -Name "DisplayName" -Value "MLPocr (Multi-Page Screen & PDF OCR)" -ErrorAction SilentlyContinue
+            Set-ItemProperty -Path $regPath -Name "Publisher" -Value "Rahul Patel (rahool.me)" -ErrorAction SilentlyContinue
+            Set-ItemProperty -Path $regPath -Name "InstallLocation" -Value $TargetDir -ErrorAction SilentlyContinue
+            Set-ItemProperty -Path $regPath -Name "URLInfoAbout" -Value "https://rahool.me" -ErrorAction SilentlyContinue
+            Set-ItemProperty -Path $regPath -Name "DisplayIcon" -Value $(if (Test-Path $ico) { $ico } else { $exe }) -ErrorAction SilentlyContinue
+            if (Test-Path $uninstExe) {
+                Set-ItemProperty -Path $regPath -Name "UninstallString" -Value "`"$uninstExe`" --uninstall" -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $regPath -Name "QuietUninstallString" -Value "`"$uninstExe`" --uninstall --silent" -ErrorAction SilentlyContinue
+            }
+            Set-ItemProperty -Path $regPath -Name "NoModify" -Value 1 -Type DWord -ErrorAction SilentlyContinue
+            Set-ItemProperty -Path $regPath -Name "NoRepair" -Value 1 -Type DWord -ErrorAction SilentlyContinue
+        }
         if (Test-Path $regPath) {
-            $cleanVer = $Version.TrimStart("v", "V")
             Set-ItemProperty -Path $regPath -Name "DisplayVersion" -Value $cleanVer -ErrorAction SilentlyContinue
         }
         return $true
