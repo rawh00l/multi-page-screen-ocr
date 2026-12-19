@@ -340,6 +340,18 @@
 
   if (!elDropzone) return;
 
+  if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  } else {
+    window.addEventListener("DOMContentLoaded", () => {
+      if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+          "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      }
+    });
+  }
+
   window.addEventListener("pagehide", () => {
     tabScopedGeminiKey = "";
     tabCachedModels = [];
@@ -365,6 +377,15 @@
     const fmt = getSelectedMathFormat();
     const isTable = fmt === "table" || (/\|[^\n]+\|/.test(out) && /\n\s*\|?\s*-{2,}/.test(out));
     const isMarkdown = fmt === "markdown" && !isTable;
+    const needsCloudConfirm =
+      state.engine === "vision" && count > 0 && state.hadStandardQueue && !state.visionUploadConfirmed;
+
+    if (elBtnRunOcr) {
+      elBtnRunOcr.disabled = Boolean(state.isProcessing || needsCloudConfirm);
+      elBtnRunOcr.title = needsCloudConfirm
+        ? "Confirm AI Vision upload in the alert above or switch back to Local Standard first"
+        : "";
+    }
 
     // Contextual Output Toolbar & Primary Button Swap (One Primary Action per View)
     if (elOutputActionsGroup) elOutputActionsGroup.style.display = out.length > 0 ? "flex" : "none";
@@ -392,6 +413,13 @@
     if (count > 0 && state.engine === "vision" && !tabScopedGeminiKey && !acctUser?.hasSavedKey && state.freeAiConfigured && state.remainingFree === 0) {
       if (elToggleByok) elToggleByok.classList.add("next-step-focus");
       if (elNextStepCue) elNextStepCue.textContent = "Step 2/3 → Daily quota used: paste your own Gemini key or switch to Offline Print";
+      return;
+    }
+
+    if (needsCloudConfirm) {
+      if (elNextStepCue) {
+        elNextStepCue.textContent = "Step 2/3 → Confirm AI Vision upload above (or Keep Local Standard)";
+      }
       return;
     }
 

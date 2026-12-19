@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Free Client-Side Photo Redactor, EXIF &amp; PDF Metadata Cleaner — MLPocr | rahool.me</title>
+  <meta
+    name="description"
+    content="Redact phone numbers, ID cards, Aadhaar, and signatures on photos, strip EXIF/GPS camera metadata, and clean PDF Author/Producer tags 100% locally in your browser with zero uploads."
+  />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <link rel="canonical" href="https://rahool.me/privacy-tools" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <meta name="google-adsense-account" content="ca-pub-8466864843013706" />
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8466864843013706" crossorigin="anonymous"></script>
+  <meta property="og:title" content="Client-Side Photo Redactor, EXIF Remover &amp; PDF Metadata Cleaner — rahool.me" />
+  <meta property="og:description" content="Hide sensitive text on ID cards or screenshots, strip camera EXIF/GPS, and wipe PDF metadata strictly in browser RAM — zero server uploads." />
+  <meta property="og:image" content="https://rahool.me/assets/img/hero-ocr.jpg" />
+  <meta property="og:url" content="https://rahool.me/privacy-tools" />
+  <meta property="og:type" content="website" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.9.3" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            { "@type": "ListItem", "position": 1, "name": "MLPocr", "item": "https://rahool.me/" },
+            { "@type": "ListItem", "position": 2, "name": "Privacy Tools", "item": "https://rahool.me/privacy-tools" }
+          ]
+        },
+        {
+          "@type": ["WebApplication", "SoftwareApplication"],
+          "name": "MLPocr Privacy Toolkit (Redactor, EXIF Stripper & PDF Metadata Cleaner)",
+          "url": "https://rahool.me/privacy-tools",
+          "applicationCategory": "SecurityApplication",
+          "operatingSystem": "Web",
+          "isAccessibleForFree": true,
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Are my ID card photos or PDFs uploaded to redact or strip EXIF?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "No. Redaction, pixelate blurring, EXIF/GPS removal, and PDF metadata wiping execute 100% locally inside your browser using HTML5 Canvas and pdf-lib WebAssembly with zero server uploads."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does redacting a photo also remove camera EXIF and GPS tags?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Exporting your redacted image re-encodes raw canvas pixels into a clean PNG, automatically discarding camera model, GPS coordinates, and EXIF metadata."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <img src="/assets/favicon.svg" alt="MLPocr Logo" width="26" height="26" />
+        <span>MLPocr</span>
+        <span class="brand-divider">|</span>
+        <span class="brand-domain">rahool.me</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="/">OCR Studio</a>
+        <a href="/privacy-tools" class="active">Privacy Tools</a>
+        <a href="/searchable-pdf">Searchable PDF</a>
+        <a href="/guide">Guides</a>
+        <a href="/#downloads">Apps</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container page-section" style="display: grid; gap: 22px;">
+    <div>
+      <div class="hero-kicker" style="margin-bottom: 6px;">
+        <span>100% CLIENT-SIDE BROWSER PRIVACY • ZERO SERVER UPLOADS</span>
+      </div>
+      <h1 style="margin: 0 0 8px; font-size: clamp(1.85rem, 3.6vw, 2.75rem); font-weight: 900; letter-spacing: -0.025em;">
+        Photo Redactor, EXIF &amp; PDF Cleaner
+      </h1>
+      <p style="margin: 0; color: var(--text-secondary); max-width: 780px;">
+        Mask phone numbers, Aadhaar/ID digits, or signatures before sharing documents, strip hidden camera EXIF/GPS tags from photos, and wipe Author/Creator fields from PDFs completely inside browser memory.
+      </p>
+    </div>
+
+    <!-- Tool 1: Client-Side Photo Redactor -->
+    <section class="app-window" aria-label="Document & ID Photo Redactor">
+      <div class="window-bar">
+        <strong>1. Document &amp; Screenshot Redactor (Blur or Solid Box + Auto EXIF Strip)</strong>
+        <div class="window-meta">
+          <span class="badge">Local Canvas · Zero Uploads</span>
+        </div>
+      </div>
+      <div class="window-body" style="display: grid; gap: 14px;">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+          <label class="btn btn-primary btn-sm" style="cursor: pointer;">
+            + Choose Image (or Paste Ctrl+V)
+            <input id="redactFileInput" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+          </label>
+          <label class="lang-field">
+            <span>Style:</span>
+            <select id="redactMode" class="select-sm">
+              <option value="black">Solid Black Box</option>
+              <option value="blur">Heavy Pixel Blur</option>
+            </select>
+          </label>
+          <button id="btnRedactUndo" type="button" class="btn btn-sm">Undo Box</button>
+          <button id="btnRedactReset" type="button" class="btn btn-sm">Reset</button>
+          <button id="btnRedactSave" type="button" class="btn btn-primary btn-sm">Download Redacted PNG</button>
+        </div>
+
+        <div id="redactStatus" style="font-size: 0.84rem; color: var(--text-secondary);">
+          Choose or paste (Ctrl+V) a photo or screenshot, then click-and-drag rectangles over sensitive numbers, emails, or signatures.
+        </div>
+
+        <canvas
+          id="redactCanvas"
+          style="display: none; max-width: 100%; max-height: 540px; border-radius: 12px; border: 1px solid var(--border); cursor: crosshair; touch-action: none;"
+        ></canvas>
+      </div>
+    </section>
+
+    <!-- Tool 2: Batch Image EXIF & GPS Stripper -->
+    <section class="app-window" aria-label="Image EXIF & GPS Metadata Remover">
+      <div class="window-bar">
+        <strong>2. Batch Photo EXIF &amp; GPS Location Remover</strong>
+        <div class="window-meta">
+          <span class="badge">Up to 25 photos locally</span>
+        </div>
+      </div>
+      <div class="window-body" style="display: grid; gap: 12px;">
+        <p style="margin: 0; font-size: 0.88rem; color: var(--text-secondary);">
+          Smartphone photos embed GPS coordinates, camera serial/model, and exact timestamps. Re-encode images locally to strip metadata cleanly before sharing online.
+        </p>
+        <div>
+          <label class="btn btn-primary btn-sm" style="cursor: pointer;">
+            + Select Photos to Strip EXIF
+            <input id="exifFileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
+          </label>
+        </div>
+        <div id="exifResultList"></div>
+      </div>
+    </section>
+
+    <!-- Tool 3: PDF Metadata Cleaner -->
+    <section class="app-window" aria-label="PDF Metadata Cleaner">
+      <div class="window-bar">
+        <strong>3. PDF Metadata Cleaner (Title, Author, Subject, Creator &amp; Producer)</strong>
+        <div class="window-meta">
+          <span class="badge">Client-Side pdf-lib</span>
+        </div>
+      </div>
+      <div class="window-body" style="display: grid; gap: 12px;">
+        <p style="margin: 0; font-size: 0.88rem; color: var(--text-secondary);">
+          Inspect hidden author/software properties inside a local PDF and export a clean copy with all metadata cleared in browser memory.
+        </p>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+          <label class="btn btn-primary btn-sm" style="cursor: pointer;">
+            + Choose Local PDF
+            <input id="pdfCleanInput" type="file" accept="application/pdf,.pdf" hidden />
+          </label>
+          <button id="btnSaveCleanPdf" type="button" class="btn btn-sm btn-primary" disabled>Strip Metadata &amp; Save .pdf</button>
+        </div>
+        <div id="pdfCleanMeta" style="font-size: 0.84rem; color: var(--text-secondary);">
+          No PDF loaded yet.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div><strong>MLPocr • rahool.me</strong></div>
+      <div class="footer-links">
+        <a href="/">Home</a>
+        <a href="/privacy-tools">Privacy Tools</a>
+        <a href="/searchable-pdf">Searchable PDF</a>
+        <a href="/guide">Guides</a>
+        <a href="/about">About</a>
+        <a href="/contact">Contact</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous" defer></script>
+  <script src="/assets/js/site.js?v=1.9.3" defer></script>
+  <script src="/assets/js/privacy-tools.js?v=1.9.3" defer></script>
+</body>
+</html>

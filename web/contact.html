@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
   <meta name="google-adsense-account" content="ca-pub-8466864843013706" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8466864843013706" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.9.0" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.9.3" />
 </head>
 <body>
   <header class="site-header">
@@ -95,27 +95,6 @@
       </div>
     </div>
   </footer>
-  <script src="/assets/js/site.js?v=1.9.2" defer></script>
-  <script defer>
-    window.addEventListener("DOMContentLoaded", function () {
-      const copyBtn = document.getElementById("btnCopyEmail");
-      if (copyBtn) {
-        copyBtn.addEventListener("click", async function () {
-          try {
-            await navigator.clipboard.writeText("mlpocr-support@googlegroups.com");
-            copyBtn.textContent = "Copied Email!";
-            setTimeout(() => (copyBtn.textContent = "Copy Support Email"), 1500);
-          } catch {}
-        });
-      }
-      const btn = document.getElementById("btnSendContactMail");
-      if (!btn) return;
-      btn.addEventListener("click", function () {
-        const sub = encodeURIComponent(document.getElementById("contactSubject").value.trim() || "MLPocr Feedback");
-        const body = encodeURIComponent(document.getElementById("contactBody").value.trim());
-        window.location.href = `mailto:mlpocr-support@googlegroups.com?subject=${sub}&body=${body}`;
-      });
-    });
-  </script>
+  <script src="/assets/js/site.js?v=1.9.3" defer></script>
 </body>
 </html>

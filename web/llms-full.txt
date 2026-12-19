@@ -44,6 +44,7 @@ Download MLPocr v1.9.2 from https://rahool.me/#downloads or https://github.com/r
 - https://rahool.me/handwriting-to-text
 - https://rahool.me/pdf-text-extractor
 - https://rahool.me/searchable-pdf
+- https://rahool.me/privacy-tools
 - https://rahool.me/screenshot-ocr
 - https://rahool.me/guide
 - https://rahool.me/about

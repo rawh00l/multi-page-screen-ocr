@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
   <meta name="google-adsense-account" content="ca-pub-8466864843013706" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8466864843013706" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.9.0" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.9.3" />
 </head>
 <body>
   <header class="site-header">
@@ -33,17 +33,17 @@
   <main class="container page-section">
     <article class="card prose">
       <h1>Privacy Policy</h1>
-      <p><strong>Effective Date:</strong> December 14, 2026 • <strong>Domain:</strong> https://rahool.me (and subdomains)</p>
+      <p><strong>Effective Date:</strong> December 19, 2026 • <strong>Domain:</strong> https://rahool.me (and subdomains)</p>
 
       <h2>1. Document &amp; Image Processing</h2>
       <ul>
-        <li><strong>Standard (Offline Print &amp; PDF) Mode:</strong> Images and PDF files processed using Standard mode are decoded and scanned strictly inside your own browser memory via client-side WebAssembly (<code>Tesseract.js</code> and <code>PDF.js</code>). No image data or extracted text is uploaded to <code>rahool.me</code> servers.</li>
-        <li><strong>Free AI Vision (Handwriting) Mode:</strong> When you choose to scan handwritten images via our free server quota, the compressed image payload is transmitted over HTTPS to our Cloudflare edge proxy and forwarded directly to Google Gemini API solely to extract text in real time. <strong>We do not store, archive, log, or sell uploaded images or extracted text</strong> in any file storage or database.</li>
+        <li><strong>Standard OCR, Searchable PDF &amp; Privacy Tools:</strong> Images, PDFs, photo redactions, EXIF/GPS stripping, and PDF metadata cleaning execute strictly inside your browser memory (<code>Tesseract.js</code>, <code>PDF.js</code>, <code>pdf-lib</code>, and HTML5 Canvas). No document or image data is uploaded to <code>rahool.me</code> servers.</li>
+        <li><strong>Free AI Vision (Handwriting &amp; Translation) Mode:</strong> When you use our free server-backed AI Vision quota, the compressed image payload (or text to translate) is transmitted ephemerally over HTTPS through our Cloudflare edge proxy to Google Gemini solely for real-time processing. <strong>We do not store, archive, log, or sell uploaded images or extracted text</strong> in any file storage or database.</li>
       </ul>
 
-      <h2>2. Optional User-Provided API Keys (Strictly Tab-Scoped)</h2>
+      <h2>2. Personal API Keys (Guest Tab-Only vs. Optional Account Sync)</h2>
       <p>
-        If you optionally paste your own Google Gemini API key on <code>rahool.me</code>, that key is kept strictly inside temporary in-memory JavaScript state for that single open browser tab. It is never written to cookies, <code>localStorage</code>, <code>sessionStorage</code>, or our servers, and is cleared automatically as soon as you refresh or close the tab. Requests using your own key communicate directly from your browser to Google's official API endpoint.
+        How your personal Google Gemini API key is handled depends on your choice: <strong>(a) Guest mode (tab-only):</strong> if entered without saving to an account, the key lives strictly in active browser-tab JavaScript memory and clears automatically when the tab closes or refreshes. <strong>(b) Optional Signed-In Account Sync:</strong> if you choose to create an account and save your key under Account Settings, it is AES-GCM encrypted at rest on Cloudflare edge storage so you do not have to re-paste it across visits.
       </p>
 
       <h2>3. Rate Limiting &amp; Edge Security</h2>
@@ -91,6 +91,6 @@
       </div>
     </div>
   </footer>
-  <script src="/assets/js/site.js?v=1.9.2" defer></script>
+  <script src="/assets/js/site.js?v=1.9.3" defer></script>
 </body>
 </html>

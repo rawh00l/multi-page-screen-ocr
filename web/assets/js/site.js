@@ -1,9 +1,19 @@
 (function () {
   const THEME_KEY = "mlpocr_theme";
   const root = document.documentElement;
-  const themeBtn = document.getElementById("btnTheme");
+  let themeBtn = document.getElementById("btnTheme");
 
   // Keep top navigation active highlight synchronized with page path & hash
+  const navContainer = document.querySelector(".nav-links");
+  if (navContainer && !themeBtn) {
+    themeBtn = document.createElement("button");
+    themeBtn.id = "btnTheme";
+    themeBtn.type = "button";
+    themeBtn.className = "btn btn-sm";
+    themeBtn.title = "Switch color theme (Auto / Dark / Light)";
+    themeBtn.textContent = "Theme: Auto";
+    navContainer.appendChild(themeBtn);
+  }
   const navLinks = Array.from(document.querySelectorAll(".nav-links a"));
   function syncActiveNav() {
     if (!navLinks.length) return;
@@ -200,7 +210,6 @@
     }
   }
 
-  const navContainer = document.querySelector(".nav-links");
   if (navContainer) {
     authNavBtn = document.createElement("button");
     authNavBtn.id = "btnAuthNav";
@@ -843,24 +852,41 @@
         openAuthModal({
           pendingAsset: sp.get("asset") || "win",
           gateMessage:
-            "Sign in with Google or Email to sync your API key & settings — or click Skip Login & Download as Guest below.",
+            "Sign in with Google or Email to sync your encrypted API key & settings — or click Skip Login & Download as Guest below.",
         });
         return;
       }
-      const path = (window.location.pathname || "/").replace(/\/index\.html$/, "/").replace(/\.html$/, "");
-      const isToolPage = ["/", "/image-to-text", "/handwriting-to-text", "/pdf-text-extractor", "/screenshot-ocr"].includes(path);
-      const alreadySeen = localStorage.getItem("mlpocr_welcome_seen_v1") === "1";
-      if (!authState.user && isToolPage && !alreadySeen) {
-        setTimeout(() => {
-          if (!authState.user && !authOverlay?.classList.contains("open")) {
-            openAuthModal({
-              gateMessage:
-                "Welcome to MLPocr! Web OCR works immediately with zero login — or create a free account below to sync your Gemini key & preferences.",
-            });
-          }
-        }, 1200);
-      }
     } catch {}
+  }
+
+  // Initialize AdSense slots cleanly without inline scripts (for strict CSP compliance)
+  try {
+    const adSlots = document.querySelectorAll("ins.adsbygoogle");
+    adSlots.forEach(() => {
+      try {
+        (window.adsbygoogle = window.adsbygoogle || []).push({});
+      } catch {}
+    });
+  } catch {}
+
+  // Contact page helpers (moved from inline script for strict CSP compliance)
+  const copyEmailBtn = document.getElementById("btnCopyEmail");
+  if (copyEmailBtn) {
+    copyEmailBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText("mlpocr-support@googlegroups.com");
+        copyEmailBtn.textContent = "Copied Email!";
+        setTimeout(() => (copyEmailBtn.textContent = "Copy Support Email"), 1500);
+      } catch {}
+    });
+  }
+  const sendContactBtn = document.getElementById("btnSendContactMail");
+  if (sendContactBtn) {
+    sendContactBtn.addEventListener("click", () => {
+      const sub = encodeURIComponent((document.getElementById("contactSubject")?.value || "").trim() || "MLPocr Feedback");
+      const body = encodeURIComponent((document.getElementById("contactBody")?.value || "").trim());
+      window.location.href = `mailto:mlpocr-support@googlegroups.com?subject=${sub}&body=${body}`;
+    });
   }
 
   window.MlpAuth = {

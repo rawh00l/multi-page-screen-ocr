@@ -170,6 +170,26 @@ html[data-theme="light"] .site-header {
   background: var(--glass-strong);
   text-decoration: none;
 }
+html[data-theme="light"] .btn:not(.btn-primary):not(.btn-quiet):not(.btn-on-dark) {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+html[data-theme="light"] .btn:not(.btn-primary):not(.btn-quiet):not(.btn-on-dark):hover:not(:disabled) {
+  background: #e2e8f0;
+  border-color: #64748b;
+}
+.btn-on-dark,
+.backdrop-band .btn:not(.btn-primary):not(.btn-quiet) {
+  background: rgba(15, 23, 42, 0.72) !important;
+  border-color: rgba(255, 255, 255, 0.36) !important;
+  color: #ffffff !important;
+}
+.btn-on-dark:hover:not(:disabled),
+.backdrop-band .btn:not(.btn-primary):not(.btn-quiet):hover:not(:disabled) {
+  background: rgba(30, 41, 59, 0.9) !important;
+  border-color: rgba(255, 255, 255, 0.58) !important;
+}
 .btn:active:not(:disabled) { transform: scale(0.99); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -200,7 +220,7 @@ html[data-theme="light"] .btn-quiet { color: var(--brand); }
 
 /* Hero Showcase Frame */
 .hero-section {
-  padding: 18px 0 68px;
+  padding: 12px 0 42px;
 }
 
 .hero-frame {
@@ -210,9 +230,9 @@ html[data-theme="light"] .btn-quiet { color: var(--brand); }
   border: 1px solid var(--border);
   background: #04060a;
   box-shadow: var(--shadow-backdrop);
-  aspect-ratio: 16 / 6.2;
-  min-height: 175px;
-  max-height: clamp(185px, 31vh, 380px);
+  aspect-ratio: 16 / 5.4;
+  min-height: 150px;
+  max-height: clamp(150px, 24vh, 275px);
 }
 .hero-frame img {
   width: 100%;
@@ -788,7 +808,7 @@ html[data-theme="light"] .output-area { background: #ffffff; }
 /* Full-Bleed Atmospheric Platform Backdrop (Inspired by Powerful Choices) */
 .backdrop-band {
   position: relative;
-  padding: 110px 0;
+  padding: 68px 0;
   background-color: #040814;
   background-image: linear-gradient(180deg, rgba(2, 2, 2, 0.82) 0%, rgba(4, 10, 24, 0.56) 45%, rgba(2, 2, 2, 0.9) 100%), url("/assets/img/fluent-backdrop.jpg");
   background-size: cover;
@@ -853,7 +873,7 @@ html[data-theme="light"] .backdrop-band {
 
 /* Split Workflow + Pure White Contrast Showcase Stage (Inspired by More Games) */
 .split-band {
-  padding: 120px 0;
+  padding: 76px 0;
 }
 
 .split-grid {

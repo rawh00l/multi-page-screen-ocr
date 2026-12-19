@@ -31,7 +31,7 @@
   <meta name="twitter:title" content="MLPocr — Free Image, PDF &amp; Handwriting OCR" />
   <meta name="twitter:description" content="Unlimited offline browser PDF/image OCR + free daily AI Handwriting Vision + Windows &amp; Android apps." />
   <meta name="twitter:image" content="https://rahool.me/assets/img/hero-ocr.jpg" />
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.9.2" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.9.3" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -149,9 +149,9 @@
       </a>
       <nav class="nav-links" aria-label="Primary Navigation">
         <a href="#workbench" class="active">Extractor</a>
-        <a href="#downloads">Desktop &amp; Android</a>
+        <a href="/privacy-tools">Privacy Tools</a>
+        <a href="#downloads">Apps</a>
         <a href="#workflows">Workflows</a>
-        <a href="#advantage">Advantage</a>
         <a href="#feedback">Feedback</a>
       </nav>
     </div>
@@ -425,7 +425,6 @@
              data-ad-slot="1589499865"
              data-ad-format="horizontal"
              data-full-width-responsive="true"></ins>
-        <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
       </div>
     </div>
   </section>
@@ -441,10 +440,10 @@
           </p>
         </div>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <a href="https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md" target="_blank" rel="noopener" class="btn" style="color:#fff; border-color: rgba(255,255,255,0.28);">
+          <a href="https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md" target="_blank" rel="noopener" class="btn btn-on-dark">
             Release History (v1.0.0–v1.9.2) ↗
           </a>
-          <a href="/api/download?asset=release" data-download-asset="release" class="btn" style="color:#fff; border-color: rgba(255,255,255,0.28);">
+          <a href="/api/download?asset=release" data-download-asset="release" class="btn btn-on-dark">
             View v1.9.2 Release ↗
           </a>
         </div>
@@ -478,10 +477,10 @@
             <div class="glass-spec">Single Installer EXE (MLPocr-Setup.exe) • Zero .bat / Clutter</div>
             <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
               <a class="btn btn-primary btn-sm" href="/api/download?asset=win" data-download-asset="win">Download Installer (.exe)</a>
-              <a class="btn btn-sm" href="/api/download?asset=win-zip" data-download-asset="win-zip" style="color: #fff; border-color: rgba(255,255,255,0.24);">Portable ZIP</a>
+              <a class="btn btn-sm btn-on-dark" href="/api/download?asset=win-zip" data-download-asset="win-zip">Portable ZIP</a>
             </div>
-            <div style="font-size: 0.76rem; color: rgba(255,255,255,0.62); margin-top: 8px; line-height: 1.4;">
-              Open-source MIT build: if Windows SmartScreen prompts once on a new release, click <em>More info → Run anyway</em>.
+            <div style="font-size: 0.76rem; color: rgba(255,255,255,0.68); margin-top: 8px; line-height: 1.4;">
+              Direct GitHub release tag <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.9.2" target="_blank" rel="noopener" style="color:#93c5fd;">v1.9.2</a> • Open-source MIT build (click <em>More info → Run anyway</em> if SmartScreen asks on a new release).
             </div>
           </div>
         </div>
@@ -518,8 +517,8 @@
           <div>
             <div class="glass-spec">Split APKs • 32-bit ARMv7 &amp; x86_64</div>
             <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
-              <a class="btn btn-sm" style="color:#fff;" href="/api/download?asset=armv7" data-download-asset="armv7">ARMv7 APK</a>
-              <a class="btn btn-sm" style="color:#fff;" href="/api/download?asset=x86_64" data-download-asset="x86_64">x86_64 APK</a>
+              <a class="btn btn-sm btn-on-dark" href="/api/download?asset=armv7" data-download-asset="armv7">ARMv7 APK</a>
+              <a class="btn btn-sm btn-on-dark" href="/api/download?asset=x86_64" data-download-asset="x86_64">x86_64 APK</a>
             </div>
           </div>
         </div>
@@ -566,7 +565,7 @@
             </p>
             <ul class="feature-list">
               <li>Free daily quota protected behind our Cloudflare edge proxy.</li>
-              <li>Paste your own Gemini key strictly in volatile browser-tab memory anytime.</li>
+              <li>Use your own Gemini key in volatile tab memory as a guest, or sign in optionally to encrypt &amp; sync it across sessions.</li>
             </ul>
           </div>
 
@@ -663,7 +662,7 @@ So yeah. That's my handwriting!
 1. Choose any multi-page .pdf locally from your device
 2. Browser PDF.js renders crisp 2.0x bitmaps into local memory
 3. Boost Ink evens out dark scans cleanly
-4. Tesseract WebAssembly extracts text offline with zero limits
+4. Tesseract WebAssembly extracts up to 50 pages/batch offline without paywalls
 5. Combined output auto-copies straight to your Clipboard</div>
           </div>
 
@@ -727,19 +726,19 @@ Android App (ARM64 / ARMv7 / x86_64 APKs):
           <div class="compare-row">Full-page AI Vision + Free Daily Quota</div>
           <div class="compare-row">No Page Paywall (50/batch Web; Local OS Apps)</div>
           <div class="compare-row">Local Browser (Print/PDF); Ephemeral HTTPS (AI Vision)</div>
-          <div class="compare-row">Volatile Tab-Memory Only (Auto-Cleared)</div>
+          <div class="compare-row">Guest Tab-Only OR AES-GCM Encrypted Account Sync</div>
           <div class="compare-row">Built-In (Windows Region + Android Bubble)</div>
           <div class="compare-row">Zero Forced Signups (Optional Google/Email to Save Key &amp; Sync)</div>
         </div>
 
         <div class="compare-col-muted">
-          <div class="compare-head">Typical Free OCR Sites</div>
-          <div class="compare-row">Often Fails Cursive or Requires Paid Plan</div>
-          <div class="compare-row">Capped at 3–5 Pages Before Paywall</div>
-          <div class="compare-row">Uploads Every File to Third-Party Storage</div>
-          <div class="compare-row">Not Supported</div>
+          <div class="compare-head">Server-Only Cloud Workflows</div>
+          <div class="compare-row">Handwriting/Math Often Behind Paid Tiers</div>
+          <div class="compare-row">Strict Per-Upload Size or Page Caps</div>
+          <div class="compare-row">Uploads Every File to Remote Storage</div>
+          <div class="compare-row">No User API Key Support</div>
           <div class="compare-row">Manual File Upload Only</div>
-          <div class="compare-row">Email Wall or Popups After First Export</div>
+          <div class="compare-row">Mandatory Account Gate on Exports</div>
         </div>
       </div>
     </div>
@@ -917,7 +916,6 @@ Android App (ARM64 / ARMv7 / x86_64 APKs):
            data-ad-slot="9548026720"
            data-ad-format="horizontal"
            data-full-width-responsive="true"></ins>
-      <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
     </div>
   </section>
 
@@ -926,12 +924,13 @@ Android App (ARM64 / ARMv7 / x86_64 APKs):
     <div class="container">
       <div class="footer-cols">
         <div class="footer-col">
-          <h4>Text Extractors</h4>
+          <h4>Text &amp; Privacy Tools</h4>
           <a href="/image-to-text">Image to Text Converter</a>
           <a href="/handwriting-to-text">Handwriting to Text OCR</a>
           <a href="/pdf-text-extractor">PDF Text Extractor</a>
           <a href="/searchable-pdf">Searchable PDF Maker</a>
           <a href="/screenshot-ocr">Screenshot Clipboard OCR</a>
+          <a href="/privacy-tools">Photo Redactor &amp; EXIF Cleaner</a>
         </div>
         <div class="footer-col">
           <h4>Native Apps (v1.9.2)</h4>
@@ -963,18 +962,10 @@ Android App (ARM64 / ARMv7 / x86_64 APKs):
   </footer>
 
   <!-- Client-side PDF.js & Tesseract.js + App Logic -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
-  <script defer>
-    window.addEventListener("DOMContentLoaded", function () {
-      if (window.pdfjsLib) {
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-          "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-      }
-    });
-  </script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" defer></script>
-  <script src="/assets/js/site.js?v=1.9.2" defer></script>
-  <script src="/assets/js/ocr-web.js?v=1.9.2" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous" defer></script>
+  <script src="/assets/js/site.js?v=1.9.3" defer></script>
+  <script src="/assets/js/ocr-web.js?v=1.9.3" defer></script>
 </body>
 </html>
