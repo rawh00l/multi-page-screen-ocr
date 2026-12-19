@@ -382,13 +382,23 @@ function Test-IsNewerVersion {
     return $false
 }
 
+function Select-WindowsReleaseZipAsset {
+    param([Parameter(Mandatory)]$Assets)
+    $arr = @($Assets)
+    $winZip = $arr | Where-Object { $_.name -match 'win.*\.zip$' } | Select-Object -First 1
+    if (-not $winZip) {
+        $winZip = $arr | Where-Object { $_.name -match '\.zip$' -and $_.name -notmatch '(clipper|extension|chrome|edge)' } | Select-Object -First 1
+    }
+    return $winZip
+}
+
 function Get-LatestGitHubRelease {
     param([string]$Repo = "rawh00l/multi-page-screen-ocr")
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $url = "https://api.github.com/repos/$Repo/releases/latest"
     $headers = @{ "Accept" = "application/vnd.github+json"; "User-Agent" = "MultiPageScreenOCR-Win" }
     $resp = Invoke-RestMethod -Uri $url -Headers $headers -TimeoutSec 10
-    $zipAsset = $resp.assets | Where-Object { $_.name -match '\.zip$' } | Select-Object -First 1
+    $zipAsset = Select-WindowsReleaseZipAsset -Assets $resp.assets
     return @{
         Version = [string]$resp.tag_name
         Notes   = [string]$resp.body

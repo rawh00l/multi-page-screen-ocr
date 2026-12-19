@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MLPocr Web Clipper — Screen & Slide OCR",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Drag-crop any YouTube frame, canvas slide, PDF viewer, or webpage region and send straight to MLPocr (rahool.me) for private OCR, Tables, Markdown, LaTeX Math & Translation.",
   "icons": {
     "16": "icons/icon16.png",

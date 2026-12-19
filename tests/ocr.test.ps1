@@ -401,6 +401,18 @@ if ($manifestObj.manifest_version -ne 3) {
     throw "Web Clipper extension must be Manifest V3."
 }
 
+# 21. Verify Select-WindowsReleaseZipAsset ignores browser extension ZIPs
+$mockAssets = @(
+    [PSCustomObject]@{ name = "MLPocr-Setup.exe"; browser_download_url = "https://ex/setup.exe" },
+    [PSCustomObject]@{ name = "MLPocr-Web-Clipper-Extension.zip"; browser_download_url = "https://ex/ext.zip" },
+    [PSCustomObject]@{ name = "Multi-Page-Screen-OCR-win.zip"; browser_download_url = "https://ex/win.zip" },
+    [PSCustomObject]@{ name = "WebClipper-Chrome-Edge.zip"; browser_download_url = "https://ex/webclipper.zip" }
+)
+$pickedZip = Select-WindowsReleaseZipAsset -Assets $mockAssets
+if (-not $pickedZip -or $pickedZip.name -ne "Multi-Page-Screen-OCR-win.zip") {
+    throw "Select-WindowsReleaseZipAsset picked wrong ZIP: $($pickedZip.name)"
+}
+
 Set-PreventSleepState -Enabled $false
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

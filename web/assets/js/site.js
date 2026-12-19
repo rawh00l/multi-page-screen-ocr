@@ -151,19 +151,19 @@
     const linkEl = recEl.querySelector("[data-rec-link]");
 
     if (isAndroid && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.9.0 (ARM64)";
+      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.9.1 (ARM64)";
       subEl.textContent =
         "1-Click OCR + Translate, 5-category Settings sub-page, Keep Screen Awake, Completion Sound + Volume, Markdown (.md), Table-to-CSV/Excel & ML Kit.";
       linkEl.href = "/api/download?asset=arm64";
       linkEl.setAttribute("data-download-asset", "arm64");
-      linkEl.textContent = "Download APK (v1.9.0)";
+      linkEl.textContent = "Download APK (v1.9.1)";
     } else if (isWin && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for your Windows PC — MLPocr v1.9.0 Setup (.exe)";
+      titleEl.textContent = "Recommended for your Windows PC — MLPocr v1.9.1 Setup (.exe)";
       subEl.textContent =
         "Global Quick-Snap Hotkey (Ctrl+Shift+O), Language Switcher + Translate, In-Window Animated Updater (keeps Taskbar icon), & Single-File Setup.";
       linkEl.href = "/api/download?asset=win";
       linkEl.setAttribute("data-download-asset", "win");
-      linkEl.textContent = "Download Windows Installer (v1.9.0)";
+      linkEl.textContent = "Download Windows Installer (v1.9.1)";
     }
   }
 

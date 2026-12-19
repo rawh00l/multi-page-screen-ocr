@@ -2,6 +2,11 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.9.1] - 2026-12-19
+### Fixed
+- **Windows Auto-Updater Release ZIP Filter (`ocr-core.ps1`, `MultiPageOCR.ps1`):**
+  - Added `Select-WindowsReleaseZipAsset` filtering specifically for `win*.zip` (excluding Chrome/Edge Web Clipper extension archives) and renamed the browser extension release asset from `MLPocr-Web-Clipper-Extension.zip` to `WebClipper-Chrome-Edge.zip` so alphabetical GitHub asset sorting never breaks auto-updates from earlier PC versions (`v1.8.6` and earlier).
+
 ## [1.9.0] - 2026-12-19
 ### Added & Improved (Dec 17–19 Bundle: Days 4, 5 & 6 + PC In-Window Installing UX)
 - **In-Window Animated Installing View (`MultiPageOCR.ps1`, `ocr-core.ps1`):**
