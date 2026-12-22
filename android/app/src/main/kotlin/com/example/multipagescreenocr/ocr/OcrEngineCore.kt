@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.media.ExifInterface
@@ -15,10 +16,15 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import com.google.mlkit.vision.barcode.BarcodeScanner
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
@@ -42,6 +48,11 @@ data class CapturedPage(
   val label: String,
   val bitmap: Bitmap
 )
+
+enum class OfflineScriptMode {
+  LATIN,
+  DEVANAGARI
+}
 
 data class NormalizedRegion(
   val left: Float,
@@ -345,33 +356,161 @@ object OcrEngineCore {
 
   @Volatile
   private var sharedMlKitClient: TextRecognizer? = null
+  @Volatile
+  private var sharedDevanagariClient: TextRecognizer? = null
+  @Volatile
+  private var sharedBarcodeClient: BarcodeScanner? = null
 
-  private fun getSharedClient(): TextRecognizer {
-    return sharedMlKitClient ?: synchronized(this) {
-      sharedMlKitClient ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).also {
-        sharedMlKitClient = it
+  private fun getSharedClient(scriptMode: OfflineScriptMode = OfflineScriptMode.LATIN): TextRecognizer {
+    return if (scriptMode == OfflineScriptMode.DEVANAGARI) {
+      sharedDevanagariClient ?: synchronized(this) {
+        sharedDevanagariClient ?: TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build()).also {
+          sharedDevanagariClient = it
+        }
       }
+    } else {
+      sharedMlKitClient ?: synchronized(this) {
+        sharedMlKitClient ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).also {
+          sharedMlKitClient = it
+        }
+      }
+    }
+  }
+
+  private fun getBarcodeScanner(): BarcodeScanner {
+    return sharedBarcodeClient ?: synchronized(this) {
+      sharedBarcodeClient ?: BarcodeScanning.getClient(
+        BarcodeScannerOptions.Builder()
+          .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
+          .build()
+      ).also { sharedBarcodeClient = it }
     }
   }
 
   fun releaseIdle() {
     synchronized(this) {
       runCatching { sharedMlKitClient?.close() }
+      runCatching { sharedDevanagariClient?.close() }
+      runCatching { sharedBarcodeClient?.close() }
       sharedMlKitClient = null
+      sharedDevanagariClient = null
+      sharedBarcodeClient = null
     }
   }
+
+  fun autoTrimDocumentBorders(bitmap: Bitmap): Bitmap {
+    val w = bitmap.width
+    val h = bitmap.height
+    if (w < 80 || h < 80) return bitmap
+    val cornerSamples = intArrayOf(
+      bitmap.getPixel(4, 4),
+      bitmap.getPixel(w - 5, 4),
+      bitmap.getPixel(4, h - 5),
+      bitmap.getPixel(w - 5, h - 5)
+    )
+    val bgLum = cornerSamples.map { (299 * Color.red(it) + 587 * Color.green(it) + 114 * Color.blue(it)) / 1000 }.average()
+    fun isBgPixel(px: Int): Boolean {
+      val lum = (299 * Color.red(px) + 587 * Color.green(px) + 114 * Color.blue(px)) / 1000
+      return abs(lum - bgLum) < 28.0
+    }
+    var top = 0
+    while (top < h / 3) {
+      var hits = 0
+      val step = max(4, w / 24)
+      var total = 0
+      var x = 0
+      while (x < w) { total++; if (isBgPixel(bitmap.getPixel(x, top))) hits++; x += step }
+      if (hits * 100 < total * 85) break
+      top += 4
+    }
+    var bottom = h - 1
+    while (bottom > (h * 2) / 3) {
+      var hits = 0
+      val step = max(4, w / 24)
+      var total = 0
+      var x = 0
+      while (x < w) { total++; if (isBgPixel(bitmap.getPixel(x, bottom))) hits++; x += step }
+      if (hits * 100 < total * 85) break
+      bottom -= 4
+    }
+    var left = 0
+    while (left < w / 3) {
+      var hits = 0
+      val step = max(4, h / 24)
+      var total = 0
+      var y = top
+      while (y <= bottom) { total++; if (isBgPixel(bitmap.getPixel(left, y))) hits++; y += step }
+      if (total == 0 || hits * 100 < total * 85) break
+      left += 4
+    }
+    var right = w - 1
+    while (right > (w * 2) / 3) {
+      var hits = 0
+      val step = max(4, h / 24)
+      var total = 0
+      var y = top
+      while (y <= bottom) { total++; if (isBgPixel(bitmap.getPixel(right, y))) hits++; y += step }
+      if (total == 0 || hits * 100 < total * 85) break
+      right -= 4
+    }
+    val cropX = max(0, left - 6)
+    val cropY = max(0, top - 6)
+    val cropW = min(w - cropX, (right - left) + 12)
+    val cropH = min(h - cropY, (bottom - top) + 12)
+    if (cropW < w * 0.35f || cropH < h * 0.35f || (cropW >= w - 16 && cropH >= h - 16)) {
+      return bitmap
+    }
+    return Bitmap.createBitmap(bitmap, cropX, cropY, cropW, cropH)
+  }
+
+  private fun barcodeFormatName(fmt: Int): String = when (fmt) {
+    Barcode.FORMAT_QR_CODE -> "QR_CODE"
+    Barcode.FORMAT_AZTEC -> "AZTEC"
+    Barcode.FORMAT_DATA_MATRIX -> "DATA_MATRIX"
+    Barcode.FORMAT_PDF417 -> "PDF417"
+    Barcode.FORMAT_EAN_13 -> "EAN_13"
+    Barcode.FORMAT_EAN_8 -> "EAN_8"
+    Barcode.FORMAT_UPC_A -> "UPC_A"
+    Barcode.FORMAT_UPC_E -> "UPC_E"
+    Barcode.FORMAT_CODE_128 -> "CODE_128"
+    Barcode.FORMAT_CODE_39 -> "CODE_39"
+    Barcode.FORMAT_CODE_93 -> "CODE_93"
+    Barcode.FORMAT_ITF -> "ITF"
+    Barcode.FORMAT_CODABAR -> "CODABAR"
+    else -> "BARCODE"
+  }
+
+  suspend fun scanBarcodesOffline(bitmap: Bitmap): List<String> =
+    withContext(Dispatchers.Default) {
+      if (bitmap.isRecycled) return@withContext emptyList()
+      runCatching {
+        val image = InputImage.fromBitmap(bitmap, 0)
+        val barcodes = getBarcodeScanner().process(image).await()
+        val seen = LinkedHashSet<String>()
+        for (b in barcodes) {
+          val raw = b.rawValue?.trim().orEmpty()
+          if (raw.isNotEmpty()) {
+            seen.add("[${barcodeFormatName(b.format)}] $raw")
+          }
+        }
+        seen.toList()
+      }.getOrDefault(emptyList())
+    }
 
   suspend fun recognizeBitmapOffline(
     bitmap: Bitmap,
     upscale2x: Boolean,
-    boostInk: Boolean = false
+    boostInk: Boolean = false,
+    scriptMode: OfflineScriptMode = OfflineScriptMode.LATIN,
+    autoCropBorders: Boolean = false
   ): String =
     withContext(Dispatchers.Default) {
-      val lightAdapted = if (isDarkBackgroundLuminance(bitmap)) invertBitmapForLightOcr(bitmap) else bitmap
+      val trimmed = if (autoCropBorders) autoTrimDocumentBorders(bitmap) else bitmap
+      val lightAdapted = if (isDarkBackgroundLuminance(trimmed)) invertBitmapForLightOcr(trimmed) else trimmed
       val boosted = if (boostInk) enhanceNoteContrast(lightAdapted) else lightAdapted
       val target = if (upscale2x) upscaleForOcr(boosted, scale = 2f, maxDim = 3600) else boosted
       try {
-        val recognizer = getSharedClient()
+        val recognizer = getSharedClient(scriptMode)
         val image = InputImage.fromBitmap(target, 0)
         val result = recognizer.process(image).await()
         val words = mlKitTextToWordBoxes(result)
@@ -380,7 +519,8 @@ object OcrEngineCore {
       } finally {
         if (target !== boosted) target.recycle()
         if (boosted !== lightAdapted) boosted.recycle()
-        if (lightAdapted !== bitmap) lightAdapted.recycle()
+        if (lightAdapted !== trimmed) lightAdapted.recycle()
+        if (trimmed !== bitmap) trimmed.recycle()
       }
     }
 
@@ -427,21 +567,53 @@ object OcrEngineCore {
       savedCount
     }
 
-  suspend fun savePagesToPdf(pages: List<CapturedPage>, outputStream: OutputStream): Boolean =
+  suspend fun savePagesToPdf(
+    pages: List<CapturedPage>,
+    outputStream: OutputStream,
+    searchable: Boolean = true,
+    scriptMode: OfflineScriptMode = OfflineScriptMode.LATIN
+  ): Boolean =
     withContext(Dispatchers.IO) {
       val valid = pages.filter { !it.bitmap.isRecycled }
       if (valid.isEmpty()) return@withContext false
       val doc = PdfDocument()
+      val textPaint = Paint().apply {
+        color = Color.argb(1, 0, 0, 0)
+        isAntiAlias = false
+      }
       try {
-        valid.forEachIndexed { idx, page ->
+        val recognizer = if (searchable) getSharedClient(scriptMode) else null
+        for ((idx, page) in valid.withIndex()) {
           val src = page.bitmap
           val maxW = 1240
           val scale = if (src.width > maxW) maxW.toFloat() / max(1, src.width).toFloat() else 1f
           val pageW = max(1, (src.width * scale).toInt())
           val pageH = max(1, (src.height * scale).toInt())
+          val words: List<OcrWordBox> = if (recognizer != null) {
+            runCatching {
+              val adapted = if (isDarkBackgroundLuminance(src)) invertBitmapForLightOcr(src) else src
+              try {
+                val res = recognizer.process(InputImage.fromBitmap(adapted, 0)).await()
+                mlKitTextToWordBoxes(res)
+              } finally {
+                if (adapted !== src) adapted.recycle()
+              }
+            }.getOrDefault(emptyList())
+          } else {
+            emptyList()
+          }
           val info = PdfDocument.PageInfo.Builder(pageW, pageH, idx + 1).create()
           val pdfPage = doc.startPage(info)
           val destRect = android.graphics.Rect(0, 0, pageW, pageH)
+          if (words.isNotEmpty()) {
+            for (w in words) {
+              if (w.text.isBlank()) continue
+              textPaint.textSize = max(6f, w.height * scale * 0.85f)
+              val drawX = (w.left * scale).coerceIn(0f, pageW.toFloat())
+              val drawY = ((w.yCenter + w.height * 0.35f) * scale).coerceIn(8f, pageH.toFloat())
+              pdfPage.canvas.drawText(w.text, drawX, drawY, textPaint)
+            }
+          }
           pdfPage.canvas.drawBitmap(src, null, destRect, null)
           doc.finishPage(pdfPage)
         }

@@ -144,6 +144,8 @@ fun MainScreen(
   var pendingOpenAreaPicker by remember { mutableStateOf(false) }
   var showOverlayRationale by remember { mutableStateOf(false) }
   var showAdvancedOptions by remember { mutableStateOf(false) }
+  var showComparePhoto by remember { mutableStateOf(false) }
+  var comparePhotoIdx by remember { mutableStateOf(0) }
   val subBg = if (isDark) Color(0xFF1A2030) else Color(0xFFF1F5F9)
 
   DisposableEffect(uiState.keepScreenAwake) {
@@ -750,6 +752,16 @@ fun MainScreen(
                   Checkbox(checked = uiState.appendOutput, onCheckedChange = viewModel::setAppendOutput)
                   Text("Append", fontSize = 12.sp, color = textPrimary, modifier = Modifier.weight(1f))
                 }
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                  Checkbox(checked = uiState.scanQrBarcodes, onCheckedChange = viewModel::setScanQrBarcodes)
+                  Text("Scan QR / Barcodes", fontSize = 12.sp, color = textPrimary, modifier = Modifier.weight(1f))
+                  Checkbox(checked = uiState.autoBorderCrop, onCheckedChange = viewModel::setAutoBorderCrop)
+                  Text("Auto Trim Borders", fontSize = 12.sp, color = textPrimary, modifier = Modifier.weight(1f))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  Checkbox(checked = uiState.offlineDevanagari, onCheckedChange = viewModel::setOfflineDevanagari)
+                  Text("Offline Hindi / Devanagari Pack (ML Kit)", fontSize = 12.sp, color = textPrimary)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                   Checkbox(checked = uiState.savePngs, onCheckedChange = viewModel::setSavePngs)
                   Text("Auto-save captured pages to Gallery (PNG)", fontSize = 12.sp, color = textPrimary)
@@ -838,18 +850,91 @@ fun MainScreen(
       ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           val lineCount = if (uiState.outputText.isEmpty()) 0 else uiState.outputText.lines().size
+          val compareSource = remember(uiState.pages, uiState.lastExtractedPages) {
+            (if (uiState.pages.isNotEmpty()) uiState.pages else uiState.lastExtractedPages)
+              .filter { !it.bitmap.isRecycled }
+          }
+          val safeCompareIdx = if (compareSource.isEmpty()) 0 else comparePhotoIdx.coerceIn(0, compareSource.lastIndex)
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
           ) {
-            Text(
-              "Extracted Text (Auto-Copied)",
-              fontWeight = FontWeight.Bold,
-              fontSize = 13.5.sp,
-              color = textHeading
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              Text(
+                "Extracted Text (Auto-Copied)",
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.5.sp,
+                color = textHeading
+              )
+              if (compareSource.isNotEmpty()) {
+                OutlinedButton(
+                  onClick = { showComparePhoto = !showComparePhoto },
+                  border = BorderStroke(1.dp, if (showComparePhoto) brandBlue else borderColor),
+                  shape = RoundedCornerShape(999.dp),
+                  contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                  modifier = Modifier.height(28.dp)
+                ) {
+                  Text(
+                    if (showComparePhoto) "Hide Photo" else "Compare Photo",
+                    fontSize = 11.sp,
+                    color = if (showComparePhoto) brandBlue else textPrimary
+                  )
+                }
+              }
+            }
             Text("${uiState.outputText.length} chars • $lineCount lines", fontSize = 11.5.sp, color = textMuted)
+          }
+
+          if (showComparePhoto && compareSource.isNotEmpty()) {
+            val activeSnap = compareSource[safeCompareIdx]
+            Surface(
+              color = subBg,
+              shape = RoundedCornerShape(10.dp),
+              border = BorderStroke(1.dp, borderColor),
+              modifier = Modifier.fillMaxWidth()
+            ) {
+              Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                  verticalAlignment = Alignment.CenterVertically
+                ) {
+                  Text(
+                    "Photo (${safeCompareIdx + 1}/${compareSource.size}): ${activeSnap.label}",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                  )
+                  Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    OutlinedButton(
+                      onClick = { comparePhotoIdx = (safeCompareIdx - 1).coerceAtLeast(0) },
+                      enabled = safeCompareIdx > 0,
+                      contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                      modifier = Modifier.height(28.dp)
+                    ) { Text("‹", fontSize = 13.sp, color = textPrimary) }
+                    OutlinedButton(
+                      onClick = { comparePhotoIdx = (safeCompareIdx + 1).coerceAtMost(compareSource.lastIndex) },
+                      enabled = safeCompareIdx < compareSource.lastIndex,
+                      contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                      modifier = Modifier.height(28.dp)
+                    ) { Text("›", fontSize = 13.sp, color = textPrimary) }
+                  }
+                }
+                Image(
+                  bitmap = activeSnap.bitmap.asImageBitmap(),
+                  contentDescription = "Captured reference photo",
+                  contentScale = ContentScale.Fit,
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 220.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                )
+              }
+            }
           }
 
           OutlinedTextField(
@@ -1254,9 +1339,10 @@ private fun InfoModalDialog(type: InfoDialogType, isDark: Boolean, onDismiss: ()
     """.trimIndent()
 
     InfoDialogType.WHATS_NEW -> "What's New in v${BuildConfig.VERSION_NAME}" to """
-      • 1-Click OCR + Translate (New in v1.9.0): Pick a target language (English, Hindi, Tamil, Bengali, Spanish, French, Japanese) right below Output Format to extract and translate notes in one pass.
-      • 5-Category Settings Sub-Page: Tap '⚙ Settings' in the header for General, Appearance (Theme, Font Size, Guided Cues), Application (Keep Screen Awake, Updates), Shortcuts, and Notifications (Sound + Volume).
-      • Searchable PDF & Browser Extension: Use rahool.me/searchable-pdf or install MLPocr Web Clipper on Chrome/Edge to snip slides directly into MLPocr.
+      • Native Searchable PDF Export: 'Save PDF' now embeds an invisible Ctrl+F selectable text layer from ML Kit behind every captured page!
+      • Built-in QR & Barcode Scanner: Auto-detect QR codes, EAN-13, UPC-A, and Code 128 barcodes from screens or photos offline (toggle under Options).
+      • Compare Photo Verify: Tap 'Compare Photo' above Extracted Text to verify equations & fix typos inline against captured images.
+      • Offline Hindi / Devanagari Pack + Auto Trim Borders: Enable ML Kit Devanagari recognition or smart notebook margin crop in Options.
     """.trimIndent()
 
     InfoDialogType.GUIDE -> "How to Use (All Features)" to """

@@ -198,6 +198,7 @@
                 <label><input id="chkBoostInk" type="checkbox" checked /> Boost faded ink</label>
                 <label><input id="chkUpscale" type="checkbox" checked /> 2x Upscale (Print)</label>
                 <label><input id="chkPageLabels" type="checkbox" /> Include filenames</label>
+                <label><input id="chkScanQr" type="checkbox" checked /> Scan QR / Barcodes</label>
               </div>
               <button id="btnRunOcr" type="button" class="btn btn-primary">Extract &amp; Copy Text</button>
               <div id="progressWrap" class="progress-wrap">
@@ -255,7 +256,7 @@
 
         <h2>Extract Tables to Excel/CSV, Math Formulas &amp; Auto-Capture Lecture Slides</h2>
         <p>
-          Need structured output from screenshots? Choose <strong>Table (Excel/CSV)</strong> to copy tables straight into Google Sheets or Excel, <strong>Markdown (.md)</strong> for Notion and Obsidian notes, or <strong>LaTeX Math</strong> for equations and matrices. For long slide decks or protected browser readers, install <a href="/#downloads">MLPocr v1.9.2 for Windows or Android</a> (or try our <a href="/privacy-tools">client-side Photo Redactor</a>) to auto-capture scrolling pages and export combined PNGs or PDFs. Working with handwritten photos instead? Open our <a href="/handwriting-to-text">Handwriting to Text Converter</a>.
+          Need structured output from screenshots? Choose <strong>Table (Excel/CSV)</strong> to copy tables straight into Google Sheets or Excel, <strong>Markdown (.md)</strong> for Notion and Obsidian notes, or <strong>LaTeX Math</strong> for equations and matrices. For long slide decks or protected browser readers, install <a href="/#downloads">MLPocr v1.10.0 for Windows or Android</a> (or try our <a href="/privacy-tools">client-side Photo Redactor</a>) to auto-capture scrolling pages and export combined PNGs or Searchable PDFs. Working with handwritten photos instead? Open our <a href="/handwriting-to-text">Handwriting to Text Converter</a>.
         </p>
 
         <h3>Frequently Asked Questions</h3>
@@ -293,7 +294,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous" defer></script>
-  <script src="/assets/js/site.js?v=1.9.3" defer></script>
-  <script src="/assets/js/ocr-web.js?v=1.9.3" defer></script>
+  <script src="/assets/js/vendor/jsQR.min.js?v=1.10.0" defer></script>
+  <script src="/assets/js/site.js?v=1.10.0" defer></script>
+  <script src="/assets/js/ocr-web.js?v=1.10.0" defer></script>
 </body>
 </html>

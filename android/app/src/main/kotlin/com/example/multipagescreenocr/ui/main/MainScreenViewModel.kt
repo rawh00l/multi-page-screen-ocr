@@ -21,6 +21,7 @@ import com.example.multipagescreenocr.data.CaptureRepository
 import com.example.multipagescreenocr.ocr.CapturedPage
 import com.example.multipagescreenocr.ocr.NormalizedRegion
 import com.example.multipagescreenocr.ocr.MathFormat
+import com.example.multipagescreenocr.ocr.OfflineScriptMode
 import com.example.multipagescreenocr.ocr.OcrEngineCore
 import com.example.multipagescreenocr.ocr.VisionOcrEngine
 import com.example.multipagescreenocr.ocr.VisionProvider
@@ -110,7 +111,11 @@ data class OcrUiState(
   val workNotifyEnabled: Boolean = true,
   val workSoundEnabled: Boolean = true,
   val workSoundVolume: Int = 75,
-  val translateTo: String = "Off"
+  val translateTo: String = "Off",
+  val scanQrBarcodes: Boolean = true,
+  val offlineDevanagari: Boolean = false,
+  val autoBorderCrop: Boolean = false,
+  val lastExtractedPages: List<CapturedPage> = emptyList()
 )
 
 private data class CoreFlags(
@@ -150,7 +155,10 @@ private data class ExtraSettingsPrefs(
   val workNotifyEnabled: Boolean,
   val workSoundEnabled: Boolean,
   val workSoundVolume: Int,
-  val translateTo: String
+  val translateTo: String,
+  val scanQrBarcodes: Boolean,
+  val offlineDevanagari: Boolean,
+  val autoBorderCrop: Boolean
 )
 
 class MainScreenViewModel(application: Application) : AndroidViewModel(application) {
@@ -213,6 +221,10 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private val _workSoundEnabled = MutableStateFlow(prefs.getBoolean("work_sound", true))
   private val _workSoundVolume = MutableStateFlow(prefs.getInt("work_sound_vol", 75).coerceIn(0, 100))
   private val _translateTo = MutableStateFlow(prefs.getString("translate_to", "Off") ?: "Off")
+  private val _scanQrBarcodes = MutableStateFlow(prefs.getBoolean("scan_qr", true))
+  private val _offlineDevanagari = MutableStateFlow(prefs.getBoolean("offline_devanagari", false))
+  private val _autoBorderCrop = MutableStateFlow(prefs.getBoolean("auto_border_crop", false))
+  private val _lastExtractedPages = MutableStateFlow<List<CapturedPage>>(emptyList())
   private var idleReleaseJob: Job? = null
 
   init {
@@ -232,8 +244,15 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     }
   }
 
+  private fun clearLastExtractedSnapshots() {
+    val old = _lastExtractedPages.value
+    _lastExtractedPages.value = emptyList()
+    old.forEach { if (!it.bitmap.isRecycled) runCatching { it.bitmap.recycle() } }
+  }
+
   override fun onCleared() {
     idleReleaseJob?.cancel()
+    clearLastExtractedSnapshots()
     OcrEngineCore.releaseIdle()
     super.onCleared()
   }
@@ -286,7 +305,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   }
 
   private val extraSettingsFlow = combine<Any, ExtraSettingsPrefs>(
-    listOf(_editorFontSp, _showGuidedHighlights, _keepScreenAwake, _workNotifyEnabled, _workSoundEnabled, _workSoundVolume, _translateTo)
+    listOf(_editorFontSp, _showGuidedHighlights, _keepScreenAwake, _workNotifyEnabled, _workSoundEnabled, _workSoundVolume, _translateTo, _scanQrBarcodes, _offlineDevanagari, _autoBorderCrop)
   ) { arr ->
     ExtraSettingsPrefs(
       editorFontSp = arr[0] as Float,
@@ -295,7 +314,10 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       workNotifyEnabled = arr[3] as Boolean,
       workSoundEnabled = arr[4] as Boolean,
       workSoundVolume = arr[5] as Int,
-      translateTo = arr[6] as String
+      translateTo = arr[6] as String,
+      scanQrBarcodes = arr[7] as Boolean,
+      offlineDevanagari = arr[8] as Boolean,
+      autoBorderCrop = arr[9] as Boolean
     )
   }
 
@@ -311,7 +333,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       capturePrefsFlow,
       visionPrefsFlow,
       updatePrefsFlow,
-      extraSettingsFlow
+      extraSettingsFlow,
+      _lastExtractedPages
     )
   ) { arr ->
     @Suppress("UNCHECKED_CAST")
@@ -327,6 +350,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     val vis = arr[8] as VisionPrefs
     val upd = arr[9] as UpdatePrefs
     val ext = arr[10] as ExtraSettingsPrefs
+    @Suppress("UNCHECKED_CAST")
+    val lastSnaps = arr[11] as List<CapturedPage>
 
     OcrUiState(
       pages = pages,
@@ -366,7 +391,11 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       workNotifyEnabled = ext.workNotifyEnabled,
       workSoundEnabled = ext.workSoundEnabled,
       workSoundVolume = ext.workSoundVolume,
-      translateTo = ext.translateTo
+      translateTo = ext.translateTo,
+      scanQrBarcodes = ext.scanQrBarcodes,
+      offlineDevanagari = ext.offlineDevanagari,
+      autoBorderCrop = ext.autoBorderCrop,
+      lastExtractedPages = lastSnaps
     )
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OcrUiState())
 
@@ -611,6 +640,21 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     }
   }
 
+  fun setScanQrBarcodes(enabled: Boolean) {
+    _scanQrBarcodes.value = enabled
+    prefs.edit().putBoolean("scan_qr", enabled).apply()
+  }
+
+  fun setOfflineDevanagari(enabled: Boolean) {
+    _offlineDevanagari.value = enabled
+    prefs.edit().putBoolean("offline_devanagari", enabled).apply()
+  }
+
+  fun setAutoBorderCrop(enabled: Boolean) {
+    _autoBorderCrop.value = enabled
+    prefs.edit().putBoolean("auto_border_crop", enabled).apply()
+  }
+
   fun clearOutputFormatToNormal() {
     _mathLatex.value = false
     _tableMode.value = false
@@ -719,6 +763,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
   fun resetSession() {
     CaptureRepository.clearPages()
+    clearLastExtractedSnapshots()
     _outputText.value = ""
     _progressText.value = ""
     _statusText.value = "Session reset. Ready for new pages!"
@@ -740,13 +785,14 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     val pages = CaptureRepository.pages.value
     if (pages.isEmpty()) return
     viewModelScope.launch {
-      _statusText.value = "Creating PDF (${pages.size} page(s))..."
+      _statusText.value = "Creating Searchable PDF (${pages.size} page(s))..."
+      val scriptMode = if (_offlineDevanagari.value) OfflineScriptMode.DEVANAGARI else OfflineScriptMode.LATIN
       val ok = runCatching {
         context.contentResolver.openOutputStream(uri)?.use { os ->
-          OcrEngineCore.savePagesToPdf(pages, os)
+          OcrEngineCore.savePagesToPdf(pages, os, searchable = true, scriptMode = scriptMode)
         } ?: false
       }.getOrDefault(false)
-      val msg = if (ok) "Saved ${pages.size}-page PDF cleanly!" else "Could not create PDF file."
+      val msg = if (ok) "Saved ${pages.size}-page Searchable PDF (Ctrl+F text layer)!" else "Could not create PDF file."
       _statusText.value = msg
       runCatching { Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
     }
@@ -920,9 +966,21 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     var lastOcrError: String? = null
     idleReleaseJob?.cancel()
 
+    clearLastExtractedSnapshots()
+    val snapCopies = pages.mapNotNull { p ->
+      if (p.bitmap.isRecycled) null
+      else runCatching {
+        val cfg = p.bitmap.config ?: android.graphics.Bitmap.Config.ARGB_8888
+        CapturedPage(p.label, p.bitmap.copy(cfg, false))
+      }.getOrNull()
+    }
+    _lastExtractedPages.value = snapCopies
+
+    val scriptMode = if (_offlineDevanagari.value) OfflineScriptMode.DEVANAGARI else OfflineScriptMode.LATIN
+
     for (i in pages.indices) {
       _progressText.value = "OCR ${i + 1}/${pages.size}"
-      val txt = when (mode) {
+      val baseTxt = when (mode) {
         OcrEngineMode.AI_VISION -> {
           _statusText.value = "Running AI Vision on ${pages[i].label} (${i + 1}/${pages.size})..."
           runCatching {
@@ -948,14 +1006,29 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         OcrEngineMode.STANDARD_PRINT -> {
           _statusText.value = "Running offline print OCR on ${pages[i].label} (${i + 1}/${pages.size})..."
           runCatching {
-            OcrEngineCore.recognizeBitmapOffline(pages[i].bitmap, _upscale2x.value, _boostInk.value)
+            OcrEngineCore.recognizeBitmapOffline(
+              bitmap = pages[i].bitmap,
+              upscale2x = _upscale2x.value,
+              boostInk = _boostInk.value,
+              scriptMode = scriptMode,
+              autoCropBorders = _autoBorderCrop.value
+            )
           }.getOrElse { err ->
             lastOcrError = formatFriendlyError(err.message)
             ""
           }
         }
       }
-      rawTexts.add(txt)
+      val txtWithQr = if (_scanQrBarcodes.value) {
+        val qrHits = runCatching { OcrEngineCore.scanBarcodesOffline(pages[i].bitmap) }.getOrDefault(emptyList())
+        if (qrHits.isNotEmpty()) {
+          val qrBlock = "[QR / Barcode Detected]\n" + qrHits.joinToString("\n")
+          if (baseTxt.isBlank()) qrBlock else "${baseTxt.trimEnd()}\n\n$qrBlock"
+        } else baseTxt
+      } else {
+        baseTxt
+      }
+      rawTexts.add(txtWithQr)
     }
     scheduleIdleEngineRelease()
 

@@ -2,6 +2,21 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.10.0] - 2026-12-22
+### Added & Improved (Dec 20–22 Bundle: Days 7–10 Cross-Platform Rollout)
+- **Day 7 — Native Searchable PDF ("Sandwich PDF") Export (Windows + Android):**
+  - **Windows (`ocr-core.ps1`, `MultiPageOCR.ps1`):** Replaced `Microsoft Print to PDF` in `Export-BitmapsToPdf` with a native pure-C# `MlpPdfWriter` embedding compressed JPEG pages + an invisible `Ctrl+F` selectable text layer (`3 Tr`) from `Windows.Media.Ocr` word coordinates — zero printer dependency.
+  - **Android (`OcrEngineCore.kt`, `MainScreenViewModel.kt`):** Upgraded `savePagesToPdf` (`PdfDocument`) to render recognized ML Kit OCR word boxes invisibly behind every captured page so exported PDFs support search & copy on any PDF viewer.
+- **Day 8 — Built-in Offline QR Code & Barcode Scanner (Web + Windows + Android):**
+  - **Web (`web/assets/js/ocr-web.js`, `jsQR.min.js`):** Added offline `BarcodeDetector` + bundled `jsQR` scanning controlled by `Scan QR / Barcodes` under Options.
+  - **Windows (`lib/zxing.dll`, `ocr-core.ps1`, `MultiPageOCR.ps1`):** Bundled `ZXing.Net` (`Invoke-BarcodeScanOnBitmap`) for offline QR, DataMatrix, Aztec, PDF417, EAN-13, UPC-A & Code 128 scanning in both Queue OCR & `Ctrl+Shift+O` Quick-Snap.
+  - **Android (`OcrEngineCore.kt`, `MainScreenViewModel.kt`, `MainScreen.kt`):** Integrated `com.google.mlkit:barcode-scanning:17.3.0` (`scanBarcodesOffline`) with `Scan QR / Barcodes` toggle in Options.
+- **Day 9 — Android Compare Photo Verify & Inline Edit (`MainScreen.kt`, `MainScreenViewModel.kt`):**
+  - Cached extracted page bitmaps (`lastExtractedPages`) even when `Auto-reset` clears the queue, and added a collapsible **Compare Photo** (`<` / `>`) verify preview directly above the output editor.
+- **Day 10 — Android Auto Border Trim & Offline Hindi/Devanagari Pack (`OcrEngineCore.kt`, `MainScreen.kt`):**
+  - Added `autoTrimDocumentBorders` (`Auto Trim Borders`) to clean uniform margins around tilted/framed notebook photos, and added `com.google.mlkit:text-recognition-devanagari:16.0.1` (`Offline Hindi / Devanagari Pack (ML Kit)` toggle).
+- **Web (`rahool.me`) Checksums & Release Parity:** Added expandable SHA-256 checksums in `#downloads` and updated `/api/download` to `v1.10.0`.
+
 ## [1.9.2] - 2026-12-19
 ### Fixed
 - **Windows Installed Apps & Shortcuts Isolation (`MLPocrSetup.cs`, `MultiPageOCR.ps1`):**

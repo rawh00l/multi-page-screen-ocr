@@ -65,6 +65,164 @@ public class NativeInput {
 }
 "@
 
+Add-Type -ReferencedAssemblies System.Drawing @"
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+public sealed class MlpPdfWord {
+    public string Text;
+    public double X;
+    public double Y;
+    public double Width;
+    public double Height;
+}
+
+public static class MlpPdfWriter {
+    private static byte[] EncodeOpaqueJpeg(Bitmap src, out int width, out int height) {
+        width = Math.Max(1, src.Width);
+        height = Math.Max(1, src.Height);
+        using (var flat = new Bitmap(width, height, PixelFormat.Format24bppRgb)) {
+            using (var g = Graphics.FromImage(flat)) {
+                g.Clear(Color.White);
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(src, 0, 0, width, height);
+            }
+            using (var ms = new MemoryStream()) {
+                ImageCodecInfo jpgCodec = null;
+                foreach (var c in ImageCodecInfo.GetImageEncoders()) {
+                    if (c.MimeType == "image/jpeg") { jpgCodec = c; break; }
+                }
+                if (jpgCodec != null) {
+                    using (var ep = new EncoderParameters(1)) {
+                        ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 90L);
+                        flat.Save(ms, jpgCodec, ep);
+                    }
+                } else {
+                    flat.Save(ms, ImageFormat.Jpeg);
+                }
+                return ms.ToArray();
+            }
+        }
+    }
+
+    private static string EscapePdfWinAnsi(string s) {
+        if (string.IsNullOrEmpty(s)) return "";
+        var sb = new StringBuilder(s.Length);
+        foreach (char ch in s) {
+            if (ch == '\\') sb.Append("\\\\");
+            else if (ch == '(') sb.Append("\\(");
+            else if (ch == ')') sb.Append("\\)");
+            else if (ch >= 32 && ch <= 126) sb.Append(ch);
+            else if (ch >= 160 && ch <= 255) sb.Append("\\" + Convert.ToString((int)ch, 8).PadLeft(3, '0'));
+            else sb.Append(' ');
+        }
+        return sb.ToString();
+    }
+
+    public static void WriteSearchablePdf(string outputPath, Bitmap[] pages, MlpPdfWord[][] wordsPerPage) {
+        if (pages == null || pages.Length == 0) throw new ArgumentException("No images provided for PDF export.");
+        var objs = new List<byte[]>();
+        Action<byte[]> addObj = (b) => objs.Add(b);
+        Func<string, byte[]> ascii = (s) => Encoding.ASCII.GetBytes(s);
+
+        // Object 1: Catalog, Object 2: Pages (placeholders filled below), Object 3: Font Helvetica
+        addObj(null);
+        addObj(null);
+        addObj(ascii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"));
+
+        var pageObjIds = new List<int>();
+        for (int i = 0; i < pages.Length; i++) {
+            int w, h;
+            byte[] jpg = EncodeOpaqueJpeg(pages[i], out w, out h);
+            int imgObjId = objs.Count + 1;
+            using (var imgStream = new MemoryStream()) {
+                byte[] hdr = ascii(string.Format(CultureInfo.InvariantCulture,
+                    "<< /Type /XObject /Subtype /Image /Width {0} /Height {1} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {2} >>\nstream\n",
+                    w, h, jpg.Length));
+                imgStream.Write(hdr, 0, hdr.Length);
+                imgStream.Write(jpg, 0, jpg.Length);
+                byte[] ftr = ascii("\nendstream");
+                imgStream.Write(ftr, 0, ftr.Length);
+                addObj(imgStream.ToArray());
+            }
+
+            var contentSb = new StringBuilder();
+            var words = (wordsPerPage != null && i < wordsPerPage.Length) ? wordsPerPage[i] : null;
+            if (words != null && words.Length > 0) {
+                contentSb.Append("BT\n3 Tr\n");
+                foreach (var wd in words) {
+                    if (wd == null || string.IsNullOrWhiteSpace(wd.Text)) continue;
+                    string esc = EscapePdfWinAnsi(wd.Text.Trim());
+                    if (string.IsNullOrWhiteSpace(esc)) continue;
+                    double fs = Math.Max(6.0, wd.Height * 0.85);
+                    double pdfY = Math.Max(0.0, h - (wd.Y + wd.Height * 0.85));
+                    double estWidth = Math.Max(1.0, wd.Text.Trim().Length * fs * 0.52);
+                    double hScale = Math.Max(40.0, Math.Min(260.0, (wd.Width / estWidth) * 100.0));
+                    contentSb.AppendFormat(CultureInfo.InvariantCulture,
+                        "/F1 {0:F2} Tf {1:F1} Tz 1 0 0 1 {2:F2} {3:F2} Tm ({4}) Tj\n",
+                        fs, hScale, wd.X, pdfY, esc);
+                }
+                contentSb.Append("100 Tz\nET\n");
+            }
+            contentSb.AppendFormat(CultureInfo.InvariantCulture, "q {0} 0 0 {1} 0 0 cm /Im0 Do Q\n", w, h);
+
+            byte[] contentBytes = ascii(contentSb.ToString());
+            int contentObjId = objs.Count + 1;
+            using (var cs = new MemoryStream()) {
+                byte[] hdr = ascii(string.Format(CultureInfo.InvariantCulture, "<< /Length {0} >>\nstream\n", contentBytes.Length));
+                cs.Write(hdr, 0, hdr.Length);
+                cs.Write(contentBytes, 0, contentBytes.Length);
+                byte[] ftr = ascii("\nendstream");
+                cs.Write(ftr, 0, ftr.Length);
+                addObj(cs.ToArray());
+            }
+
+            int pageObjId = objs.Count + 1;
+            addObj(ascii(string.Format(CultureInfo.InvariantCulture,
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {0} {1}] /Resources << /XObject << /Im0 {2} 0 R >> /Font << /F1 3 0 R >> >> /Contents {3} 0 R >>",
+                w, h, imgObjId, contentObjId)));
+            pageObjIds.Add(pageObjId);
+        }
+
+        objs[0] = ascii("<< /Type /Catalog /Pages 2 0 R >>");
+        var kids = new StringBuilder();
+        foreach (int id in pageObjIds) kids.Append(id).Append(" 0 R ");
+        objs[1] = ascii(string.Format(CultureInfo.InvariantCulture, "<< /Type /Pages /Kids [{0}] /Count {1} >>", kids.ToString().Trim(), pageObjIds.Count));
+
+        using (var fs = new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.None)) {
+            byte[] header = new byte[] { (byte)'%', (byte)'P', (byte)'D', (byte)'F', (byte)'-', (byte)'1', (byte)'.', (byte)'4', (byte)'\n', (byte)'%', 0xE2, 0xE3, 0xCF, 0xD3, (byte)'\n' };
+            fs.Write(header, 0, header.Length);
+
+            var offsets = new long[objs.Count + 1];
+            for (int i = 0; i < objs.Count; i++) {
+                offsets[i + 1] = fs.Position;
+                byte[] prefix = ascii((i + 1).ToString(CultureInfo.InvariantCulture) + " 0 obj\n");
+                fs.Write(prefix, 0, prefix.Length);
+                fs.Write(objs[i], 0, objs[i].Length);
+                byte[] suffix = ascii("\nendobj\n");
+                fs.Write(suffix, 0, suffix.Length);
+            }
+
+            long xrefPos = fs.Position;
+            byte[] xrefHdr = ascii(string.Format(CultureInfo.InvariantCulture, "xref\n0 {0}\n0000000000 65535 f \n", objs.Count + 1));
+            fs.Write(xrefHdr, 0, xrefHdr.Length);
+            for (int i = 1; i <= objs.Count; i++) {
+                byte[] entry = ascii(string.Format(CultureInfo.InvariantCulture, "{0:D10} 00000 n \n", offsets[i]));
+                fs.Write(entry, 0, entry.Length);
+            }
+            byte[] trailer = ascii(string.Format(CultureInfo.InvariantCulture, "trailer\n<< /Size {0} /Root 1 0 R >>\nstartxref\n{1}\n%%EOF\n", objs.Count + 1, xrefPos));
+            fs.Write(trailer, 0, trailer.Length);
+        }
+    }
+}
+"@
+
 $null = [Windows.Storage.Streams.InMemoryRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
 $null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
 $null = [Windows.Data.Pdf.PdfDocument, Windows.Data.Pdf, ContentType = WindowsRuntime]
@@ -218,7 +376,7 @@ function Format-OcrResultByLayout {
     return ($outLines -join [Environment]::NewLine)
 }
 
-function Invoke-OcrOnBitmap {
+function Invoke-OcrDetailedOnBitmap {
     param(
         [Parameter(Mandatory)][System.Drawing.Bitmap]$Bitmap,
         [Parameter(Mandatory)]$OcrEngine,
@@ -233,9 +391,13 @@ function Invoke-OcrOnBitmap {
     }
     $targetBmp = $workBmp
     $createdScaled = $null
+    $appliedScale = 1.0
     if ($Upscale2x) {
         $createdScaled = Scale-BitmapForOcr -Bitmap $workBmp -Scale 2.0
-        if ($createdScaled) { $targetBmp = $createdScaled }
+        if ($createdScaled) {
+            $targetBmp = $createdScaled
+            $appliedScale = 2.0
+        }
     }
 
     $ms = New-Object System.IO.MemoryStream
@@ -256,13 +418,104 @@ function Invoke-OcrOnBitmap {
         $softBmp = Await-WinRT -WinRtTask ($decoder.GetSoftwareBitmapAsync()) -ResultType ([Windows.Graphics.Imaging.SoftwareBitmap])
         $ocrResult = Await-WinRT -WinRtTask ($OcrEngine.RecognizeAsync($softBmp)) -ResultType ([Windows.Media.Ocr.OcrResult])
 
-        return (Normalize-MathGlitches -Text (Format-OcrResultByLayout -OcrResult $ocrResult))
+        $wordList = New-Object System.Collections.Generic.List[MlpPdfWord]
+        if ($ocrResult -and $ocrResult.Lines) {
+            foreach ($line in $ocrResult.Lines) {
+                foreach ($w in $line.Words) {
+                    $r = $w.BoundingRect
+                    $pw = New-Object MlpPdfWord
+                    $pw.Text = [string]$w.Text
+                    $pw.X = $r.X / $appliedScale
+                    $pw.Y = $r.Y / $appliedScale
+                    $pw.Width = [Math]::Max(2.0, $r.Width / $appliedScale)
+                    $pw.Height = [Math]::Max(6.0, $r.Height / $appliedScale)
+                    $wordList.Add($pw)
+                }
+            }
+        }
+        $cleanText = Normalize-MathGlitches -Text (Format-OcrResultByLayout -OcrResult $ocrResult)
+        return @{
+            Text  = $cleanText
+            Words = $wordList.ToArray()
+        }
     } finally {
         if ($softBmp) { try { $softBmp.Dispose() } catch {} }
         $ms.Dispose()
         $ras.Dispose()
         if ($createdScaled) { $createdScaled.Dispose() }
         if ($boostedBmp) { $boostedBmp.Dispose() }
+    }
+}
+
+function Invoke-OcrOnBitmap {
+    param(
+        [Parameter(Mandatory)][System.Drawing.Bitmap]$Bitmap,
+        [Parameter(Mandatory)]$OcrEngine,
+        [bool]$Upscale2x = $true,
+        [bool]$BoostInk = $false
+    )
+    $res = Invoke-OcrDetailedOnBitmap -Bitmap $Bitmap -OcrEngine $OcrEngine -Upscale2x $Upscale2x -BoostInk $BoostInk
+    return [string]$res.Text
+}
+
+$script:ZXingLoaded = $false
+function Ensure-BarcodeDecoderLoaded {
+    if ($script:ZXingLoaded) { return $true }
+    try {
+        $candidates = @(
+            (Join-Path $PSScriptRoot "lib\zxing.dll"),
+            (Join-Path $PSScriptRoot "zxing.dll")
+        )
+        foreach ($cand in $candidates) {
+            if (Test-Path $cand) {
+                Add-Type -Path $cand
+                $script:ZXingLoaded = $true
+                return $true
+            }
+        }
+    } catch {}
+    return $false
+}
+
+function Invoke-BarcodeScanOnBitmap {
+    param([Parameter(Mandatory)][System.Drawing.Bitmap]$Bitmap)
+    if (-not (Ensure-BarcodeDecoderLoaded)) { return @() }
+    $flat = $null
+    try {
+        $flat = New-Object System.Drawing.Bitmap($Bitmap.Width, $Bitmap.Height, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+        $g = [System.Drawing.Graphics]::FromImage($flat)
+        try {
+            $g.Clear([System.Drawing.Color]::White)
+            $g.DrawImage($Bitmap, 0, 0, $Bitmap.Width, $Bitmap.Height)
+        } finally {
+            $g.Dispose()
+        }
+        $reader = New-Object ZXing.BarcodeReader
+        $reader.AutoRotate = $true
+        $reader.Options.TryHarder = $true
+        $results = $reader.DecodeMultiple($flat)
+        if (-not $results -or $results.Count -eq 0) {
+            $single = $reader.Decode($flat)
+            if ($single) { $results = @($single) }
+        }
+        $out = New-Object System.Collections.Generic.List[string]
+        $seen = @{}
+        foreach ($r in @($results)) {
+            if ($r -and -not [string]::IsNullOrWhiteSpace($r.Text)) {
+                $fmt = [string]$r.BarcodeFormat
+                $val = [string]$r.Text.Trim()
+                $key = "$fmt|$val"
+                if (-not $seen.ContainsKey($key)) {
+                    $seen[$key] = $true
+                    $out.Add("[$fmt] $val")
+                }
+            }
+        }
+        return $out.ToArray()
+    } catch {
+        return @()
+    } finally {
+        if ($flat) { $flat.Dispose() }
     }
 }
 
@@ -737,56 +990,30 @@ function Convert-PdfToBitmaps {
 function Export-BitmapsToPdf {
     param(
         [Parameter(Mandatory)][System.Drawing.Bitmap[]]$Bitmaps,
-        [Parameter(Mandatory)][string]$OutputPath
+        [Parameter(Mandatory)][string]$OutputPath,
+        $OcrEngine = $null,
+        [bool]$Searchable = $true,
+        [bool]$BoostInk = $false
     )
     if ($Bitmaps.Count -eq 0) { throw "No images provided for PDF export." }
-    $pdfPrinter = [System.Drawing.Printing.PrinterSettings]::InstalledPrinters | Where-Object { $_ -eq "Microsoft Print to PDF" } | Select-Object -First 1
-    if (-not $pdfPrinter) {
-        throw "Windows 'Microsoft Print to PDF' printer is not enabled on this PC."
+    $wordPages = New-Object System.Collections.Generic.List[MlpPdfWord[]]
+    $engineToUse = $OcrEngine
+    if ($Searchable -and -not $engineToUse) {
+        try { $engineToUse = Get-WindowsOcrEngine } catch {}
     }
-
-    $pd = New-Object System.Drawing.Printing.PrintDocument
-    $pd.PrinterSettings.PrinterName = $pdfPrinter
-    $pd.PrinterSettings.PrintToFile = $true
-    $pd.PrinterSettings.PrintFileName = $OutputPath
-    $pd.PrintController = New-Object System.Drawing.Printing.StandardPrintController
-    $pd.DefaultPageSettings.Margins = New-Object System.Drawing.Printing.Margins(25, 25, 25, 25)
-
-    $state = @{ Index = 0; Pages = $Bitmaps }
-    $pd.add_QueryPageSettings({
-        param($sender, $e)
-        $i = $state.Index
-        if ($i -lt $state.Pages.Count) {
-            $b = $state.Pages[$i]
-            $e.PageSettings.Landscape = ($b.Width -gt $b.Height)
-        }
-    }.GetNewClosure())
-
-    $pd.add_PrintPage({
-        param($sender, $e)
-        $i = $state.Index
-        if ($i -lt $state.Pages.Count) {
-            $bmp = $state.Pages[$i]
-            $bounds = $e.MarginBounds
-            $ratio = [Math]::Min($bounds.Width / [double][Math]::Max(1, $bmp.Width), $bounds.Height / [double][Math]::Max(1, $bmp.Height))
-            $drawW = [Math]::Max(1, [int]($bmp.Width * $ratio))
-            $drawH = [Math]::Max(1, [int]($bmp.Height * $ratio))
-            $drawX = $bounds.Left + [int](($bounds.Width - $drawW) / 2)
-            $drawY = $bounds.Top + [int](($bounds.Height - $drawH) / 2)
-            $e.Graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-            $e.Graphics.DrawImage($bmp, $drawX, $drawY, $drawW, $drawH)
-            $state.Index = $i + 1
-            $e.HasMorePages = ($state.Index -lt $state.Pages.Count)
+    foreach ($bmp in $Bitmaps) {
+        if ($Searchable -and $engineToUse) {
+            try {
+                $det = Invoke-OcrDetailedOnBitmap -Bitmap $bmp -OcrEngine $engineToUse -Upscale2x $true -BoostInk $BoostInk
+                $wordPages.Add([MlpPdfWord[]]$det.Words)
+            } catch {
+                $wordPages.Add([MlpPdfWord[]]@())
+            }
         } else {
-            $e.HasMorePages = $false
+            $wordPages.Add([MlpPdfWord[]]@())
         }
-    }.GetNewClosure())
-
-    try {
-        $pd.Print()
-    } finally {
-        $pd.Dispose()
     }
+    [MlpPdfWriter]::WriteSearchablePdf($OutputPath, $Bitmaps, $wordPages.ToArray())
 }
 
 

@@ -44,7 +44,7 @@
           "image": "https://rahool.me/assets/img/hero-ocr.jpg",
           "applicationCategory": "UtilitiesApplication",
           "operatingSystem": "Web, Windows 10, Windows 11, Android 8.0+",
-          "softwareVersion": "1.9.2",
+          "softwareVersion": "1.10.0",
           "downloadUrl": "https://github.com/rawh00l/multi-page-screen-ocr/releases/latest",
           "isAccessibleForFree": true,
           "featureList": [
@@ -75,7 +75,7 @@
             "https://github.com/rawh00l/multi-page-screen-ocr",
             "1-Click OCR + Translate and regional script switcher (Hindi, Tamil, Bengali, Arabic, Japanese, English)",
             "Chrome & Edge Web Clipper extension + Windows Global Quick-Snap hotkey (Ctrl+Shift+O)",
-            "https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.9.2"
+            "https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.10.0"
           ],
           "offers": {
             "@type": "Offer",
@@ -168,7 +168,7 @@
           decoding="async"
         />
         <a href="#downloads" class="hero-frame-pill">
-          MLPocr v1.9.2 — Apps, Web Clipper &amp; OCR+Translate live &nbsp;›
+          MLPocr v1.10.0 — Searchable PDF, QR Scanner &amp; Devanagari live &nbsp;›
         </a>
       </div>
 
@@ -222,8 +222,8 @@
 
           <div class="window-meta">
             <span id="quotaBadge" class="badge badge-brand">Free Daily Quota / Tab Key</span>
-            <button id="btnWhatsNewWeb" type="button" class="btn btn-sm btn-quiet" title="View What's New in v1.9.2 &amp; Keyboard Shortcuts">
-              What's New v1.9.2 • Shortcuts
+            <button id="btnWhatsNewWeb" type="button" class="btn btn-sm btn-quiet" title="View What's New in v1.10.0 &amp; Keyboard Shortcuts">
+              What's New v1.10.0 • Shortcuts
             </button>
             <button id="btnToggleByokDrawer" type="button" class="btn btn-sm btn-quiet" style="display: none;">
               Use your own Gemini key
@@ -234,16 +234,16 @@
         <div class="window-body">
           <div id="whatsNewDrawer" class="whats-new-panel" aria-label="What's New and Shortcuts">
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap;">
-              <strong>✨ What's New in MLPocr v1.9.2 (Dec 17–19 Bundle) + Quick Shortcuts</strong>
+              <strong>✨ What's New in MLPocr v1.10.0 (Dec 20–22 Rollout Bundle) + Quick Shortcuts</strong>
               <div style="display: flex; gap: 10px; align-items: center;">
                 <a href="/guide" style="font-size: 0.8rem;">Full Step-by-Step Guide ↗</a>
-                <a href="https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md" target="_blank" rel="noopener" style="font-size: 0.8rem;">Release History (v1.0.0–v1.9.2) ↗</a>
+                <a href="https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md" target="_blank" rel="noopener" style="font-size: 0.8rem;">Release History (v1.0.0–v1.10.0) ↗</a>
               </div>
             </div>
             <ul style="margin: 0 0 8px 18px; padding: 0; color: var(--text-secondary);">
-              <li><strong>1-Click OCR + Translate &amp; Regional Language Switcher:</strong> Switch printed OCR &amp; AI script (Hindi, Tamil, Bengali, Telugu, Marathi, Arabic, Japanese, Chinese, English) and translate in a single pass or click <strong>Translate Output</strong>.</li>
-              <li><strong>Windows Global Quick-Snap (<code>Ctrl+Shift+O</code>) &amp; Animated Updater:</strong> Crop &amp; auto-copy from anywhere on Windows (even from System Tray), plus an in-window animated Installing view that keeps your Taskbar icon visible cleanly.</li>
-              <li><strong>MLPocr Web Clipper (Chrome / Edge MV3) &amp; Searchable PDF:</strong> Drag-crop any YouTube frame or slide straight into <code>rahool.me</code>, or save <code>Ctrl+F</code> searchable PDFs via <a href="/searchable-pdf">Save Searchable .pdf</a>. Shortcuts: <span class="kbd-cap">Ctrl+V</span> Paste · <span class="kbd-cap">Ctrl+Enter</span> Extract · <span class="kbd-cap">Esc</span> Close.</li>
+              <li><strong>Native Searchable PDF Export Across All Platforms:</strong> Windows <code>Save PDF...</code> &amp; Android <code>Save PDF</code> now embed an invisible <code>Ctrl+F</code> selectable text layer behind every page, matching Web <a href="/searchable-pdf">Save Searchable .pdf</a>.</li>
+              <li><strong>Built-in Offline QR Code &amp; Barcode Scanner:</strong> Automatically decodes QR codes, EAN-13, UPC-A, and Code 128 in Web, Windows, and Android (toggle under Options → <em>Scan QR / Barcodes</em>).</li>
+              <li><strong>Android Compare Photo, Smart Edge Crop &amp; Hindi Pack:</strong> Verify extracted equations against captured photos inline, auto-trim notebook borders, and recognize Hindi/Devanagari offline via ML Kit. Shortcuts: <span class="kbd-cap">Ctrl+V</span> Paste · <span class="kbd-cap">Ctrl+Enter</span> Extract · <span class="kbd-cap">Esc</span> Close.</li>
             </ul>
           </div>
 
@@ -351,6 +351,7 @@
                 <label><input id="chkBoostInk" type="checkbox" checked /> Boost faded ink</label>
                 <label><input id="chkUpscale" type="checkbox" checked /> 2x Upscale (Print)</label>
                 <label><input id="chkPageLabels" type="checkbox" /> Include filenames</label>
+                <label><input id="chkScanQr" type="checkbox" checked /> Scan QR / Barcodes</label>
               </div>
 
               <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
@@ -436,28 +437,28 @@
         <div>
           <h2 class="section-display" style="color: #ffffff;">POWERFUL CHOICES</h2>
           <p class="section-sub" style="color: rgba(255,255,255,0.78);">
-            Go beyond the browser with MLPocr v1.9.2 native apps &amp; Chrome/Edge Web Clipper: Global <code>Ctrl+Shift+O</code> Quick-Snap, OCR + Translate, in-window animated updates, Searchable PDF, Markdown &amp; CSV.
+            Go beyond the browser with MLPocr v1.10.0 native apps &amp; Chrome/Edge Web Clipper: native Searchable PDF export, offline QR/Barcode scanning, Global <code>Ctrl+Shift+O</code> Quick-Snap, OCR + Translate, Markdown &amp; CSV.
           </p>
         </div>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
           <a href="https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md" target="_blank" rel="noopener" class="btn btn-on-dark">
-            Release History (v1.0.0–v1.9.2) ↗
+            Release History (v1.0.0–v1.10.0) ↗
           </a>
           <a href="/api/download?asset=release" data-download-asset="release" class="btn btn-on-dark">
-            View v1.9.2 Release ↗
+            View v1.10.0 Release ↗
           </a>
         </div>
       </div>
 
       <div id="recommendedDownload" class="download-highlight">
         <div>
-          <strong data-rec-title>Recommended for Your Device — MLPocr v1.9.2</strong>
+          <strong data-rec-title>Recommended for Your Device — MLPocr v1.10.0</strong>
           <div data-rec-sub style="font-size: 0.86rem; color: rgba(255,255,255,0.74); margin-top: 3px;">
-            Capture scrolling slides automatically on Windows, press Ctrl+Shift+O anywhere, or snip Chrome/Edge tabs with Web Clipper. Free optional sign-in or 1-click Guest download.
+            Export Ctrl+F Searchable PDFs offline on Windows &amp; Android, decode QR/Barcodes, press Ctrl+Shift+O anywhere, or snip Chrome/Edge tabs. Free optional sign-in or 1-click Guest download.
           </div>
         </div>
         <a data-rec-link href="/api/download?asset=win" data-download-asset="win" class="btn btn-primary">
-          Download v1.9.2
+          Download v1.10.0
         </a>
       </div>
 
@@ -480,7 +481,7 @@
               <a class="btn btn-sm btn-on-dark" href="/api/download?asset=win-zip" data-download-asset="win-zip">Portable ZIP</a>
             </div>
             <div style="font-size: 0.76rem; color: rgba(255,255,255,0.68); margin-top: 8px; line-height: 1.4;">
-              Direct GitHub release tag <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.9.2" target="_blank" rel="noopener" style="color:#93c5fd;">v1.9.2</a> • Open-source MIT build (click <em>More info → Run anyway</em> if SmartScreen asks on a new release).
+              Direct GitHub release tag <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.10.0" target="_blank" rel="noopener" style="color:#93c5fd;">v1.10.0</a> • Open-source MIT build (click <em>More info → Run anyway</em> if SmartScreen asks on a new release).
             </div>
           </div>
         </div>
@@ -541,6 +542,16 @@
           </div>
         </div>
       </div>
+
+      <details id="sha256Checksums" style="margin-top: 18px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 12px 16px; color: rgba(255,255,255,0.88);">
+        <summary style="cursor: pointer; font-weight: 600; font-size: 0.9rem;">Verify v1.10.0 File Integrity (SHA-256 Checksums)</summary>
+        <pre id="sha256Pre" style="margin: 10px 0 0; font-size: 0.78rem; line-height: 1.55; overflow-x: auto; color: #93c5fd;">e47cb92568a1585c7095510b4dabf4ce0ca61de03fc09ee1d0ef60749ed980b0  MLPocr-Setup.exe (608 KB)
+ee14f655d3bc0f56a696ea26cca6834c89d21a95d4c669ce2609b2495e80c718  Multi-Page-Screen-OCR-win.zip (492.1 KB)
+302539f34007c4a48b2bb8dbd0868c75c3c2e65ca81f6ee54410580696d8dd20  MultiPageScreenOCR-arm64-v8a.apk (11.41 MB)
+6418303660255cda09cfa50368983fb87acfb3296785bdfa429e6ad6ab014fae  MultiPageScreenOCR-armeabi-v7a.apk (10.26 MB)
+c77acd7aa6124182cbc30b36fa735412da02db1e8375ee9bb4bc2da7ec2d1f74  MultiPageScreenOCR-x86_64.apk (11.80 MB)
+fdb942f07ce8c66809f993aae07ee09e616d3396423fe3f3a7b42d78bbd7d155  WebClipper-Chrome-Edge.zip (81.9 KB)</pre>
+      </details>
     </div>
   </section>
 
@@ -681,7 +692,7 @@ Step 4: Click Extract &amp; Copy Text -> Clean .txt export ready</div>
           <div class="stage-panel" data-panel="wf-apps">
             <div class="stage-header">
               <span>NATIVE DESKTOP &amp; MOBILE</span>
-              <span>MLPOCR v1.9.2</span>
+              <span>MLPOCR v1.10.0</span>
             </div>
             <div class="extracted-clean" style="font-size: 0.9rem;">
 Windows App (ZIP):
@@ -883,7 +894,7 @@ Android App (ARM64 / ARMv7 / x86_64 APKs):
             <span class="faq-icon">+</span>
           </button>
           <div class="faq-body">
-            Nearly all modern smartphones use <strong>arm64-v8a (7.7 MB)</strong>. Pick <strong>armeabi-v7a (6.9 MB)</strong> only for older 32-bit ARM phones, and <strong>x86_64 (7.8 MB)</strong> for Android Studio emulators.
+            Nearly all modern smartphones use <strong>arm64-v8a (11.4 MB)</strong>. Pick <strong>armeabi-v7a (10.3 MB)</strong> only for older 32-bit ARM phones, and <strong>x86_64 (11.8 MB)</strong> for Android Studio emulators.
           </div>
         </div>
       </div>
@@ -933,10 +944,10 @@ Android App (ARM64 / ARMv7 / x86_64 APKs):
           <a href="/privacy-tools">Photo Redactor &amp; EXIF Cleaner</a>
         </div>
         <div class="footer-col">
-          <h4>Native Apps (v1.9.2)</h4>
-          <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.9.2/MLPocr-Setup.exe" rel="noopener">Windows Installer (.exe)</a>
-          <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.9.2/MultiPageScreenOCR-arm64-v8a.apk" rel="noopener">Android ARM64 APK</a>
-          <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.9.2/WebClipper-Chrome-Edge.zip" rel="noopener">Chrome / Edge Web Clipper</a>
+          <h4>Native Apps (v1.10.0)</h4>
+          <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.0/MLPocr-Setup.exe" rel="noopener">Windows Installer (.exe)</a>
+          <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.0/MultiPageScreenOCR-arm64-v8a.apk" rel="noopener">Android ARM64 APK</a>
+          <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.0/WebClipper-Chrome-Edge.zip" rel="noopener">Chrome / Edge Web Clipper</a>
           <a href="https://github.com/rawh00l/multi-page-screen-ocr/releases" target="_blank" rel="noopener">Release Archive</a>
         </div>
         <div class="footer-col">
@@ -965,7 +976,8 @@ Android App (ARM64 / ARMv7 / x86_64 APKs):
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous" defer></script>
-  <script src="/assets/js/site.js?v=1.9.3" defer></script>
-  <script src="/assets/js/ocr-web.js?v=1.9.3" defer></script>
+  <script src="/assets/js/vendor/jsQR.min.js?v=1.10.0" defer></script>
+  <script src="/assets/js/site.js?v=1.10.0" defer></script>
+  <script src="/assets/js/ocr-web.js?v=1.10.0" defer></script>
 </body>
 </html>

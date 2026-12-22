@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.9.2"
+$script:AppVersion = "1.10.0"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:LastSnapshots = New-Object System.Collections.Generic.List[hashtable]
 $script:CompareIdx = 0
@@ -25,7 +25,7 @@ $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $script:PendingUpdateRelease = $null
 $script:StagedUpdate = $null
 $script:UpdateDownloadInProgress = $false
-$script:UpdateStatusText = "Up to date (v1.9.2)"
+$script:UpdateStatusText = "Up to date (v1.10.0)"
 $script:TrayIcon = $null
 $script:IsExitRequested = $false
 $script:HotkeyId = 9001
@@ -49,6 +49,7 @@ $script:SavedIncludeHeaders = $false
 $script:SavedMathLatex = $false
 $script:SavedTableMode = $false
 $script:SavedMarkdownMode = $false
+$script:SavedScanQr = $true
 $script:VisionProvider = "Gemini"
 $script:VisionApiKey = ""
 $script:VisionEndpoint = "http://localhost:11434/v1/chat/completions"
@@ -88,6 +89,7 @@ if (Test-Path $script:ConfigPath) {
         if ($null -ne $cfg.mathLatex) { $script:SavedMathLatex = [bool]$cfg.mathLatex }
         if ($null -ne $cfg.tableMode) { $script:SavedTableMode = [bool]$cfg.tableMode }
         if ($null -ne $cfg.markdownMode) { $script:SavedMarkdownMode = [bool]$cfg.markdownMode }
+        if ($null -ne $cfg.scanQr) { $script:SavedScanQr = [bool]$cfg.scanQr }
         if (-not [string]::IsNullOrWhiteSpace($cfg.visionEndpoint)) { $script:VisionEndpoint = [string]$cfg.visionEndpoint }
         if (-not [string]::IsNullOrWhiteSpace($cfg.visionModel)) { $script:VisionModel = [string]$cfg.visionModel }
         if ($null -ne $cfg.updateNotify) { $script:UpdateNotifyEnabled = [bool]$cfg.updateNotify }
@@ -122,6 +124,7 @@ function Save-AppSettings {
             mathLatex            = $script:SavedMathLatex
             tableMode            = $script:SavedTableMode
             markdownMode         = $script:SavedMarkdownMode
+            scanQr               = $script:SavedScanQr
             visionProvider       = $script:VisionProvider
             visionKey            = $script:VisionApiKey
             visionEndpoint       = $script:VisionEndpoint
@@ -533,13 +536,14 @@ function Select-ScreenRegion {
               <CheckBox x:Name="ChkBoostInk" Content="Boost faded ink" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
               <CheckBox x:Name="ChkIncludeHeaders" Content="Include page labels" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
               <CheckBox x:Name="ChkStripWatermarks" Content="Strip headers (3+)" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
+              <CheckBox x:Name="ChkScanQr" Content="Scan QR / Barcodes" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
               <CheckBox x:Name="ChkSavePngs" Content="Auto-save PNGs" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
               <CheckBox x:Name="ChkAutoResetQueue" Content="Auto-reset" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
               <CheckBox x:Name="ChkAppendMode" Content="Append" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
             </WrapPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
               <Button x:Name="BtnSaveQueuePng" Content="Save PNGs..." Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,0,6,0" ToolTip="Save all queued screenshots as PNG files"/>
-              <Button x:Name="BtnSaveQueuePdf" Content="Save PDF..." Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,0,6,0" ToolTip="Combine all queued screenshots into one multi-page PDF"/>
+              <Button x:Name="BtnSaveQueuePdf" Content="Save PDF..." Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,0,6,0" ToolTip="Export all queued screenshots into a multi-page Searchable PDF (Ctrl+F text layer)"/>
               <Button x:Name="BtnOpenCaptures" Content="Open captures/" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12"/>
             </StackPanel>
           </Grid>
@@ -755,7 +759,7 @@ function Select-ScreenRegion {
                   <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
                     <StackPanel>
                       <TextBlock Text="About MLPocr Desktop" FontWeight="Bold" FontSize="13" Margin="0,0,0,6"/>
-                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.9.2 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
+                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.10.0 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
                       <WrapPanel>
                         <Button x:Name="BtnSetAbout" Content="About &amp; Feature Summary" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,4"/>
                         <Button x:Name="BtnSetReleases" Content="Download &amp; Release History (GitHub)" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,0,4"/>
@@ -954,6 +958,7 @@ $LblQueue         = $window.FindName("LblQueue")
 $BtnRunQueue      = $window.FindName("BtnRunQueue")
 $BtnClearQueue    = $window.FindName("BtnClearQueue")
 $ChkStripWatermarks = $window.FindName("ChkStripWatermarks")
+$ChkScanQr        = $window.FindName("ChkScanQr")
 $ChkSavePngs      = $window.FindName("ChkSavePngs")
 $ChkAutoResetQueue = $window.FindName("ChkAutoResetQueue")
 $ChkAppendMode    = $window.FindName("ChkAppendMode")
@@ -1730,6 +1735,13 @@ function Invoke-GlobalQuickSnap {
         } else {
             $text = Invoke-OcrOnBitmap -Bitmap $bmp -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
         }
+        if ($script:SavedScanQr -or ($ChkScanQr -and $ChkScanQr.IsChecked)) {
+            $qrHits = @(Invoke-BarcodeScanOnBitmap -Bitmap $bmp)
+            if ($qrHits -and $qrHits.Count -gt 0) {
+                $qrBlock = "[QR / Barcode Detected]`r`n" + ($qrHits -join "`r`n")
+                $text = if ([string]::IsNullOrWhiteSpace($text)) { $qrBlock } else { $text.TrimEnd() + "`r`n`r`n" + $qrBlock }
+            }
+        }
 
         if (-not [string]::IsNullOrWhiteSpace($text)) {
             $TxtOut.Text = $text
@@ -1869,6 +1881,7 @@ function Show-AiVisionConfigDialog {
 $CmbOcrEngine.SelectedIndex = if ($script:SavedEngineMode -eq "Vision") { 1 } else { 0 }
 $ChkBoostInk.IsChecked = $script:SavedBoostInk
 $ChkIncludeHeaders.IsChecked = $script:SavedIncludeHeaders
+if ($ChkScanQr) { $ChkScanQr.IsChecked = $script:SavedScanQr }
 Update-FormatPillsUI
 Update-VisionStatusUI
 
@@ -2009,6 +2022,13 @@ function Run-OcrOnQueue {
             } else {
                 $text = Invoke-OcrOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
                 Set-ExtractingProgressState -Active:$true -Indeterminate:$false -Percent:([Math]::Round((($i + 1) / [double]$total) * 100))
+            }
+            if ($ChkScanQr -and $ChkScanQr.IsChecked) {
+                $qrHits = @(Invoke-BarcodeScanOnBitmap -Bitmap $item.Bitmap)
+                if ($qrHits -and $qrHits.Count -gt 0) {
+                    $qrBlock = "[QR / Barcode Detected]`r`n" + ($qrHits -join "`r`n")
+                    $text = if ([string]::IsNullOrWhiteSpace($text)) { $qrBlock } else { $text.TrimEnd() + "`r`n`r`n" + $qrBlock }
+                }
             }
             $rawPages += $text
         }
@@ -2298,6 +2318,10 @@ $ChkBoostInk.Add_Checked({ $script:SavedBoostInk = $true; Save-AppSettings })
 $ChkBoostInk.Add_Unchecked({ $script:SavedBoostInk = $false; Save-AppSettings })
 $ChkIncludeHeaders.Add_Checked({ $script:SavedIncludeHeaders = $true; Save-AppSettings })
 $ChkIncludeHeaders.Add_Unchecked({ $script:SavedIncludeHeaders = $false; Save-AppSettings })
+if ($ChkScanQr) {
+    $ChkScanQr.Add_Checked({ $script:SavedScanQr = $true; Save-AppSettings })
+    $ChkScanQr.Add_Unchecked({ $script:SavedScanQr = $false; Save-AppSettings })
+}
 $BtnFmtNormal.Add_Click({ Set-OutputFormatMode -Mode "unicode" })
 if ($BtnFmtMarkdown) { $BtnFmtMarkdown.Add_Click({ Set-OutputFormatMode -Mode "markdown" }) }
 $BtnFmtTable.Add_Click({ Set-OutputFormatMode -Mode "table" })
@@ -2367,10 +2391,13 @@ $BtnSaveQueuePdf.Add_Click({
     if ($sfd.ShowDialog() -eq "OK") {
         try {
             $bmps = @($script:Queue | ForEach-Object { $_.Bitmap })
-            Export-BitmapsToPdf -Bitmaps $bmps -OutputPath $sfd.FileName
-            $LblStatus.Text = "Saved $($bmps.Count)-page PDF: $($sfd.FileName)"
+            Set-ExtractingProgressState -Active:$true -Indeterminate:$true -Status "Creating Searchable PDF ($($bmps.Count) page(s))..."
+            Export-BitmapsToPdf -Bitmaps $bmps -OutputPath $sfd.FileName -OcrEngine $script:OcrEngine -Searchable $true -BoostInk ([bool]$ChkBoostInk.IsChecked)
+            $LblStatus.Text = "Saved $($bmps.Count)-page Searchable PDF (Ctrl+F text layer): $($sfd.FileName)"
         } catch {
             [System.Windows.MessageBox]::Show($window, "Could not save PDF: $($_.Exception.Message)", "PDF Export Error", "OK", "Warning") | Out-Null
+        } finally {
+            Set-ExtractingProgressState -Active:$false
         }
     }
     $sfd.Dispose()
@@ -2502,22 +2529,22 @@ function Show-UserGuideDialog {
 }
 
 function Show-WhatsNewDialog {
-    Show-FormattedDialog -Title "What's New in MLPocr v$($script:AppVersion)" -Subtitle "Dec 17–19 Rollout Bundle • Desktop, Web, Android & Browser Extension" -Sections @(
+    Show-FormattedDialog -Title "What's New in MLPocr v$($script:AppVersion)" -Subtitle "Dec 20–22 Rollout Bundle • Desktop, Web & Android" -Sections @(
         @{
-            Heading = "1. In-Window Animated Installing View (No Taskbar Disappearance)"
-            Body = "Clicking 'Install' now transforms the MLPocr window smoothly into an animated Installing view while keeping the MLPocr icon alive on your Taskbar — zero blackout gap while updating modules, shortcuts, and cleaning old updates."
+            Heading = "1. Native Searchable PDF Export (Ctrl+F Selectable Text Layer)"
+            Body = "Save PDF... now builds multi-page Searchable ('Sandwich') PDFs directly with an invisible selectable text layer from Windows OCR behind every captured page — no Microsoft Print to PDF required!"
         },
         @{
-            Heading = "2. Regional Language Switcher & 1-Click OCR + Translate"
-            Body = "Pick any installed Windows OCR language pack or AI script (Hindi, Tamil, Bengali, Telugu, Marathi, Arabic, Japanese, Chinese, English) and optionally translate extracted text in a single pass with the new 'Translate' selector."
+            Heading = "2. Built-in QR Code & Barcode Scanner (100% Offline)"
+            Body = "Automatically decodes QR codes, EAN-13, UPC-A, Code 128, DataMatrix, and Aztec codes in queued images, PDFs, or Quick-Snap (Ctrl+Shift+O). Toggle anytime under Options -> Scan QR / Barcodes."
         },
         @{
-            Heading = "3. Global Quick-Snap Hotkey (Ctrl+Shift+O) & System Tray"
-            Body = "Press Ctrl+Shift+O from anywhere on Windows (even when MLPocr is minimized to System Tray) to draw an area box, extract text immediately, auto-copy to Clipboard, and notify cleanly."
+            Heading = "3. Cross-Platform v1.10.0 Suite Upgrades"
+            Body = "Android adds Searchable PDF export, ML Kit QR/Barcode scanning, Side-by-Side Image Compare, Smart Border Crop, and offline Hindi/Devanagari pack. Web (rahool.me) adds offline QR/Barcode scanning and visible SHA-256 download checksums."
         },
         @{
-            Heading = "4. Fixed Settings Sub-Page, Appearance & Browser Extension"
-            Body = "Consistent fixed-size Settings sub-page across all 5 categories, plus companion Chrome/Edge 'MLPocr Web Clipper' extension and Web Searchable PDF Maker at rahool.me/searchable-pdf."
+            Heading = "4. Earlier Favorites (v1.9.x)"
+            Body = "In-Window Animated Installing View (keeps Taskbar icon visible), Regional Language Switcher & 1-Click Translate, Global Quick-Snap (Ctrl+Shift+O), and Chrome/Edge Web Clipper."
         }
     )
 }
@@ -3377,7 +3404,7 @@ $window.Add_ContentRendered({
         Save-AppSettings
         $window.Dispatcher.BeginInvoke([Action]{
             try {
-                if ([System.Windows.MessageBox]::Show($window, "MLPocr upgraded to v$($script:AppVersion)!`n`n• In-Window Animated Installing View (Taskbar icon stays active)`n• Regional Language Switcher & 1-Click OCR + Translate`n• Global Quick-Snap Hotkey (Ctrl+Shift+O) from anywhere on Windows`n`nOpen 'What's New' now?", "Welcome to MLPocr v$($script:AppVersion)", "YesNo", "Information") -eq "Yes") {
+                if ([System.Windows.MessageBox]::Show($window, "MLPocr upgraded to v$($script:AppVersion)!`n`n• Native Searchable PDF Export (invisible Ctrl+F text layer)`n• Built-in Offline QR Code & Barcode Scanner`n• Android Compare Photo, Smart Edge Crop & Devanagari Pack`n`nOpen 'What's New' now?", "Welcome to MLPocr v$($script:AppVersion)", "YesNo", "Information") -eq "Yes") {
                     Show-WhatsNewDialog
                 }
             } catch {}

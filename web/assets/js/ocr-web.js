@@ -298,6 +298,7 @@
   const elChkBoostInk = document.getElementById("chkBoostInk");
   const elChkUpscale = document.getElementById("chkUpscale");
   const elChkPageLabels = document.getElementById("chkPageLabels");
+  const elChkScanQr = document.getElementById("chkScanQr");
   const elChkMathLatex = document.getElementById("chkMathLatex");
   const elChkTableMode = document.getElementById("chkTableMode");
   const elFormatBtns = Array.from(document.querySelectorAll("[data-format]"));
@@ -1126,6 +1127,72 @@
     });
   }
 
+  async function decodeQrAndBarcodesFromDataUrl(dataUrl) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onerror = () => resolve([]);
+      img.onload = async () => {
+        try {
+          const maxSide = 1600;
+          const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round((img.width || 1) * scale));
+          const h = Math.max(1, Math.round((img.height || 1) * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d", { willReadFrequently: true });
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+
+          const found = [];
+          const seen = new Set();
+          const addHit = (fmt, val) => {
+            const clean = String(val || "").trim();
+            if (!clean) return;
+            const normFmt = String(fmt || "QR_CODE").toUpperCase();
+            const key = `${normFmt}|${clean}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              found.push(`[${normFmt}] ${clean}`);
+            }
+          };
+
+          if (typeof window.BarcodeDetector === "function") {
+            try {
+              const supported = typeof window.BarcodeDetector.getSupportedFormats === "function"
+                ? await window.BarcodeDetector.getSupportedFormats()
+                : ["qr_code", "ean_13", "upc_a", "code_128", "data_matrix", "aztec", "pdf417"];
+              if (Array.isArray(supported) && supported.length > 0) {
+                const detector = new window.BarcodeDetector({ formats: supported });
+                const codes = await detector.detect(canvas);
+                for (const c of codes || []) {
+                  if (c && c.rawValue) addHit(c.format || "BARCODE", c.rawValue);
+                }
+              }
+            } catch {
+              // Fall back cleanly to bundled jsQR
+            }
+          }
+
+          if (typeof window.jsQR === "function") {
+            try {
+              const frame = ctx.getImageData(0, 0, w, h);
+              const qr = window.jsQR(frame.data, w, h, { inversionAttempts: "attemptBoth" });
+              if (qr && qr.data) addHit("QR_CODE", qr.data);
+            } catch {
+              // Ignore jsQR failure
+            }
+          }
+          resolve(found);
+        } catch {
+          resolve([]);
+        }
+      };
+      img.src = dataUrl;
+    });
+  }
+
   async function runStandardTesseract(dataUrl, label) {
     if (!window.Tesseract) {
       throw new Error("Offline print OCR library is still loading. Check internet once and retry.");
@@ -1421,12 +1488,19 @@ function extractGeminiTextLocal(data) {
             state.engine === "vision"
               ? await runVisionForItem(item.dataUrl)
               : await runStandardTesseract(item.dataUrl, item.name);
-          const text = typeof ocrRes === "string" ? ocrRes : String(ocrRes?.text || "");
+          let text = typeof ocrRes === "string" ? ocrRes : String(ocrRes?.text || "");
           if (state.lastSnapshots[i] && ocrRes && typeof ocrRes === "object") {
             state.lastSnapshots[i].ocrText = text;
             state.lastSnapshots[i].words = Array.isArray(ocrRes.words) ? ocrRes.words : [];
             state.lastSnapshots[i].ocrWidth = ocrRes.width || 0;
             state.lastSnapshots[i].ocrHeight = ocrRes.height || 0;
+          }
+          if (!elChkScanQr || elChkScanQr.checked) {
+            const qrHits = await decodeQrAndBarcodesFromDataUrl(item.dataUrl);
+            if (qrHits.length > 0) {
+              const qrBlock = `[QR / Barcode Detected]\n${qrHits.join("\n")}`;
+              text = text ? `${text.trimEnd()}\n\n${qrBlock}` : qrBlock;
+            }
           }
 
           if (text) {

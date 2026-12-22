@@ -19,7 +19,7 @@ $scriptText = Get-Content -Raw -Path $multiPagePath
 if ($scriptText -match '(?s)\[xml\]\$xaml\s*=\s*@[''"]\r?\n(.*?)\r?\n[''"]@') {
     [xml]$parsedXaml = $Matches[1]
     $wpfWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $parsedXaml))
-    foreach ($ctrlName in @("BtnAutoCapture","BtnWhatsNew","BtnSettings","BtnHeaderUpdate","PanelSettingsOverlay","TabGeneral","TabAppearance","TabApplication","TabShortcuts","TabNotifications","CmbSetTheme","CmbSetFontSize","ChkSetGuided","ChkSetTopmost","BtnSetThemeAuto","ChkSetPreventSleep","ChkSetKeepTray","ChkSetAutoUpdate","BtnSetCheckUpd","BtnSetInstallNow","BtnSetCleanUpd","PanelShortcutRows","ChkSetWorkNotify","ChkSetWorkSound","SldSetVolume","BtnSetTestSound","BtnClearText","BtnLoadPdf","CmbOcrEngine","BtnSetupVision","PanelUpdateBanner","ChkBoostInk","ChkIncludeHeaders","BtnFmtNormal","BtnFmtMarkdown","BtnFmtTable","BtnFmtLatex","BtnToggleAdvOpts","PanelAdvOptions","PanelOutputActions","BtnToggleCompare","BtnCopyExcel","BtnSaveCsv","BtnSaveMd","LblNextStep","BtnSaveQueuePng","BtnSaveQueuePdf","PanelQueuePreview","PbOcrProgress")) {
+    foreach ($ctrlName in @("BtnAutoCapture","BtnWhatsNew","BtnSettings","BtnHeaderUpdate","PanelSettingsOverlay","TabGeneral","TabAppearance","TabApplication","TabShortcuts","TabNotifications","CmbSetTheme","CmbSetFontSize","ChkSetGuided","ChkSetTopmost","BtnSetThemeAuto","ChkSetPreventSleep","ChkSetKeepTray","ChkSetAutoUpdate","BtnSetCheckUpd","BtnSetInstallNow","BtnSetCleanUpd","PanelShortcutRows","ChkSetWorkNotify","ChkSetWorkSound","SldSetVolume","BtnSetTestSound","BtnClearText","BtnLoadPdf","CmbOcrEngine","BtnSetupVision","PanelUpdateBanner","ChkBoostInk","ChkIncludeHeaders","ChkScanQr","BtnFmtNormal","BtnFmtMarkdown","BtnFmtTable","BtnFmtLatex","BtnToggleAdvOpts","PanelAdvOptions","PanelOutputActions","BtnToggleCompare","BtnCopyExcel","BtnSaveCsv","BtnSaveMd","LblNextStep","BtnSaveQueuePng","BtnSaveQueuePdf","PanelQueuePreview","PbOcrProgress")) {
         if (-not $wpfWin.FindName($ctrlName)) {
             $wpfWin.Close()
             throw "Missing expected WPF control: $ctrlName"
@@ -417,6 +417,41 @@ if (-not $pickedZip -or $pickedZip.name -ne "Multi-Page-Screen-OCR-win.zip") {
 $setupSrcText = Get-Content -Raw $setupCsPath
 if ($setupSrcText -notmatch 'isDefaultLocation' -or $setupSrcText -notmatch 'RunUninstall\([^\)]*isDefaultLocation') {
     throw "MLPocrSetup.cs must isolate custom-dir uninstall from deleting global Installed Apps registry/shortcuts."
+}
+
+# 23. Verify v1.10.0 Native Searchable PDF Export & QR/Barcode Scanner
+$pdfTestBmp = New-Object System.Drawing.Bitmap(640, 140)
+$gPdf = [System.Drawing.Graphics]::FromImage($pdfTestBmp)
+$gPdf.Clear([System.Drawing.Color]::White)
+$fPdf = New-Object System.Drawing.Font("Arial", 18)
+$gPdf.DrawString("Searchable PDF Layer Test 42", $fPdf, [System.Drawing.Brushes]::Black, 24, 42)
+$gPdf.Dispose()
+$fPdf.Dispose()
+$testPdfPath = Join-Path $env:TEMP "mlpocr_test_searchable.pdf"
+if (Test-Path $testPdfPath) { Remove-Item $testPdfPath -Force }
+Export-BitmapsToPdf -Bitmaps @($pdfTestBmp) -OutputPath $testPdfPath -OcrEngine $engine -Searchable $true
+$pdfTestBmp.Dispose()
+if (-not (Test-Path $testPdfPath)) { throw "Export-BitmapsToPdf did not create PDF file." }
+$pdfBytes = [System.IO.File]::ReadAllBytes($testPdfPath)
+$pdfAscii = [System.Text.Encoding]::ASCII.GetString($pdfBytes)
+Remove-Item $testPdfPath -Force -ErrorAction SilentlyContinue
+if (-not $pdfAscii.StartsWith("%PDF-1.4") -or $pdfAscii -notmatch "3 Tr" -or ($pdfAscii -notmatch "Searchable" -and $pdfAscii -notmatch "Layer")) {
+    throw "Exported PDF missing Searchable invisible text layer (3 Tr / recognized text)."
+}
+
+if (-not (Ensure-BarcodeDecoderLoaded)) {
+    throw "lib\zxing.dll could not be loaded."
+}
+$qrWriter = New-Object ZXing.BarcodeWriter
+$qrWriter.Format = [ZXing.BarcodeFormat]::QR_CODE
+$qrOpts = New-Object ZXing.Common.EncodingOptions
+$qrOpts.Width = 220; $qrOpts.Height = 220; $qrOpts.Margin = 4
+$qrWriter.Options = $qrOpts
+$qrBmp = $qrWriter.Write("https://rahool.me")
+$qrHits = @(Invoke-BarcodeScanOnBitmap -Bitmap $qrBmp)
+$qrBmp.Dispose()
+if (($qrHits -join "`n") -notmatch "https://rahool\.me") {
+    throw "Invoke-BarcodeScanOnBitmap failed to decode QR code: $($qrHits -join '; ')"
 }
 
 Set-PreventSleepState -Enabled $false

@@ -20,8 +20,8 @@ android {
     applicationId = "com.rawh00l.multipagescreenocr"
     minSdk = 26
     targetSdk = 35
-    versionCode = 32
-    versionName = "1.9.2"
+    versionCode = 33
+    versionName = "1.10.0"
   }
 
   signingConfigs {
@@ -112,5 +112,7 @@ dependencies {
   implementation(libs.androidx.lifecycle.viewmodel.navigation3)
 
   implementation(libs.mlkit.text.recognition)
+  implementation(libs.mlkit.text.recognition.devanagari)
+  implementation(libs.mlkit.barcode.scanning)
   implementation(libs.kotlinx.coroutines.play.services)
 }
