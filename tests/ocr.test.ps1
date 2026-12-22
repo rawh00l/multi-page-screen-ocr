@@ -454,6 +454,18 @@ if (($qrHits -join "`n") -notmatch "https://rahool\.me") {
     throw "Invoke-BarcodeScanOnBitmap failed to decode QR code: $($qrHits -join '; ')"
 }
 
+# 24. Verify v1.10.1 lock-free icon/DLL loading & post-exit PendingSwapDir staging
+$icoPathTest = Join-Path $rootDir "app-icon.ico"
+$memIco = New-MemoryDrawingIcon -Path $icoPathTest -Width 32 -Height 32
+if (-not $memIco) { throw "New-MemoryDrawingIcon returned null." }
+$fsLockCheck = [System.IO.File]::Open($icoPathTest, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+$fsLockCheck.Dispose()
+$memIco.Dispose()
+$updScriptText = New-UpdateInstallScript -SourceDir "C:\src" -TargetDir "C:\dst" -NewVersion "v1.10.1" -PendingSwapDir "C:\swap" -FilesAlreadyCopied
+if ($updScriptText -notmatch "Pending swap attempt" -or $updScriptText -notmatch "C:\\swap") {
+    throw "New-UpdateInstallScript missing PendingSwapDir post-exit swap logic."
+}
+
 Set-PreventSleepState -Enabled $false
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

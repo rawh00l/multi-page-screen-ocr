@@ -2,6 +2,12 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.10.1] - 2026-12-22
+### Fixed
+- **Windows In-App Auto-Updater File Lock Fix (`MultiPageOCR.ps1`, `ocr-core.ps1`):**
+  - Loaded `app-icon.ico` (`New-MemoryDrawingIcon` + `MemoryStream`) and `lib\zxing.dll` (`[Reflection.Assembly]::Load([byte[]])`) purely from RAM instead of holding OS file handles on disk.
+  - Updated `Invoke-InstallUpdate` & `New-UpdateInstallScript` to skip byte-identical files (via SHA-256) and stage any locked file cleanly into `-PendingSwapDir` for post-exit replacement alongside `MLPocr.exe`.
+
 ## [1.10.0] - 2026-12-22
 ### Added & Improved (Dec 20–22 Bundle: Days 7–10 Cross-Platform Rollout)
 - **Day 7 — Native Searchable PDF ("Sandwich PDF") Export (Windows + Android):**

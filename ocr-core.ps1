@@ -468,13 +468,34 @@ function Ensure-BarcodeDecoderLoaded {
         )
         foreach ($cand in $candidates) {
             if (Test-Path $cand) {
-                Add-Type -Path $cand
+                # Load from RAM bytes so updating lib\zxing.dll never hits an OS file lock
+                [byte[]]$dllBytes = [System.IO.File]::ReadAllBytes($cand)
+                $null = [System.Reflection.Assembly]::Load($dllBytes)
                 $script:ZXingLoaded = $true
                 return $true
             }
         }
     } catch {}
     return $false
+}
+
+function New-MemoryDrawingIcon {
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [int]$Width = 0,
+        [int]$Height = 0
+    )
+    if (-not (Test-Path $Path)) { return $null }
+    [byte[]]$bytes = [System.IO.File]::ReadAllBytes($Path)
+    $ms = New-Object System.IO.MemoryStream(, $bytes)
+    try {
+        if ($Width -gt 0 -and $Height -gt 0) {
+            return (New-Object System.Drawing.Icon($ms, $Width, $Height))
+        }
+        return (New-Object System.Drawing.Icon($ms))
+    } finally {
+        $ms.Dispose()
+    }
 }
 
 function Invoke-BarcodeScanOnBitmap {
@@ -1244,6 +1265,7 @@ function New-UpdateInstallScript {
         [int]$WaitProcessId = 0,
         [string]$LogPath = "",
         [string]$PendingExePath = "",
+        [string]$PendingSwapDir = "",
         [switch]$FilesAlreadyCopied,
         [switch]$NoLaunch
     )
@@ -1255,6 +1277,7 @@ function New-UpdateInstallScript {
     $escVer = $NewVersion.TrimStart("v", "V") -replace "'", "''"
     $escLog = $LogPath -replace "'", "''"
     $escExe = $PendingExePath -replace "'", "''"
+    $escSwap = $PendingSwapDir -replace "'", "''"
     $alreadyFlag = if ($FilesAlreadyCopied) { '$true' } else { '$false' }
     $launchFlag = if ($NoLaunch) { '$false' } else { '$true' }
 
@@ -1265,7 +1288,7 @@ function Write-UpdLog([string]`$msg) {
     if ([string]::IsNullOrWhiteSpace(`$logFile)) { return }
     try { "[`$(Get-Date -Format s)] `$msg" | Add-Content -Path `$logFile -Encoding UTF8 } catch {}
 }
-Write-UpdLog "Updater started (waitPid=$WaitProcessId, src='$escSrc', dst='$escDst', ver='$escVer', preCopied=$alreadyFlag)"
+Write-UpdLog "Updater started (waitPid=$WaitProcessId, src='$escSrc', dst='$escDst', ver='$escVer', preCopied=$alreadyFlag, swap='$escSwap')"
 if ($WaitProcessId -gt 0) {
     1..80 | ForEach-Object {
         if (-not (Get-Process -Id $WaitProcessId -ErrorAction SilentlyContinue)) { return }
@@ -1299,24 +1322,39 @@ if (-not $alreadyFlag) {
             Start-Sleep -Milliseconds 200
         }
     }
-} elseif (-not [string]::IsNullOrWhiteSpace('$escExe') -and (Test-Path '$escExe')) {
-    `$copiedOk = `$false
-    `$dstExe = Join-Path '$escDst' 'MLPocr.exe'
-    for (`$try = 1; `$try -le 8; `$try++) {
-        try {
-            Copy-Item -Path '$escExe' -Destination `$dstExe -Force -ErrorAction Stop
-            `$copiedOk = `$true
-            break
-        } catch {
-            Write-UpdLog "Exe swap attempt `$try failed: `$(`$_.Exception.Message)"
-            Start-Sleep -Milliseconds 120
+} else {
+    if (-not [string]::IsNullOrWhiteSpace('$escSwap') -and (Test-Path '$escSwap')) {
+        `$copiedOk = `$false
+        for (`$try = 1; `$try -le 8; `$try++) {
+            try {
+                Copy-Item -Path '$escSwap\*' -Destination '$escDst' -Recurse -Force -ErrorAction Stop
+                `$copiedOk = `$true
+                break
+            } catch {
+                Write-UpdLog "Pending swap attempt `$try failed: `$(`$_.Exception.Message)"
+                Start-Sleep -Milliseconds 140
+            }
+        }
+    }
+    if (`$copiedOk -and -not [string]::IsNullOrWhiteSpace('$escExe') -and (Test-Path '$escExe')) {
+        `$copiedOk = `$false
+        `$dstExe = Join-Path '$escDst' 'MLPocr.exe'
+        for (`$try = 1; `$try -le 8; `$try++) {
+            try {
+                Copy-Item -Path '$escExe' -Destination `$dstExe -Force -ErrorAction Stop
+                `$copiedOk = `$true
+                break
+            } catch {
+                Write-UpdLog "Exe swap attempt `$try failed: `$(`$_.Exception.Message)"
+                Start-Sleep -Milliseconds 120
+            }
         }
     }
 }
 Write-UpdLog "Copy result: `$copiedOk"
 
 if (`$copiedOk) {
-    foreach (`$old in @('$escUpd', '$escZip', '$escTmp')) {
+    foreach (`$old in @('$escUpd', '$escZip', '$escTmp', '$escSwap')) {
         if (-not [string]::IsNullOrWhiteSpace(`$old) -and (Test-Path `$old)) {
             Remove-Item `$old -Recurse -Force -ErrorAction SilentlyContinue
         }

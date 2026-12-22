@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.10.0"
+$script:AppVersion = "1.10.1"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:LastSnapshots = New-Object System.Collections.Generic.List[hashtable]
 $script:CompareIdx = 0
@@ -25,7 +25,7 @@ $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $script:PendingUpdateRelease = $null
 $script:StagedUpdate = $null
 $script:UpdateDownloadInProgress = $false
-$script:UpdateStatusText = "Up to date (v1.10.0)"
+$script:UpdateStatusText = "Up to date (v1.10.1)"
 $script:TrayIcon = $null
 $script:IsExitRequested = $false
 $script:HotkeyId = 9001
@@ -759,7 +759,7 @@ function Select-ScreenRegion {
                   <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
                     <StackPanel>
                       <TextBlock Text="About MLPocr Desktop" FontWeight="Bold" FontSize="13" Margin="0,0,0,6"/>
-                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.10.0 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
+                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.10.1 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
                       <WrapPanel>
                         <Button x:Name="BtnSetAbout" Content="About &amp; Feature Summary" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,4"/>
                         <Button x:Name="BtnSetReleases" Content="Download &amp; Release History (GitHub)" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,0,4"/>
@@ -890,25 +890,29 @@ $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader
 $iconFile = Join-Path $PSScriptRoot "app-icon.ico"
 if (Test-Path $iconFile) {
     try {
-        $icoDecoder = [System.Windows.Media.Imaging.BitmapDecoder]::Create(
-            [Uri]::new($iconFile),
-            [System.Windows.Media.Imaging.BitmapCreateOptions]::DelayCreation,
-            [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
-        )
-        $bestFrame = $icoDecoder.Frames | Sort-Object PixelWidth -Descending | Where-Object { $_.PixelWidth -le 64 } | Select-Object -First 1
-        if (-not $bestFrame) { $bestFrame = $icoDecoder.Frames | Sort-Object PixelWidth -Descending | Select-Object -First 1 }
-        if ($bestFrame) { $window.Icon = $bestFrame }
-    } catch {
-        try { $window.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create([Uri]::new($iconFile)) } catch {}
-    }
+        [byte[]]$icoBytes = [System.IO.File]::ReadAllBytes($iconFile)
+        $icoMs = New-Object System.IO.MemoryStream(, $icoBytes)
+        try {
+            $icoDecoder = [System.Windows.Media.Imaging.BitmapDecoder]::Create(
+                $icoMs,
+                [System.Windows.Media.Imaging.BitmapCreateOptions]::None,
+                [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+            )
+            $bestFrame = $icoDecoder.Frames | Sort-Object PixelWidth -Descending | Where-Object { $_.PixelWidth -le 64 } | Select-Object -First 1
+            if (-not $bestFrame) { $bestFrame = $icoDecoder.Frames | Sort-Object PixelWidth -Descending | Select-Object -First 1 }
+            if ($bestFrame) { $window.Icon = $bestFrame }
+        } finally {
+            $icoMs.Dispose()
+        }
+    } catch {}
     $window.Add_SourceInitialized({
         try {
             $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper($window)).Handle
             if ($hwnd -ne [IntPtr]::Zero) {
-                $bigIco = New-Object System.Drawing.Icon($iconFile, 48, 48)
-                $smallIco = New-Object System.Drawing.Icon($iconFile, 16, 16)
-                [void][NativeInput]::SendMessage($hwnd, [NativeInput]::WM_SETICON, [IntPtr]1, $bigIco.Handle)
-                [void][NativeInput]::SendMessage($hwnd, [NativeInput]::WM_SETICON, [IntPtr]0, $smallIco.Handle)
+                $bigIco = New-MemoryDrawingIcon -Path $iconFile -Width 48 -Height 48
+                $smallIco = New-MemoryDrawingIcon -Path $iconFile -Width 16 -Height 16
+                if ($bigIco) { [void][NativeInput]::SendMessage($hwnd, [NativeInput]::WM_SETICON, [IntPtr]1, $bigIco.Handle) }
+                if ($smallIco) { [void][NativeInput]::SendMessage($hwnd, [NativeInput]::WM_SETICON, [IntPtr]0, $smallIco.Handle) }
             }
         } catch {}
     })
@@ -1569,8 +1573,9 @@ function Sync-SystemTrayIcon {
             try {
                 $ni = New-Object System.Windows.Forms.NotifyIcon
                 $icoPath = Join-Path $PSScriptRoot "app-icon.ico"
-                if (Test-Path $icoPath) {
-                    $ni.Icon = New-Object System.Drawing.Icon($icoPath)
+                $memIco = New-MemoryDrawingIcon -Path $icoPath
+                if ($memIco) {
+                    $ni.Icon = $memIco
                 } else {
                     $ni.Icon = [System.Drawing.SystemIcons]::Application
                 }
@@ -1641,7 +1646,8 @@ function Invoke-WorkCompleteNotify {
         } else {
             $tmpNi = New-Object System.Windows.Forms.NotifyIcon
             $icoPath = Join-Path $PSScriptRoot "app-icon.ico"
-            $tmpNi.Icon = if (Test-Path $icoPath) { New-Object System.Drawing.Icon($icoPath) } else { [System.Drawing.SystemIcons]::Information }
+            $memTmpIco = New-MemoryDrawingIcon -Path $icoPath
+            $tmpNi.Icon = if ($memTmpIco) { $memTmpIco } else { [System.Drawing.SystemIcons]::Information }
             $tmpNi.Visible = $true
             $tmpTimer = New-Object System.Windows.Threading.DispatcherTimer
             $tmpTimer.Interval = [TimeSpan]::FromSeconds(7)
@@ -2627,6 +2633,9 @@ function Invoke-InstallUpdate {
     $pulseTimer = $null
     $pendingExeDir = Join-Path $env:TEMP "mlpocr-pending-exe"
     $pendingExePath = ""
+    $pendingSwapDir = Join-Path $env:TEMP "mlpocr-pending-swap"
+    if (Test-Path $pendingSwapDir) { Remove-Item $pendingSwapDir -Recurse -Force -ErrorAction SilentlyContinue }
+    $hasPendingSwap = $false
 
     $setStepState = {
         param([int]$StepIndex, [double]$Percent, [string]$Detail)
@@ -2713,23 +2722,31 @@ function Invoke-InstallUpdate {
             $dstFile = Join-Path $targetDir $relSub
             $dstParent = Split-Path -Parent $dstFile
             if (-not (Test-Path $dstParent)) { New-Item -ItemType Directory -Path $dstParent -Force | Out-Null }
-            if ($pf.Name -ieq "MLPocr.exe") {
-                $curExe = Join-Path $targetDir "MLPocr.exe"
-                $needExeSwap = $true
-                if (Test-Path $curExe) {
-                    try {
-                        $hNew = (Get-FileHash $pf.FullName -Algorithm SHA256).Hash
-                        $hOld = (Get-FileHash $curExe -Algorithm SHA256).Hash
-                        if ($hNew -eq $hOld) { $needExeSwap = $false }
-                    } catch {}
-                }
-                if ($needExeSwap) {
+            $isSameFile = $false
+            if (Test-Path $dstFile) {
+                try {
+                    $hNew = (Get-FileHash $pf.FullName -Algorithm SHA256).Hash
+                    $hOld = (Get-FileHash $dstFile -Algorithm SHA256).Hash
+                    if ($hNew -eq $hOld) { $isSameFile = $true }
+                } catch {}
+            }
+            if (-not $isSameFile) {
+                if ($pf.Name -ieq "MLPocr.exe") {
                     if (-not (Test-Path $pendingExeDir)) { New-Item -ItemType Directory -Path $pendingExeDir -Force | Out-Null }
                     $pendingExePath = Join-Path $pendingExeDir "MLPocr.exe"
                     Copy-Item -Path $pf.FullName -Destination $pendingExePath -Force
+                } else {
+                    try {
+                        Copy-Item -Path $pf.FullName -Destination $dstFile -Force -ErrorAction Stop
+                    } catch {
+                        # File currently locked by running process (e.g. app-icon.ico / loaded DLL) -> swap post-exit
+                        $swapFile = Join-Path $pendingSwapDir $relSub
+                        $swapParent = Split-Path -Parent $swapFile
+                        if (-not (Test-Path $swapParent)) { New-Item -ItemType Directory -Path $swapParent -Force | Out-Null }
+                        Copy-Item -Path $pf.FullName -Destination $swapFile -Force
+                        $hasPendingSwap = $true
+                    }
                 }
-            } else {
-                Copy-Item -Path $pf.FullName -Destination $dstFile -Force
             }
             $doneCount++
             $stepPct = 42 + [Math]::Round(($doneCount / [double]$totalFiles) * 30)
@@ -2752,7 +2769,8 @@ function Invoke-InstallUpdate {
         Start-Sleep -Milliseconds 320
 
         $updLog = Join-Path $script:ConfigDir "updater.log"
-        $updaterScript = New-UpdateInstallScript -SourceDir $targetDir -TargetDir $targetDir -UpdatesRoot "" -TempZip "" -TempDir $(if ($pendingExePath) { $pendingExeDir } else { "" }) -NewVersion ([string]$Release.Version) -WaitProcessId $PID -LogPath $updLog -PendingExePath $pendingExePath -FilesAlreadyCopied
+        $swapArg = if ($hasPendingSwap) { $pendingSwapDir } else { "" }
+        $updaterScript = New-UpdateInstallScript -SourceDir $targetDir -TargetDir $targetDir -UpdatesRoot "" -TempZip "" -TempDir $(if ($pendingExePath) { $pendingExeDir } else { "" }) -NewVersion ([string]$Release.Version) -WaitProcessId $PID -LogPath $updLog -PendingExePath $pendingExePath -PendingSwapDir $swapArg -FilesAlreadyCopied
         $encodedCmd = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($updaterScript))
 
         $psi = New-Object System.Diagnostics.ProcessStartInfo
@@ -2784,7 +2802,8 @@ function Show-WindowsUpdatePushToast {
         }
         $ni = New-Object System.Windows.Forms.NotifyIcon
         $icoPath = Join-Path $PSScriptRoot "app-icon.ico"
-        $ni.Icon = if (Test-Path $icoPath) { New-Object System.Drawing.Icon($icoPath) } else { [System.Drawing.SystemIcons]::Information }
+        $memUpdIco = New-MemoryDrawingIcon -Path $icoPath
+        $ni.Icon = if ($memUpdIco) { $memUpdIco } else { [System.Drawing.SystemIcons]::Information }
         $ni.Visible = $true
         $cleanup = New-Object System.Windows.Threading.DispatcherTimer
         $cleanup.Interval = [TimeSpan]::FromSeconds(10)

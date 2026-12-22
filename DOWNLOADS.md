@@ -9,7 +9,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.10.0 (Latest)** | 2026-12-22 | [MLPocr-Setup.exe](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.0/MLPocr-Setup.exe) ([Lean ZIP](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.0/Multi-Page-Screen-OCR-win.zip)) | 608 KB / 492 KB | **Dec 20–22 Rollout (Days 7–10):** Native **Searchable PDF Export** (pure C# invisible `Ctrl+F` text layer, zero printer dependency), **Built-in Offline QR Code & Barcode Scanner** (`ZXing.Net` for Queue & `Ctrl+Shift+O` Quick-Snap), plus Android Compare Photo & Hindi Pack. |
+| **v1.10.1 (Latest)** | 2026-12-22 | [MLPocr-Setup.exe](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.1/MLPocr-Setup.exe) ([Lean ZIP](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.1/Multi-Page-Screen-OCR-win.zip)) | 608.5 KB / 492.6 KB | **Auto-Updater File-Lock Fix:** Loads `app-icon.ico` & `zxing.dll` purely from RAM + stages locked files via `-PendingSwapDir` post-exit (`v1.10.0` Searchable PDF & QR Scanner included). |
+| **v1.10.0** | 2026-12-22 | [MLPocr-Setup.exe](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.0/MLPocr-Setup.exe) ([Lean ZIP](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.0/Multi-Page-Screen-OCR-win.zip)) | 608 KB / 492 KB | **Dec 20–22 Rollout (Days 7–10):** Native **Searchable PDF Export** (pure C# invisible `Ctrl+F` text layer, zero printer dependency), **Built-in Offline QR Code & Barcode Scanner** (`ZXing.Net` for Queue & `Ctrl+Shift+O` Quick-Snap), plus Android Compare Photo & Hindi Pack. |
 | **v1.9.2** | 2026-12-19 | [MLPocr-Setup.exe](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.9.2/MLPocr-Setup.exe) ([Lean ZIP](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.9.2/Multi-Page-Screen-OCR-win.zip)) | ~228 KB | **Dec 17–19 Bundle:** **In-Window Animated Installing View** (keeps Taskbar icon visible, zero blackout), **Language Switcher + 1-Click OCR & Translate**, and **Global Quick-Snap Hotkey (`Ctrl+Shift+O`)** + System Tray Quick-Snap. |
 | **v1.8.6** | 2026-12-16 | [MLPocr-Setup.exe](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.6/MLPocr-Setup.exe) ([Lean ZIP](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.6/Multi-Page-Screen-OCR-win.zip)) | ~225 KB | **Fixed-Size Settings Sub-Page:** Locked `PanelSettingsOverlay` to a subtle fixed `780 × 525` card so tabs never jump/resize, paired with Day 3 Web Searchable PDF Maker (`/searchable-pdf`). |
 | **v1.8.5** | 2026-12-16 | [MLPocr-Setup.exe](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.5/MLPocr-Setup.exe) ([Lean ZIP](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.5/Multi-Page-Screen-OCR-win.zip)) | ~225 KB | **Single-File Setup EXE:** Replaced cluttered multi-file `.zip` download with clean **`MLPocr-Setup.exe`** (Obsidian Fluent GUI, zero `.bat` scripts, native `Uninstall.exe`), plus lean runtime-only ZIP. |
@@ -48,7 +49,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.10.0 (Latest)** | 2026-12-22 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.0/MultiPageScreenOCR-arm64-v8a.apk) | 11.41 MB | **Dec 20–22 Rollout (Days 7–10):** Native **Searchable PDF Export** (ML Kit invisible `Ctrl+F` text layer), **ML Kit QR & Barcode Scanner**, **Compare Photo** inline verification preview, **Auto Trim Borders**, and **Offline Hindi/Devanagari Pack**. |
+| **v1.10.1 (Latest)** | 2026-12-22 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.1/MultiPageScreenOCR-arm64-v8a.apk) | 11.41 MB | **Version Alignment (`v1.10.1`):** Searchable PDF Export, ML Kit QR/Barcode Scanner, Compare Photo, Auto Trim Borders, Offline Hindi/Devanagari Pack. |
+| **v1.10.0** | 2026-12-22 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.0/MultiPageScreenOCR-arm64-v8a.apk) | 11.41 MB | **Dec 20–22 Rollout (Days 7–10):** Native **Searchable PDF Export** (ML Kit invisible `Ctrl+F` text layer), **ML Kit QR & Barcode Scanner**, **Compare Photo** inline verification preview, **Auto Trim Borders**, and **Offline Hindi/Devanagari Pack**. |
 | **v1.9.2** | 2026-12-19 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.9.2/MultiPageScreenOCR-arm64-v8a.apk) | 7.8 MB | **1-Click OCR + Translate:** Added **`Translate`** selector (`Original`, English, Hindi, Tamil, Bengali, Spanish, French, Japanese) into Card 2 + `VisionOcrEngine`. |
 | **v1.8.6** | 2026-12-16 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.6/MultiPageScreenOCR-arm64-v8a.apk) | 7.7 MB | **5-Category Settings Sub-Page:** Replaced `Theme`/`Menu` with `What's New` + `Settings` (**General, Appearance, Application, Shortcuts, Notifications**), Font Size, **Keep Screen Awake**, & completion chime + volume. |
 | **v1.8.5** | 2026-12-16 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.5/MultiPageScreenOCR-arm64-v8a.apk) | 7.7 MB | Version alignment (`v1.8.5`) matching Windows Single-File Setup EXE release. |
@@ -85,7 +87,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.10.0 (Latest)** | 2026-12-22 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.0/MultiPageScreenOCR-armeabi-v7a.apk) | 10.26 MB | **Dec 20–22 Rollout (Days 7–10):** Searchable PDF Export, ML Kit QR/Barcode Scanner, Compare Photo verify, Auto Trim Borders & Offline Devanagari pack. |
+| **v1.10.1 (Latest)** | 2026-12-22 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.1/MultiPageScreenOCR-armeabi-v7a.apk) | 10.26 MB | **Version Alignment (`v1.10.1`):** Searchable PDF Export, ML Kit QR/Barcode Scanner, Compare Photo, Auto Trim Borders & Offline Devanagari pack. |
+| **v1.10.0** | 2026-12-22 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.0/MultiPageScreenOCR-armeabi-v7a.apk) | 10.26 MB | **Dec 20–22 Rollout (Days 7–10):** Searchable PDF Export, ML Kit QR/Barcode Scanner, Compare Photo verify, Auto Trim Borders & Offline Devanagari pack. |
 | **v1.9.2** | 2026-12-19 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.9.2/MultiPageScreenOCR-armeabi-v7a.apk) | 6.9 MB | **1-Click OCR + Translate:** Added `Translate` selector alongside 5-category Settings sub-page for older 32-bit ARM phones. |
 | **v1.8.6** | 2026-12-16 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.6/MultiPageScreenOCR-armeabi-v7a.apk) | 6.9 MB | **5-Category Settings Sub-Page:** General, Appearance, Application, Shortcuts, Notifications, Keep Screen Awake & completion chime + volume. |
 | **v1.8.1** | 2026-12-15 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.1/MultiPageScreenOCR-armeabi-v7a.apk) | 6.9 MB | **Day 2 Rollout:** Added **`Markdown (.md)`** Notion/Obsidian formatter + **`Save .md`** export button alongside `Copy Excel` & `Save .csv`. |
@@ -118,7 +121,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.10.0 (Latest)** | 2026-12-22 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.0/MultiPageScreenOCR-x86_64.apk) | 11.80 MB | **Dec 20–22 Rollout (Days 7–10):** Searchable PDF Export, ML Kit QR/Barcode Scanner, Compare Photo verify, Auto Trim Borders & Offline Devanagari pack. |
+| **v1.10.1 (Latest)** | 2026-12-22 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.1/MultiPageScreenOCR-x86_64.apk) | 11.80 MB | **Version Alignment (`v1.10.1`):** Searchable PDF Export, ML Kit QR/Barcode Scanner, Compare Photo, Auto Trim Borders & Offline Devanagari pack. |
+| **v1.10.0** | 2026-12-22 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.0/MultiPageScreenOCR-x86_64.apk) | 11.80 MB | **Dec 20–22 Rollout (Days 7–10):** Searchable PDF Export, ML Kit QR/Barcode Scanner, Compare Photo verify, Auto Trim Borders & Offline Devanagari pack. |
 | **v1.9.2** | 2026-12-19 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.9.2/MultiPageScreenOCR-x86_64.apk) | 7.8 MB | **1-Click OCR + Translate:** Added `Translate` selector alongside 5-category Settings sub-page, Keep Screen Awake & completion chime + volume. |
 | **v1.8.6** | 2026-12-16 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.6/MultiPageScreenOCR-x86_64.apk) | 7.8 MB | **5-Category Settings Sub-Page:** General, Appearance, Application, Shortcuts, Notifications, Keep Screen Awake & completion chime + volume. |
 | **v1.8.1** | 2026-12-15 | [MultiPageScreenOCR-x86_64.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.8.1/MultiPageScreenOCR-x86_64.apk) | 7.8 MB | **Day 2 Rollout:** Added **`Markdown (.md)`** Notion/Obsidian formatter + **`Save .md`** export button alongside `Copy Excel` & `Save .csv`. |
@@ -157,12 +161,12 @@ Legacy single-APK builds containing all ABIs (`arm64-v8a`, `armeabi-v7a`, `x86`,
 
 ---
 
-## 6. v1.10.0 SHA-256 Checksums
+## 6. v1.10.1 SHA-256 Checksums
 ```text
-e47cb92568a1585c7095510b4dabf4ce0ca61de03fc09ee1d0ef60749ed980b0  MLPocr-Setup.exe (608 KB)
-ee14f655d3bc0f56a696ea26cca6834c89d21a95d4c669ce2609b2495e80c718  Multi-Page-Screen-OCR-win.zip (492.1 KB)
-302539f34007c4a48b2bb8dbd0868c75c3c2e65ca81f6ee54410580696d8dd20  MultiPageScreenOCR-arm64-v8a.apk (11.41 MB)
-6418303660255cda09cfa50368983fb87acfb3296785bdfa429e6ad6ab014fae  MultiPageScreenOCR-armeabi-v7a.apk (10.26 MB)
-c77acd7aa6124182cbc30b36fa735412da02db1e8375ee9bb4bc2da7ec2d1f74  MultiPageScreenOCR-x86_64.apk (11.80 MB)
+8642591cc27cb4bacbf190bf8daae21851cffef4e48aa57bbebe4e0d6604f406  MLPocr-Setup.exe (608.5 KB)
+5d3e654925f35cdc016101dd77cdfe131da6531cbece0c0cd8d5eb3135968365  Multi-Page-Screen-OCR-win.zip (492.6 KB)
+fbd654ed86739792e069ec0e854bc5c35519e92a09aa432d083773a2bbd161b8  MultiPageScreenOCR-arm64-v8a.apk (11.41 MB)
+5fdb48a8c6523b74ffdcce57bc275abf464fe17c03c18b7c33cbb90acf79d3da  MultiPageScreenOCR-armeabi-v7a.apk (10.26 MB)
+5b7bdc960c60efe74e4564383bdb08fd8cd94af09fb236c481d4741fcbcfee65  MultiPageScreenOCR-x86_64.apk (11.80 MB)
 fdb942f07ce8c66809f993aae07ee09e616d3396423fe3f3a7b42d78bbd7d155  WebClipper-Chrome-Edge.zip (81.9 KB)
 ```
