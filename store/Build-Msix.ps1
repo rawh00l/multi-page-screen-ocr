@@ -2,6 +2,7 @@ param(
     [string]$IdentityName = "RahulPatel.MLPocr",
     [string]$Publisher = "CN=00000000-0000-0000-0000-000000000000",
     [string]$PublisherDisplayName = "Rahul Patel",
+    [string]$DisplayName = "MLPocr",
     [string]$Version = "1.10.1.0",
     [string]$OutputPath = ""
 )
@@ -89,6 +90,7 @@ try {
         Replace("__IDENTITY_NAME__", [System.Security.SecurityElement]::Escape($IdentityName)).
         Replace("__PUBLISHER_CN__", [System.Security.SecurityElement]::Escape($Publisher)).
         Replace("__PUBLISHER_DISPLAY__", [System.Security.SecurityElement]::Escape($PublisherDisplayName)).
+        Replace("__DISPLAY_NAME__", [System.Security.SecurityElement]::Escape($DisplayName)).
         Replace("__VERSION__", [System.Security.SecurityElement]::Escape($Version))
     [System.IO.File]::WriteAllText((Join-Path $stageDir "AppxManifest.xml"), $manifestXml, [System.Text.UTF8Encoding]::new($false))
 
