@@ -36,6 +36,8 @@ $script:HotkeyHookDelegate = $null
 # Persist lightweight preferences (Theme, Appearance, OCR Engine, Language, Translate, Hotkey, Tray, Power, Notifications, Auto-Update)
 $script:ConfigDir = Join-Path $env:LOCALAPPDATA "MultiPageScreenOCR"
 $script:ConfigPath = Join-Path $script:ConfigDir "settings.json"
+$script:IsStorePackage = Test-IsPackagedStoreApp -ScriptRoot $PSScriptRoot
+$script:CapturesRoot = if ($script:IsStorePackage) { Join-Path $script:ConfigDir "captures" } else { Join-Path $PSScriptRoot "captures" }
 $script:ThemeMode = "Auto"
 $script:EditorFontSize = 13.5
 $script:ShowGuidedHighlights = $true
@@ -1518,6 +1520,7 @@ function Show-MainWindowFromTray {
 
 function Update-WindowsAppShortcuts {
     param([string]$TargetDir = $PSScriptRoot, [string]$Version = $script:AppVersion)
+    if ($script:IsStorePackage) { return $true }
     try {
         $ws = New-Object -ComObject WScript.Shell
         $exe = Join-Path $TargetDir "MLPocr.exe"
@@ -1990,7 +1993,7 @@ function Run-OcrOnQueue {
 
         $sessionDir = $null
         if ($ChkSavePngs.IsChecked) {
-            $sessionDir = Join-Path $PSScriptRoot ("captures\session-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+            $sessionDir = Join-Path $script:CapturesRoot ("session-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
             New-Item -ItemType Directory -Path $sessionDir -Force | Out-Null
         }
 
@@ -2369,7 +2372,7 @@ $BtnSaveQueuePng.Add_Click({
     }
     $fbd = New-Object System.Windows.Forms.FolderBrowserDialog
     $fbd.Description = "Choose a folder to save $($script:Queue.Count) screenshot(s) as PNG"
-    $capDefault = Join-Path $PSScriptRoot "captures"
+    $capDefault = $script:CapturesRoot
     if (Test-Path $capDefault) { $fbd.SelectedPath = $capDefault }
     if ($fbd.ShowDialog() -eq "OK") {
         $subDir = Join-Path $fbd.SelectedPath ("mlpocr-pngs-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
@@ -2410,7 +2413,7 @@ $BtnSaveQueuePdf.Add_Click({
 })
 
 $BtnOpenCaptures.Add_Click({
-    $capDir = Join-Path $PSScriptRoot "captures"
+    $capDir = $script:CapturesRoot
     if (-not (Test-Path $capDir)) { New-Item -ItemType Directory -Path $capDir -Force | Out-Null }
     Start-Process explorer.exe $capDir
 })
@@ -2627,6 +2630,10 @@ function Set-HeaderUpdateState {
 
 function Invoke-InstallUpdate {
     param([Parameter(Mandatory)]$Release)
+    if ($script:IsStorePackage) {
+        [System.Windows.MessageBox]::Show($window, "This Microsoft Store edition updates automatically through the Microsoft Store app.", "Managed by Microsoft Store", "OK", "Information") | Out-Null
+        return
+    }
     $srcFolder = $null
     $tmpZip = Join-Path $env:TEMP "MultiPageOCR-update.zip"
     $tmpExtract = Join-Path $env:TEMP "MultiPageOCR-update-dir"
@@ -2931,6 +2938,12 @@ function Start-BackgroundUpdateDownload {
 
 function Invoke-ManualUpdateCheck {
     param([switch]$ShowUpToDateBox)
+    if ($script:IsStorePackage) {
+        if ($ShowUpToDateBox) {
+            [System.Windows.MessageBox]::Show($window, "Updates for this app are managed automatically by Microsoft Store.", "Microsoft Store Edition", "OK", "Information") | Out-Null
+        }
+        return $null
+    }
     $LblStatus.Text = "Checking GitHub Releases for updates..."
     Pump-UI
     $rel = Get-LatestGitHubRelease
@@ -3038,8 +3051,15 @@ function Refresh-SettingsSubPageState {
         $window.FindName("ChkSetGlobalHotkey").IsChecked = [bool]$script:GlobalHotkeyEnabled
         $window.FindName("ChkSetAppNotify").IsChecked = [bool]$script:UpdateNotifyEnabled
         $window.FindName("ChkSetAutoUpdate").IsChecked = [bool]$script:AutoUpdateEnabled
-        $window.FindName("LblSetUpdStatus").Text = "Status: $($script:UpdateStatusText)"
-        $window.FindName("BtnSetInstallNow").Visibility = if ($script:StagedUpdate) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        if ($script:IsStorePackage) {
+            $window.FindName("ChkSetAutoUpdate").IsEnabled = $false
+            $window.FindName("BtnSetCheckUpd").IsEnabled = $false
+            $window.FindName("BtnSetCreateLinks").IsEnabled = $false
+            $window.FindName("LblSetUpdStatus").Text = "Status: Managed automatically via Microsoft Store"
+        } else {
+            $window.FindName("LblSetUpdStatus").Text = "Status: $($script:UpdateStatusText)"
+        }
+        $window.FindName("BtnSetInstallNow").Visibility = if (-not $script:IsStorePackage -and $script:StagedUpdate) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
 
         $window.FindName("ChkSetWorkNotify").IsChecked = [bool]$script:WorkNotifyEnabled
         $window.FindName("ChkSetUpdateNotify2").IsChecked = [bool]$script:UpdateNotifyEnabled
@@ -3286,7 +3306,7 @@ function Initialize-SettingsSubPage {
         }
     })
     $window.FindName("BtnSetOpenCaptures").Add_Click({
-        $capDir = Join-Path $PSScriptRoot "captures"
+        $capDir = $script:CapturesRoot
         if (-not (Test-Path $capDir)) { New-Item -ItemType Directory -Path $capDir -Force | Out-Null }
         Start-Process explorer.exe $capDir
     })
@@ -3430,7 +3450,7 @@ $window.Add_ContentRendered({
         }) | Out-Null
     }
 
-    if (-not ($script:AutoUpdateEnabled -or $script:UpdateNotifyEnabled)) { return }
+    if ($script:IsStorePackage -or -not ($script:AutoUpdateEnabled -or $script:UpdateNotifyEnabled)) { return }
 
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12

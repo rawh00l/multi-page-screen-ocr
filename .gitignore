@@ -6,6 +6,8 @@ captures/
 *.bmp
 !web/assets/img/
 !web/assets/img/*
+!store/Assets/
+!store/Assets/*.png
 
 # Exported text outputs
 extracted-*.txt
@@ -15,3 +17,5 @@ extracted-*.txt
 .DS_Store
 Thumbs.db
 MLPocr-Setup.exe
+dist/
+*.msix

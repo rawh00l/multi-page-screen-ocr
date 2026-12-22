@@ -498,6 +498,21 @@ function New-MemoryDrawingIcon {
     }
 }
 
+function Test-IsPackagedStoreApp {
+    param([string]$ScriptRoot = $PSScriptRoot)
+    try {
+        $pkgType = [Type]::GetType("Windows.ApplicationModel.Package, Windows, ContentType=WindowsRuntime")
+        if ($pkgType) {
+            $cur = $pkgType.GetProperty("Current").GetValue($null, $null)
+            if ($cur) { return $true }
+        }
+    } catch {}
+    if (-not [string]::IsNullOrWhiteSpace($ScriptRoot)) {
+        if ($ScriptRoot -match '(?i)\\WindowsApps\\') { return $true }
+    }
+    return $false
+}
+
 function Invoke-BarcodeScanOnBitmap {
     param([Parameter(Mandatory)][System.Drawing.Bitmap]$Bitmap)
     if (-not (Ensure-BarcodeDecoderLoaded)) { return @() }

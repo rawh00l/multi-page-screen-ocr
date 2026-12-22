@@ -466,6 +466,26 @@ if ($updScriptText -notmatch "Pending swap attempt" -or $updScriptText -notmatch
     throw "New-UpdateInstallScript missing PendingSwapDir post-exit swap logic."
 }
 
+# 25. Verify Microsoft Store (MSIX) readiness: Store detection, writable capture path & valid manifest template
+if (-not (Test-IsPackagedStoreApp -ScriptRoot "C:\Program Files\WindowsApps\RahulPatel.MLPocr_1.10.1.0_x64__abc\")) {
+    throw "Test-IsPackagedStoreApp failed to detect WindowsApps packaged path."
+}
+if (Test-IsPackagedStoreApp -ScriptRoot "C:\Users\pr918\AppData\Local\MultiPageScreenOCR") {
+    throw "Test-IsPackagedStoreApp falsely matched unpacked LocalAppData path."
+}
+$manifestTplPath = Join-Path $rootDir "store\AppxManifest.template.xml"
+if (-not (Test-Path $manifestTplPath)) { throw "store\AppxManifest.template.xml missing." }
+[xml]$parsedStoreManifest = Get-Content -Raw $manifestTplPath
+$capNames = @($parsedStoreManifest.Package.Capabilities.ChildNodes | Where-Object { $_.NodeType -eq [System.Xml.XmlNodeType]::Element } | ForEach-Object { $_.GetAttribute("Name") })
+if ($capNames -notcontains "runFullTrust") {
+    throw "AppxManifest.template.xml missing runFullTrust capability (found: $($capNames -join ', '))."
+}
+foreach ($reqPng in @("StoreLogo.png","Square44x44Logo.png","Square150x150Logo.png","Wide310x150Logo.png","Square310x310Logo.png")) {
+    if (-not (Test-Path (Join-Path $rootDir "store\Assets\$reqPng"))) {
+        throw "Missing Store PNG asset: $reqPng"
+    }
+}
+
 Set-PreventSleepState -Enabled $false
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"
