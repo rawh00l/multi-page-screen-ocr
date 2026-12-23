@@ -2,6 +2,13 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.10.2] - 2026-12-23
+### Added & Fixed
+- **Windows Floating Capture Pill (`MultiPageOCR.ps1`):**
+  - Added always-on-top draggable **Floating Capture Pill** (`Float Pill` button, `Ctrl+Shift+F`, and System Tray menu) mirroring the mobile capture bubble for PC: pick `Area` once, turn pages manually, tap **`+ Snap`** repeatedly with zero countdown delay (auto-hides pill cleanly during capture), and run **`OCR (N)`** to extract & copy cleanly.
+- **Responsive Resizable Desktop UI (`MultiPageOCR.ps1`):**
+  - Replaced rigid multi-column toolbar grids with wrapping `<WrapPanel>` bars, capped Card 1+2 inside a responsive `<ScrollViewer>`, wrapped `PanelOutputActions` buttons cleanly, lowered `MinWidth`/`MinHeight` (`660×560`), and wrapped Settings overlay inside `Viewbox StretchDirection="DownOnly"` so no buttons clip at any window size.
+
 ## [1.10.1] - 2026-12-22
 ### Fixed
 - **Windows In-App Auto-Updater File Lock Fix (`MultiPageOCR.ps1`, `ocr-core.ps1`):**

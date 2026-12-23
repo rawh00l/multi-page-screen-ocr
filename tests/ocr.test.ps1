@@ -19,7 +19,7 @@ $scriptText = Get-Content -Raw -Path $multiPagePath
 if ($scriptText -match '(?s)\[xml\]\$xaml\s*=\s*@[''"]\r?\n(.*?)\r?\n[''"]@') {
     [xml]$parsedXaml = $Matches[1]
     $wpfWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $parsedXaml))
-    foreach ($ctrlName in @("BtnAutoCapture","BtnWhatsNew","BtnSettings","BtnHeaderUpdate","PanelSettingsOverlay","TabGeneral","TabAppearance","TabApplication","TabShortcuts","TabNotifications","CmbSetTheme","CmbSetFontSize","ChkSetGuided","ChkSetTopmost","BtnSetThemeAuto","ChkSetPreventSleep","ChkSetKeepTray","ChkSetAutoUpdate","BtnSetCheckUpd","BtnSetInstallNow","BtnSetCleanUpd","PanelShortcutRows","ChkSetWorkNotify","ChkSetWorkSound","SldSetVolume","BtnSetTestSound","BtnClearText","BtnLoadPdf","CmbOcrEngine","BtnSetupVision","PanelUpdateBanner","ChkBoostInk","ChkIncludeHeaders","ChkScanQr","BtnFmtNormal","BtnFmtMarkdown","BtnFmtTable","BtnFmtLatex","BtnToggleAdvOpts","PanelAdvOptions","PanelOutputActions","BtnToggleCompare","BtnCopyExcel","BtnSaveCsv","BtnSaveMd","LblNextStep","BtnSaveQueuePng","BtnSaveQueuePdf","PanelQueuePreview","PbOcrProgress")) {
+    foreach ($ctrlName in @("BtnAutoCapture","BtnWhatsNew","BtnSettings","BtnHeaderUpdate","PanelSettingsOverlay","TabGeneral","TabAppearance","TabApplication","TabShortcuts","TabNotifications","CmbSetTheme","CmbSetFontSize","ChkSetGuided","ChkSetTopmost","BtnSetThemeAuto","ChkSetPreventSleep","ChkSetKeepTray","ChkSetAutoUpdate","BtnSetCheckUpd","BtnSetInstallNow","BtnSetCleanUpd","PanelShortcutRows","ChkSetWorkNotify","ChkSetWorkSound","SldSetVolume","BtnSetTestSound","BtnClearText","BtnLoadPdf","CmbOcrEngine","BtnSetupVision","PanelUpdateBanner","ChkBoostInk","ChkIncludeHeaders","ChkScanQr","BtnFloatingPill","BtnFmtNormal","BtnFmtMarkdown","BtnFmtTable","BtnFmtLatex","BtnToggleAdvOpts","PanelAdvOptions","PanelOutputActions","BtnToggleCompare","BtnCopyExcel","BtnSaveCsv","BtnSaveMd","LblNextStep","BtnSaveQueuePng","BtnSaveQueuePdf","PanelQueuePreview","PbOcrProgress")) {
         if (-not $wpfWin.FindName($ctrlName)) {
             $wpfWin.Close()
             throw "Missing expected WPF control: $ctrlName"
@@ -484,6 +484,25 @@ foreach ($reqPng in @("StoreLogo.png","Square44x44Logo.png","Square150x150Logo.p
     if (-not (Test-Path (Join-Path $rootDir "store\Assets\$reqPng"))) {
         throw "Missing Store PNG asset: $reqPng"
     }
+}
+
+# 26. Verify v1.10.2 Floating Capture Pill XAML & Responsive Wrapping Layout
+if ($guiText -match '(?s)(function Get-FloatingPillXaml \{.*?\r?\n\})') {
+    Invoke-Expression $Matches[1]
+    [xml]$pillXml = Get-FloatingPillXaml
+    $pillWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $pillXml))
+    foreach ($pCtrl in @("PillDragGrip","LblPillArea","BtnPillArea","BtnPillSnap","BtnPillOcr","BtnPillOpen","BtnPillClose")) {
+        if (-not $pillWin.FindName($pCtrl)) {
+            $pillWin.Close()
+            throw "Floating Capture Pill missing control: $pCtrl"
+        }
+    }
+    $pillWin.Close()
+} else {
+    throw "Get-FloatingPillXaml function not found."
+}
+if ($guiText -notmatch 'MinWidth="660"' -or $guiText -notmatch '<WrapPanel x:Name="PanelOutputActions"') {
+    throw "MultiPageOCR.ps1 responsive resizing (MinWidth=660 / WrapPanel PanelOutputActions) check failed."
 }
 
 Set-PreventSleepState -Enabled $false

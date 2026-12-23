@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.10.1"
+$script:AppVersion = "1.10.2"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:LastSnapshots = New-Object System.Collections.Generic.List[hashtable]
 $script:CompareIdx = 0
@@ -25,8 +25,11 @@ $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $script:PendingUpdateRelease = $null
 $script:StagedUpdate = $null
 $script:UpdateDownloadInProgress = $false
-$script:UpdateStatusText = "Up to date (v1.10.1)"
+$script:UpdateStatusText = "Up to date (v1.10.2)"
 $script:TrayIcon = $null
+$script:FloatingPillWindow = $null
+$script:FloatingPillControls = @{}
+$script:FloatingPillEnabled = $false
 $script:IsExitRequested = $false
 $script:HotkeyId = 9001
 $script:HotkeyRegistered = $false
@@ -60,6 +63,7 @@ $script:UpdateNotifyEnabled = $true
 $script:AutoUpdateEnabled = $true
 $script:PreventSleep = $false
 $script:KeepInTray = $true
+$script:FloatingPillEnabled = $false
 $script:WorkNotifyEnabled = $true
 $script:WorkSoundEnabled = $true
 $script:WorkSoundVolume = 75
@@ -98,6 +102,7 @@ if (Test-Path $script:ConfigPath) {
         if ($null -ne $cfg.autoUpdate) { $script:AutoUpdateEnabled = [bool]$cfg.autoUpdate }
         if ($null -ne $cfg.preventSleep) { $script:PreventSleep = [bool]$cfg.preventSleep }
         if ($null -ne $cfg.keepInTray) { $script:KeepInTray = [bool]$cfg.keepInTray }
+        if ($null -ne $cfg.floatingPillEnabled) { $script:FloatingPillEnabled = [bool]$cfg.floatingPillEnabled }
         if ($null -ne $cfg.workNotify) { $script:WorkNotifyEnabled = [bool]$cfg.workNotify }
         if ($null -ne $cfg.workSound) { $script:WorkSoundEnabled = [bool]$cfg.workSound }
         if ($null -ne $cfg.workSoundVolume) { $script:WorkSoundVolume = [Math]::Max(0, [Math]::Min(100, [int]$cfg.workSoundVolume)) }
@@ -135,6 +140,7 @@ function Save-AppSettings {
             autoUpdate           = $script:AutoUpdateEnabled
             preventSleep         = $script:PreventSleep
             keepInTray           = $script:KeepInTray
+            floatingPillEnabled  = $script:FloatingPillEnabled
             workNotify           = $script:WorkNotifyEnabled
             workSound            = $script:WorkSoundEnabled
             workSoundVolume      = $script:WorkSoundVolume
@@ -234,7 +240,7 @@ function Select-ScreenRegion {
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="MLPocr — Multi-Page &amp; Handwriting OCR"
-        Width="1080" Height="780" MinWidth="920" MinHeight="660"
+        Width="1120" Height="820" MinWidth="660" MinHeight="560"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource AppBg}" Foreground="{DynamicResource TextPrimary}"
         FontFamily="Segoe UI Variable, Segoe UI" UseLayoutRounding="True">
@@ -335,9 +341,8 @@ function Select-ScreenRegion {
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
-      <RowDefinition Height="Auto"/>
-      <RowDefinition Height="Auto"/>
-      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto" MaxHeight="395"/>
+      <RowDefinition Height="*" MinHeight="145"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
 
@@ -357,11 +362,11 @@ function Select-ScreenRegion {
             <TextBlock Text="Multi-Page Screen, PDF &amp; AI Vision OCR • rahool.me" Foreground="#9CA3AF" FontSize="12"/>
           </StackPanel>
         </StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-          <Button x:Name="BtnHeaderUpdate" Content="Checking..." Style="{StaticResource BtnNav}" Visibility="Collapsed" Margin="0,0,8,0"/>
-          <Button x:Name="BtnWhatsNew" Content="What's New v1.9.2" Style="{StaticResource BtnNav}" Margin="0,0,8,0"/>
-          <Button x:Name="BtnSettings" Content="⚙ Settings" Style="{StaticResource BtnNav}" Padding="14,6" ToolTip="Open Settings Sub-Page (Ctrl+,)"/>
-        </StackPanel>
+        <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+          <Button x:Name="BtnHeaderUpdate" Content="Checking..." Style="{StaticResource BtnNav}" Visibility="Collapsed" Margin="0,2,8,2"/>
+          <Button x:Name="BtnWhatsNew" Content="What's New v1.10.2" Style="{StaticResource BtnNav}" Margin="0,2,8,2"/>
+          <Button x:Name="BtnSettings" Content="⚙ Settings" Style="{StaticResource BtnNav}" Padding="14,6" Margin="0,2,0,2" ToolTip="Open Settings Sub-Page (Ctrl+,)"/>
+        </WrapPanel>
       </Grid>
     </Border>
 
@@ -379,143 +384,124 @@ function Select-ScreenRegion {
       </Grid>
     </Border>
 
-    <!-- Card 1: Auto Multi-Page Capture -->
-    <Border Grid.Row="2" Style="{StaticResource CardStyle}" Margin="16,12,16,8">
+    <!-- Scrollable Top Cards Container (keeps Extracted Output & Export Footer always visible on resize) -->
+    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+        <!-- Card 1: Auto Multi-Page Capture -->
+        <Border Style="{StaticResource CardStyle}" Padding="16,11" Margin="16,8,16,6">
       <StackPanel>
         <TextBlock Text="1. Auto Multi-Page Capture (Online PDFs, Slides &amp; Scrollable Pages)"
                    FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource TextHeading}" Margin="0,0,0,10"/>
 
-        <Grid Margin="0,0,0,10">
+        <Grid Margin="0,0,0,8">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
           <Button x:Name="BtnRegion" Grid.Column="0" Content="Select Slide / PDF Area" Style="{StaticResource BtnPrimary}"/>
           <Border Grid.Column="1" Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="6"
-                  Padding="10,5" Margin="12,0" VerticalAlignment="Center">
+                  Padding="10,5" Margin="10,0,0,0" VerticalAlignment="Center">
             <TextBlock x:Name="LblRegion" Text="Area: Full Primary Screen" Foreground="{DynamicResource TextMuted}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
           </Border>
-          <StackPanel Grid.Column="2" Orientation="Vertical" VerticalAlignment="Center">
-            <CheckBox x:Name="ChkDuplicateStop" Content="Auto-stop when page stops changing" IsChecked="True" FontSize="12.5" Margin="0,0,0,3"/>
-            <CheckBox x:Name="ChkAutoDetectEnd" Content="Auto-detect total pages (capture until end, max 50)" IsChecked="False" FontSize="12.5"/>
+        </Grid>
+
+        <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
+          <CheckBox x:Name="ChkDuplicateStop" Content="Auto-stop when page stops changing" IsChecked="True" FontSize="12" Margin="0,2,18,2" VerticalAlignment="Center"/>
+          <CheckBox x:Name="ChkAutoDetectEnd" Content="Auto-detect total pages (capture until end, max 50)" IsChecked="False" FontSize="12" Margin="0,2,0,2" VerticalAlignment="Center"/>
+        </WrapPanel>
+
+        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Margin="0,3,14,3" VerticalAlignment="Center">
+            <TextBlock Text="Pages:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0"/>
+            <TextBox x:Name="TxtPages" Width="56" Text="5" Style="{StaticResource InputBox}"/>
           </StackPanel>
-        </Grid>
 
-        <Grid>
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="70"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="220"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="80"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-          </Grid.ColumnDefinitions>
-          <TextBlock Grid.Column="0" Text="Pages:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
-          <TextBox x:Name="TxtPages" Grid.Column="1" Text="5" Style="{StaticResource InputBox}" Margin="0,0,16,0"/>
+          <StackPanel Orientation="Horizontal" Margin="0,3,14,3" VerticalAlignment="Center">
+            <TextBlock Text="Next-Page Action:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0"/>
+            <ComboBox x:Name="CmbAction" Width="205" SelectedIndex="0" FontSize="13" Padding="8,5">
+              <ComboBoxItem Content="Page Down ({PGDN})"/>
+              <ComboBoxItem Content="Right Arrow ({RIGHT})"/>
+              <ComboBoxItem Content="Down Arrow ({DOWN})"/>
+              <ComboBoxItem Content="Spacebar ( )"/>
+              <ComboBoxItem Content="Mouse Wheel Scroll Down"/>
+            </ComboBox>
+          </StackPanel>
 
-          <TextBlock Grid.Column="2" Text="Next-Page Action:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
-          <ComboBox x:Name="CmbAction" Grid.Column="3" SelectedIndex="0" FontSize="13" Padding="8,5" Margin="0,0,16,0">
-            <ComboBoxItem Content="Page Down ({PGDN})"/>
-            <ComboBoxItem Content="Right Arrow ({RIGHT})"/>
-            <ComboBoxItem Content="Down Arrow ({DOWN})"/>
-            <ComboBoxItem Content="Spacebar ( )"/>
-            <ComboBoxItem Content="Mouse Wheel Scroll Down"/>
-          </ComboBox>
+          <StackPanel Orientation="Horizontal" Margin="0,3,14,3" VerticalAlignment="Center">
+            <TextBlock Text="Wait (ms):" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0"/>
+            <TextBox x:Name="TxtDelay" Width="68" Text="1200" Style="{StaticResource InputBox}"/>
+          </StackPanel>
 
-          <TextBlock Grid.Column="4" Text="Wait (ms):" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
-          <TextBox x:Name="TxtDelay" Grid.Column="5" Text="1200" Style="{StaticResource InputBox}" Margin="0,0,16,0"/>
-
-          <Button x:Name="BtnAutoCapture" Grid.Column="7" Content="Start Auto-Capture + OCR (3s delay)" Style="{StaticResource BtnSuccess}" Padding="18,8"/>
-        </Grid>
+          <Button x:Name="BtnAutoCapture" Content="Start Auto-Capture + OCR (3s delay)" Style="{StaticResource BtnSuccess}" Padding="16,8" Margin="0,3,0,3"/>
+        </WrapPanel>
       </StackPanel>
     </Border>
 
     <!-- Card 2: Manual Queue & Smart Processing -->
-    <Border Grid.Row="3" Style="{StaticResource CardStyle}" Margin="16,0,16,8">
+    <Border Style="{StaticResource CardStyle}" Padding="16,11" Margin="16,0,16,6">
       <StackPanel>
         <TextBlock Text="2. Manual Multi-Snap, Clipboard, Images &amp; PDF Queue"
-                   FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource TextHeading}" Margin="0,0,0,10"/>
-        <Grid Margin="0,0,0,8">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="Auto"/>
-          </Grid.ColumnDefinitions>
-          <Button x:Name="BtnSnapAdd" Grid.Column="0" Content="+ Snap Area (3s)" Style="{StaticResource BtnBase}" Margin="0,0,6,0"/>
-          <Button x:Name="BtnPasteAdd" Grid.Column="1" Content="+ Paste Image" Style="{StaticResource BtnBase}" Margin="0,0,6,0"/>
-          <Button x:Name="BtnLoadFiles" Grid.Column="2" Content="+ Images..." Style="{StaticResource BtnBase}" Margin="0,0,6,0"/>
-          <Button x:Name="BtnLoadPdf" Grid.Column="3" Content="+ PDF File..." Style="{StaticResource BtnBase}"/>
+                   FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource TextHeading}" Margin="0,0,0,8"/>
+        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
+          <Button x:Name="BtnSnapAdd" Content="+ Snap Area (3s)" Style="{StaticResource BtnBase}" Margin="0,3,6,3"/>
+          <Button x:Name="BtnFloatingPill" Content="Float Pill" Style="{StaticResource BtnNav}" Margin="0,3,6,3" ToolTip="Open always-on-top Floating Capture Pill to manually repeat-snap selected area over any app (Ctrl+Shift+F)"/>
+          <Button x:Name="BtnPasteAdd" Content="+ Paste Image" Style="{StaticResource BtnBase}" Margin="0,3,6,3"/>
+          <Button x:Name="BtnLoadFiles" Content="+ Images..." Style="{StaticResource BtnBase}" Margin="0,3,6,3"/>
+          <Button x:Name="BtnLoadPdf" Content="+ PDF File..." Style="{StaticResource BtnBase}" Margin="0,3,12,3"/>
 
-          <Border Grid.Column="5" Background="{DynamicResource BadgeBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="12" Padding="12,4" Margin="0,0,10,0" VerticalAlignment="Center">
+          <Border Background="{DynamicResource BadgeBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="12" Padding="12,5" Margin="0,3,8,3" VerticalAlignment="Center">
             <TextBlock x:Name="LblQueue" Text="Queued: 0" FontWeight="Bold" Foreground="{DynamicResource BadgeFg}" FontSize="12.5"/>
           </Border>
-          <Button x:Name="BtnRunQueue" Grid.Column="6" Content="OCR Queue &amp; Copy" Style="{StaticResource BtnTeal}" Margin="0,0,8,0"/>
-          <Button x:Name="BtnClearQueue" Grid.Column="7" Content="Clear Queue" Style="{StaticResource BtnBase}"/>
-        </Grid>
+          <Button x:Name="BtnRunQueue" Content="OCR Queue &amp; Copy" Style="{StaticResource BtnTeal}" Margin="0,3,6,3"/>
+          <Button x:Name="BtnClearQueue" Content="Clear Queue" Style="{StaticResource BtnBase}" Margin="0,3,0,3"/>
+        </WrapPanel>
 
-        <Grid Margin="0,0,0,8">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="265"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-          </Grid.ColumnDefinitions>
-          <TextBlock Grid.Column="0" Text="Engine:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
-          <ComboBox x:Name="CmbOcrEngine" Grid.Column="1" SelectedIndex="0" FontSize="12.5" Padding="8,4" Margin="0,0,10,0">
-            <ComboBoxItem Content="Standard (Offline Print — Zero Key)"/>
-            <ComboBoxItem Content="AI Vision (Handwriting — Gemini / Ollama)"/>
-          </ComboBox>
-          <Button x:Name="BtnSetupVision" Grid.Column="2" Content="Setup API Key / Ollama..." Style="{StaticResource BtnBase}" Padding="12,4" FontSize="12" Margin="0,0,12,0"/>
-          <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock Text="Output:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
-            <Border Background="{DynamicResource SubBg}" CornerRadius="16" Padding="3">
-              <StackPanel Orientation="Horizontal">
-                <Button x:Name="BtnFmtNormal" Content="Normal Text" Style="{StaticResource BtnPrimary}" Padding="12,4" FontSize="12"/>
-                <Button x:Name="BtnFmtMarkdown" Content="Markdown (.md)" Style="{StaticResource BtnNav}" Padding="12,4" FontSize="12" Margin="3,0"/>
-                <Button x:Name="BtnFmtTable" Content="Table (Excel/CSV)" Style="{StaticResource BtnNav}" Padding="12,4" FontSize="12" Margin="0,0,3,0"/>
-                <Button x:Name="BtnFmtLatex" Content="LaTeX Math" Style="{StaticResource BtnNav}" Padding="12,4" FontSize="12"/>
-              </StackPanel>
-            </Border>
-            <Button x:Name="BtnToggleAdvOpts" Content="Options ▾" Style="{StaticResource BtnNav}" Padding="12,4" FontSize="12" Margin="8,0,0,0"/>
+        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
+          <StackPanel Orientation="Horizontal" Margin="0,3,8,3" VerticalAlignment="Center">
+            <TextBlock Text="Engine:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0"/>
+            <ComboBox x:Name="CmbOcrEngine" Width="245" SelectedIndex="0" FontSize="12.5" Padding="8,4">
+              <ComboBoxItem Content="Standard (Offline Print — Zero Key)"/>
+              <ComboBoxItem Content="AI Vision (Handwriting — Gemini / Ollama)"/>
+            </ComboBox>
           </StackPanel>
-        </Grid>
+          <Button x:Name="BtnSetupVision" Content="Setup API Key / Ollama..." Style="{StaticResource BtnBase}" Padding="12,4" FontSize="12" Margin="0,3,10,3"/>
+          <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,0,3">
+            <TextBlock Text="Output:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0"/>
+            <Border Background="{DynamicResource SubBg}" CornerRadius="16" Padding="3">
+              <WrapPanel Orientation="Horizontal">
+                <Button x:Name="BtnFmtNormal" Content="Normal Text" Style="{StaticResource BtnPrimary}" Padding="11,4" FontSize="12" Margin="1"/>
+                <Button x:Name="BtnFmtMarkdown" Content="Markdown (.md)" Style="{StaticResource BtnNav}" Padding="11,4" FontSize="12" Margin="2,1"/>
+                <Button x:Name="BtnFmtTable" Content="Table (Excel/CSV)" Style="{StaticResource BtnNav}" Padding="11,4" FontSize="12" Margin="2,1"/>
+                <Button x:Name="BtnFmtLatex" Content="LaTeX Math" Style="{StaticResource BtnNav}" Padding="11,4" FontSize="12" Margin="1"/>
+              </WrapPanel>
+            </Border>
+            <Button x:Name="BtnToggleAdvOpts" Content="Options ▾" Style="{StaticResource BtnNav}" Padding="12,4" FontSize="12" Margin="6,2,0,2"/>
+          </WrapPanel>
+        </WrapPanel>
 
         <!-- Language Switcher + 1-Click OCR & Translate -->
-        <Grid Margin="0,0,0,8">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="210"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="170"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-          </Grid.ColumnDefinitions>
-          <TextBlock Grid.Column="0" Text="Language:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
-          <ComboBox x:Name="CmbOcrLang" Grid.Column="1" FontSize="12" Padding="8,4" Margin="0,0,12,0" ToolTip="OCR recognition language / script (Windows Offline + AI Vision)"/>
-          <TextBlock Grid.Column="2" Text="Translate:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"/>
-          <ComboBox x:Name="CmbTranslateTo" Grid.Column="3" SelectedIndex="0" FontSize="12" Padding="8,4" ToolTip="1-Click OCR + Translate output language (AI Vision)">
-            <ComboBoxItem Content="Off (Original Script)" Tag="Off"/>
-            <ComboBoxItem Content="English" Tag="English"/>
-            <ComboBoxItem Content="Hindi" Tag="Hindi"/>
-            <ComboBoxItem Content="Tamil" Tag="Tamil"/>
-            <ComboBoxItem Content="Bengali" Tag="Bengali"/>
-            <ComboBoxItem Content="Spanish" Tag="Spanish"/>
-            <ComboBoxItem Content="French" Tag="French"/>
-            <ComboBoxItem Content="German" Tag="German"/>
-            <ComboBoxItem Content="Japanese" Tag="Japanese"/>
-            <ComboBoxItem Content="Arabic" Tag="Arabic"/>
-          </ComboBox>
-          <TextBlock Grid.Column="5" Text="Global Quick-Snap: Ctrl+Shift+O" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="11.5"/>
-        </Grid>
+        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
+          <StackPanel Orientation="Horizontal" Margin="0,3,12,3" VerticalAlignment="Center">
+            <TextBlock Text="Language:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0"/>
+            <ComboBox x:Name="CmbOcrLang" Width="205" FontSize="12" Padding="8,4" ToolTip="OCR recognition language / script (Windows Offline + AI Vision)"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,3,12,3" VerticalAlignment="Center">
+            <TextBlock Text="Translate:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0"/>
+            <ComboBox x:Name="CmbTranslateTo" Width="165" SelectedIndex="0" FontSize="12" Padding="8,4" ToolTip="1-Click OCR + Translate output language (AI Vision)">
+              <ComboBoxItem Content="Off (Original Script)" Tag="Off"/>
+              <ComboBoxItem Content="English" Tag="English"/>
+              <ComboBoxItem Content="Hindi" Tag="Hindi"/>
+              <ComboBoxItem Content="Tamil" Tag="Tamil"/>
+              <ComboBoxItem Content="Bengali" Tag="Bengali"/>
+              <ComboBoxItem Content="Spanish" Tag="Spanish"/>
+              <ComboBoxItem Content="French" Tag="French"/>
+              <ComboBoxItem Content="German" Tag="German"/>
+              <ComboBoxItem Content="Japanese" Tag="Japanese"/>
+              <ComboBoxItem Content="Arabic" Tag="Arabic"/>
+            </ComboBox>
+          </StackPanel>
+          <TextBlock Text="Quick-Snap: Ctrl+Shift+O • Float Pill: Ctrl+Shift+F" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="11.5" Margin="0,3,0,3"/>
+        </WrapPanel>
 
         <!-- Selected Image / PDF Visual Confirmation & Thumbnail Strip -->
         <Border x:Name="PanelQueuePreview" Visibility="Collapsed" Background="{DynamicResource SubBg}" CornerRadius="10" Padding="10,8" Margin="0,0,0,8">
@@ -529,53 +515,47 @@ function Select-ScreenRegion {
 
         <!-- Progressive Disclosure: Rare Preferences & Image Save Tools -->
         <Border x:Name="PanelAdvOptions" Visibility="Collapsed" Background="{DynamicResource SubBg}" CornerRadius="10" Padding="12,8">
-          <Grid>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*"/>
-              <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-              <CheckBox x:Name="ChkBoostInk" Content="Boost faded ink" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
-              <CheckBox x:Name="ChkIncludeHeaders" Content="Include page labels" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
-              <CheckBox x:Name="ChkStripWatermarks" Content="Strip headers (3+)" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
-              <CheckBox x:Name="ChkScanQr" Content="Scan QR / Barcodes" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
-              <CheckBox x:Name="ChkSavePngs" Content="Auto-save PNGs" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
-              <CheckBox x:Name="ChkAutoResetQueue" Content="Auto-reset" IsChecked="True" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
-              <CheckBox x:Name="ChkAppendMode" Content="Append" IsChecked="False" FontSize="12" Margin="0,2,14,2" VerticalAlignment="Center"/>
-            </WrapPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-              <Button x:Name="BtnSaveQueuePng" Content="Save PNGs..." Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,0,6,0" ToolTip="Save all queued screenshots as PNG files"/>
-              <Button x:Name="BtnSaveQueuePdf" Content="Save PDF..." Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,0,6,0" ToolTip="Export all queued screenshots into a multi-page Searchable PDF (Ctrl+F text layer)"/>
-              <Button x:Name="BtnOpenCaptures" Content="Open captures/" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12"/>
-            </StackPanel>
-          </Grid>
+          <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <CheckBox x:Name="ChkBoostInk" Content="Boost faded ink" IsChecked="False" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
+            <CheckBox x:Name="ChkIncludeHeaders" Content="Include page labels" IsChecked="False" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
+            <CheckBox x:Name="ChkStripWatermarks" Content="Strip headers (3+)" IsChecked="True" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
+            <CheckBox x:Name="ChkScanQr" Content="Scan QR / Barcodes" IsChecked="True" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
+            <CheckBox x:Name="ChkSavePngs" Content="Auto-save PNGs" IsChecked="True" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
+            <CheckBox x:Name="ChkAutoResetQueue" Content="Auto-reset" IsChecked="True" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
+            <CheckBox x:Name="ChkAppendMode" Content="Append" IsChecked="False" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
+            <Button x:Name="BtnSaveQueuePng" Content="Save PNGs..." Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,3,6,3" ToolTip="Save all queued screenshots as PNG files"/>
+            <Button x:Name="BtnSaveQueuePdf" Content="Save PDF..." Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,3,6,3" ToolTip="Export all queued screenshots into a multi-page Searchable PDF (Ctrl+F text layer)"/>
+            <Button x:Name="BtnOpenCaptures" Content="Open captures/" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,3,0,3"/>
+          </WrapPanel>
         </Border>
       </StackPanel>
     </Border>
+      </StackPanel>
+    </ScrollViewer>
 
     <!-- Card 3: Output Text Box + Collapsible Side-by-Side Photo Verify -->
-    <Border Grid.Row="4" Style="{StaticResource CardStyle}" Margin="16,0,16,8" Padding="14,10">
+    <Border Grid.Row="3" Style="{StaticResource CardStyle}" Margin="16,2,16,8" Padding="14,10" MinHeight="135">
       <Grid>
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto"/>
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <DockPanel Grid.Row="0" Margin="0,0,0,6">
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock Text="Extracted Output" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextHeading}" VerticalAlignment="Center"/>
-            <Border Background="{DynamicResource BadgeBg}" CornerRadius="10" Padding="10,2" Margin="10,0,0,0" VerticalAlignment="Center">
-              <TextBlock x:Name="LblNextStep" Text="Step 1 → Select Slide Area, + Snap, or add Images/PDF" Foreground="{DynamicResource BadgeFg}" FontWeight="SemiBold" FontSize="11.5"/>
+          <TextBlock x:Name="LblStats" DockPanel.Dock="Right" Text="0 chars • 0 lines" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="10,0,0,0"/>
+          <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="Extracted Output" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextHeading}" VerticalAlignment="Center" Margin="0,2,10,2"/>
+            <Border Background="{DynamicResource BadgeBg}" CornerRadius="10" Padding="10,2" Margin="0,2,8,2" VerticalAlignment="Center">
+              <TextBlock x:Name="LblNextStep" Text="Step 1 → Select Slide Area, + Snap, or add Images/PDF" Foreground="{DynamicResource BadgeFg}" FontWeight="SemiBold" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
             </Border>
-            <Button x:Name="BtnToggleCompare" Content="Compare Photo" Style="{StaticResource BtnNav}" Padding="10,2" FontSize="11.5" Margin="8,0,0,0" Visibility="Collapsed"/>
-          </StackPanel>
-          <TextBlock x:Name="LblStats" Text="0 chars • 0 lines" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12"/>
+            <Button x:Name="BtnToggleCompare" Content="Compare Photo" Style="{StaticResource BtnNav}" Padding="10,2" FontSize="11.5" Margin="0,2,0,2" Visibility="Collapsed"/>
+          </WrapPanel>
         </DockPanel>
         <Grid Grid.Row="1">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
           </Grid.ColumnDefinitions>
-          <Border x:Name="PanelComparePhoto" Grid.Column="0" Width="330" Visibility="Collapsed" Background="{DynamicResource SubBg}" CornerRadius="10" Padding="10" Margin="0,0,10,0">
+          <Border x:Name="PanelComparePhoto" Grid.Column="0" Width="280" MaxWidth="340" Visibility="Collapsed" Background="{DynamicResource SubBg}" CornerRadius="10" Padding="10" Margin="0,0,10,0">
             <Grid>
               <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -600,34 +580,31 @@ function Select-ScreenRegion {
     </Border>
 
     <!-- Bottom Status, Animated Progress & Contextual Export Actions -->
-    <Border Grid.Row="5" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="0,1,0,0">
+    <Border Grid.Row="4" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="0,1,0,0">
       <StackPanel>
         <ProgressBar x:Name="PbOcrProgress" Height="4" Minimum="0" Maximum="100" Value="0"
                      Foreground="#0078D4" Background="Transparent" BorderThickness="0" Visibility="Collapsed"/>
-        <Grid Margin="16,10">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-          </Grid.ColumnDefinitions>
+        <StackPanel Margin="16,9">
           <TextBlock x:Name="LblStatus" Text="Ready. Select your PDF/slide area, paste (Ctrl+V), or load images above."
-                     VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12.5" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-          <StackPanel x:Name="PanelOutputActions" Grid.Column="1" Orientation="Horizontal" Visibility="Collapsed">
-            <Button x:Name="BtnCopyAll" Content="Copy All Text" Style="{StaticResource BtnPrimary}" Margin="0,0,8,0"/>
-            <Button x:Name="BtnCopyExcel" Content="Copy Excel" Style="{StaticResource BtnBase}" Margin="0,0,8,0" ToolTip="Copy extracted tables as spreadsheet columns (TSV) to paste directly into Excel or Google Sheets"/>
-            <Button x:Name="BtnSaveCsv" Content="Save .csv..." Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
-            <Button x:Name="BtnSaveMd" Content="Save .md..." Style="{StaticResource BtnBase}" Margin="0,0,8,0" ToolTip="Save clean Markdown note (.md) for Notion or Obsidian"/>
-            <Button x:Name="BtnSaveTxt" Content="Save .txt..." Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
-            <Button x:Name="BtnCleanText" Content="Clean" Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
-            <Button x:Name="BtnClearText" Content="Clear" Style="{StaticResource BtnDanger}"/>
-          </StackPanel>
-        </Grid>
+                     VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+          <WrapPanel x:Name="PanelOutputActions" Orientation="Horizontal" Visibility="Collapsed" Margin="0,8,0,0">
+            <Button x:Name="BtnCopyAll" Content="Copy All Text" Style="{StaticResource BtnPrimary}" Margin="0,2,8,2"/>
+            <Button x:Name="BtnCopyExcel" Content="Copy Excel" Style="{StaticResource BtnBase}" Margin="0,2,8,2" ToolTip="Copy extracted tables as spreadsheet columns (TSV) to paste directly into Excel or Google Sheets"/>
+            <Button x:Name="BtnSaveCsv" Content="Save .csv..." Style="{StaticResource BtnBase}" Margin="0,2,8,2"/>
+            <Button x:Name="BtnSaveMd" Content="Save .md..." Style="{StaticResource BtnBase}" Margin="0,2,8,2" ToolTip="Save clean Markdown note (.md) for Notion or Obsidian"/>
+            <Button x:Name="BtnSaveTxt" Content="Save .txt..." Style="{StaticResource BtnBase}" Margin="0,2,8,2"/>
+            <Button x:Name="BtnCleanText" Content="Clean" Style="{StaticResource BtnBase}" Margin="0,2,8,2"/>
+            <Button x:Name="BtnClearText" Content="Clear" Style="{StaticResource BtnDanger}" Margin="0,2,0,2"/>
+          </WrapPanel>
+        </StackPanel>
       </StackPanel>
     </Border>
 
     <!-- In-Window Settings Sub-Page Overlay -->
-    <Grid x:Name="PanelSettingsOverlay" Grid.Row="0" Grid.RowSpan="6" Visibility="Collapsed" Background="#99000000">
+    <Grid x:Name="PanelSettingsOverlay" Grid.Row="0" Grid.RowSpan="5" Visibility="Collapsed" Background="#99000000">
       <Border x:Name="SettingsBackdrop" Background="Transparent"/>
-      <Border Width="780" Height="525" Margin="24" VerticalAlignment="Center" HorizontalAlignment="Center"
+      <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="20" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <Border Width="780" Height="525"
               Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="14">
         <Grid>
           <Grid.RowDefinitions>
@@ -761,7 +738,7 @@ function Select-ScreenRegion {
                   <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
                     <StackPanel>
                       <TextBlock Text="About MLPocr Desktop" FontWeight="Bold" FontSize="13" Margin="0,0,0,6"/>
-                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.10.1 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
+                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.10.2 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
                       <WrapPanel>
                         <Button x:Name="BtnSetAbout" Content="About &amp; Feature Summary" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,4"/>
                         <Button x:Name="BtnSetReleases" Content="Download &amp; Release History (GitHub)" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,0,4"/>
@@ -848,10 +825,11 @@ function Select-ScreenRegion {
           </Border>
         </Grid>
       </Border>
+      </Viewbox>
     </Grid>
 
     <!-- In-Window Animated Installing Update View (Keeps Taskbar Icon Alive & Zero Blackout) -->
-    <Grid x:Name="PanelInstallingOverlay" Grid.Row="0" Grid.RowSpan="6" Visibility="Collapsed" Background="#E603060C">
+    <Grid x:Name="PanelInstallingOverlay" Grid.Row="0" Grid.RowSpan="5" Visibility="Collapsed" Background="#E603060C">
       <Border Width="510" VerticalAlignment="Center" HorizontalAlignment="Center"
               Background="{DynamicResource CardBg}" BorderBrush="#0078D4" BorderThickness="1.5" CornerRadius="16" Padding="26,22">
         <StackPanel>
@@ -942,6 +920,7 @@ $CmbAction        = $window.FindName("CmbAction")
 $TxtDelay         = $window.FindName("TxtDelay")
 $BtnAutoCapture   = $window.FindName("BtnAutoCapture")
 $BtnSnapAdd       = $window.FindName("BtnSnapAdd")
+$BtnFloatingPill  = $window.FindName("BtnFloatingPill")
 $BtnPasteAdd      = $window.FindName("BtnPasteAdd")
 $BtnLoadFiles     = $window.FindName("BtnLoadFiles")
 $BtnLoadPdf       = $window.FindName("BtnLoadPdf")
@@ -1261,6 +1240,209 @@ function Update-ComparePhotoUI {
     if ($BtnCompareNext) { $BtnCompareNext.IsEnabled = ($script:CompareIdx -lt ($src.Count - 1)) }
 }
 
+function Get-FloatingPillXaml {
+    return @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MLPocr Floating Capture Pill"
+        SizeToContent="WidthAndHeight" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" ResizeMode="NoResize"
+        FontFamily="Segoe UI Variable, Segoe UI">
+  <Window.Resources>
+    <Style x:Key="PillBtn" TargetType="Button">
+      <Setter Property="Padding" Value="10,5"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="#F3F4F6"/>
+      <Setter Property="Background" Value="#1E293B"/>
+      <Setter Property="BorderBrush" Value="#334155"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="14" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="#334155"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="bd" Property="Opacity" Value="0.82"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+  <Border Background="#F00B101B" BorderBrush="#2E3A54" BorderThickness="1.2" CornerRadius="22" Padding="10,6" Margin="6">
+    <Border.Effect>
+      <DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.45" Color="#000000"/>
+    </Border.Effect>
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <StackPanel x:Name="PillDragGrip" Orientation="Horizontal" VerticalAlignment="Center" Cursor="SizeAll" Margin="2,0,8,0" ToolTip="Drag anywhere to move Floating Capture Pill">
+        <Border Background="#0078D4" CornerRadius="10" Padding="7,2" Margin="0,0,6,0" VerticalAlignment="Center">
+          <TextBlock Text="⋮⋮ MLPocr" Foreground="White" FontWeight="Bold" FontSize="11"/>
+        </Border>
+        <TextBlock x:Name="LblPillArea" Text="Full" Foreground="#9CA3AF" FontSize="11" VerticalAlignment="Center"/>
+      </StackPanel>
+      <Button x:Name="BtnPillArea" Content="Area" Style="{StaticResource PillBtn}" Margin="0,0,5,0" ToolTip="Draw or update capture rectangle"/>
+      <Button x:Name="BtnPillSnap" Content="+ Snap" Style="{StaticResource PillBtn}" Background="#0078D4" BorderBrush="#0078D4" Foreground="White" Margin="0,0,5,0" ToolTip="Instantly snap selected area into queue (repeat anytime)"/>
+      <Button x:Name="BtnPillOcr" Content="OCR (0)" Style="{StaticResource PillBtn}" Background="#0F766E" BorderBrush="#0F766E" Foreground="White" Margin="0,0,5,0" ToolTip="Extract &amp; copy all snapped pages to Clipboard"/>
+      <Button x:Name="BtnPillOpen" Content="Open" Style="{StaticResource PillBtn}" Margin="0,0,4,0" ToolTip="Restore main MLPocr window"/>
+      <Button x:Name="BtnPillClose" Content="✕" Style="{StaticResource PillBtn}" Padding="8,5" Foreground="#FCA5A5" BorderBrush="#4C1D24" Background="#2A1216" ToolTip="Close Floating Capture Pill"/>
+    </StackPanel>
+  </Border>
+</Window>
+'@
+}
+
+function Update-FloatingPillState {
+    if ($BtnFloatingPill) {
+        $isActive = ($null -ne $script:FloatingPillWindow -and $script:FloatingPillWindow.IsVisible)
+        $BtnFloatingPill.Content = if ($isActive) { "Pill: ON" } else { "Float Pill" }
+    }
+    if (-not $script:FloatingPillWindow -or -not $script:FloatingPillWindow.IsVisible) { return }
+    try {
+        $cnt = $script:Queue.Count
+        if ($script:FloatingPillControls["BtnOcr"]) {
+            $script:FloatingPillControls["BtnOcr"].Content = "OCR ($cnt)"
+        }
+        if ($script:FloatingPillControls["LblArea"]) {
+            $r = $script:SelectedRegion
+            $pb = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $isFull = ($r.X -eq $pb.X -and $r.Y -eq $pb.Y -and $r.Width -eq $pb.Width -and $r.Height -eq $pb.Height)
+            $script:FloatingPillControls["LblArea"].Text = if ($isFull) { "Full" } else { "$($r.Width)x$($r.Height)" }
+        }
+    } catch {}
+}
+
+function Close-FloatingCapturePill {
+    $script:FloatingPillEnabled = $false
+    Save-AppSettings
+    if ($script:FloatingPillWindow) {
+        try { $script:FloatingPillWindow.Close() } catch {}
+        $script:FloatingPillWindow = $null
+        $script:FloatingPillControls = @{}
+    }
+    Update-FloatingPillState
+}
+
+function Show-FloatingCapturePill {
+    param([switch]$MinimizeMain)
+    if ($script:FloatingPillWindow) {
+        try {
+            $script:FloatingPillWindow.Show()
+            $null = $script:FloatingPillWindow.Activate()
+            $script:FloatingPillEnabled = $true
+            Save-AppSettings
+            Update-FloatingPillState
+            if ($MinimizeMain -and $window) { $window.WindowState = "Minimized" }
+            return
+        } catch {
+            $script:FloatingPillWindow = $null
+            $script:FloatingPillControls = @{}
+        }
+    }
+
+    [xml]$px = Get-FloatingPillXaml
+    $pill = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $px))
+    $wa = [System.Windows.SystemParameters]::WorkArea
+    $pill.Left = [Math]::Max($wa.Left + 24, $wa.Right - 460)
+    $pill.Top = $wa.Top + 28
+
+    $dragGrip = $pill.FindName("PillDragGrip")
+    $btnArea  = $pill.FindName("BtnPillArea")
+    $btnSnap  = $pill.FindName("BtnPillSnap")
+    $btnOcr   = $pill.FindName("BtnPillOcr")
+    $btnOpen  = $pill.FindName("BtnPillOpen")
+    $btnClose = $pill.FindName("BtnPillClose")
+    $lblArea  = $pill.FindName("LblPillArea")
+
+    $script:FloatingPillControls = @{
+        BtnArea = $btnArea; BtnSnap = $btnSnap; BtnOcr = $btnOcr; BtnOpen = $btnOpen; BtnClose = $btnClose; LblArea = $lblArea
+    }
+
+    if ($dragGrip) {
+        $dragGrip.Add_MouseLeftButtonDown({
+            try { $script:FloatingPillWindow.DragMove() } catch {}
+        })
+    }
+
+    $btnArea.Add_Click({
+        $pillRef = $script:FloatingPillWindow
+        if ($pillRef) { $pillRef.Visibility = [System.Windows.Visibility]::Collapsed; Pump-UI }
+        Start-Sleep -Milliseconds 120
+        $rect = Select-ScreenRegion
+        if ($pillRef) { $pillRef.Visibility = [System.Windows.Visibility]::Visible }
+        if ($rect) {
+            $script:SelectedRegion = $rect
+            $script:RegionPickedByUser = $true
+            $LblRegion.Text = "Area: X=$($rect.X), Y=$($rect.Y) ($($rect.Width)x$($rect.Height))"
+            Update-GuidedHighlight
+            Update-FloatingPillState
+        }
+    })
+
+    $btnSnap.Add_Click({
+        $pillRef = $script:FloatingPillWindow
+        $mainVis = ($window.Visibility -eq [System.Windows.Visibility]::Visible -and $window.WindowState -ne "Minimized")
+        try {
+            if ($pillRef) { $pillRef.Visibility = [System.Windows.Visibility]::Collapsed }
+            if ($mainVis) { $window.Opacity = 0 }
+            Pump-UI
+            Start-Sleep -Milliseconds 55
+            $bmp = Capture-ScreenRegion -Rect $script:SelectedRegion
+            $idx = $script:Queue.Count + 1
+            $script:Queue.Add(@{ Label = "Snap $idx"; Bitmap = $bmp })
+            Update-QueueUI
+            $LblStatus.Text = "Floating Pill snapped #${idx} ($($script:SelectedRegion.Width)x$($script:SelectedRegion.Height))."
+            if ($script:FloatingPillControls["LblArea"]) {
+                $script:FloatingPillControls["LblArea"].Text = "✓ #$idx"
+            }
+        } finally {
+            if ($mainVis) { $window.Opacity = 1 }
+            if ($pillRef) { $pillRef.Visibility = [System.Windows.Visibility]::Visible }
+        }
+    })
+
+    $btnOcr.Add_Click({
+        if ($script:Queue.Count -eq 0) {
+            if ($script:FloatingPillControls["LblArea"]) { $script:FloatingPillControls["LblArea"].Text = "Snap first!" }
+            return
+        }
+        Run-OcrOnQueue
+    })
+
+    $btnOpen.Add_Click({ Show-MainWindowFromTray })
+    $btnClose.Add_Click({ Close-FloatingCapturePill })
+
+    $pill.Add_Closed({
+        $script:FloatingPillWindow = $null
+        $script:FloatingPillControls = @{}
+        if ($BtnFloatingPill) { $BtnFloatingPill.Content = "Float Pill" }
+    })
+
+    $script:FloatingPillWindow = $pill
+    $script:FloatingPillEnabled = $true
+    Save-AppSettings
+    $pill.Show()
+    Update-FloatingPillState
+    if ($MinimizeMain -and $window) { $window.WindowState = "Minimized" }
+}
+
+function Toggle-FloatingCapturePill {
+    param([switch]$MinimizeOnShow)
+    if ($script:FloatingPillWindow -and $script:FloatingPillWindow.IsVisible) {
+        Close-FloatingCapturePill
+    } else {
+        Show-FloatingCapturePill -MinimizeMain:$MinimizeOnShow
+    }
+}
+
 function Update-GuidedHighlight {
     $allTargets = @($BtnRegion, $BtnAutoCapture, $BtnSnapAdd, $BtnLoadFiles, $BtnSetupVision, $BtnRunQueue, $BtnCopyAll, $BtnCopyExcel, $BtnSaveCsv, $BtnSaveMd, $BtnSaveTxt)
     $skyBrush = (New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromRgb(56, 189, 248)))
@@ -1341,6 +1523,7 @@ function Update-QueueUI {
         if ($PanelQueuePreview) { $PanelQueuePreview.Visibility = [System.Windows.Visibility]::Collapsed }
         Update-ComparePhotoUI
         Update-GuidedHighlight
+        Update-FloatingPillState
         return
     }
 
@@ -1408,6 +1591,7 @@ function Update-QueueUI {
     }
     Update-ComparePhotoUI
     Update-GuidedHighlight
+    Update-FloatingPillState
 }
 
 function Update-OutputStats {
@@ -1590,6 +1774,9 @@ function Sync-SystemTrayIcon {
 
                 $miQuickSnap = $cms.Items.Add("Quick-Snap & Copy (Ctrl+Shift+O)")
                 $miQuickSnap.Add_Click({ Invoke-GlobalQuickSnap })
+
+                $miFloatPill = $cms.Items.Add("Toggle Floating Capture Pill (Ctrl+Shift+F)")
+                $miFloatPill.Add_Click({ Toggle-FloatingCapturePill })
 
                 $miSnap = $cms.Items.Add("Snap Screen Area (3s)")
                 $miSnap.Add_Click({ Show-MainWindowFromTray; $BtnSnapAdd.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Button]::ClickEvent)) })
@@ -2140,8 +2327,15 @@ $BtnRegion.Add_Click({
         $script:RegionPickedByUser = $true
         $LblRegion.Text = "Area: X=$($rect.X), Y=$($rect.Y) ($($rect.Width)x$($rect.Height))"
         Update-GuidedHighlight
+        Update-FloatingPillState
     }
 })
+
+if ($BtnFloatingPill) {
+    $BtnFloatingPill.Add_Click({
+        Toggle-FloatingCapturePill -MinimizeOnShow
+    })
+}
 
 $BtnAutoCapture.Add_Click({
     $parsedPages = 5
@@ -2538,22 +2732,18 @@ function Show-UserGuideDialog {
 }
 
 function Show-WhatsNewDialog {
-    Show-FormattedDialog -Title "What's New in MLPocr v$($script:AppVersion)" -Subtitle "Dec 20–22 Rollout Bundle • Desktop, Web & Android" -Sections @(
+    Show-FormattedDialog -Title "What's New in MLPocr v$($script:AppVersion)" -Subtitle "Floating Capture Pill + Responsive Layout + Dec 20–22 Rollout" -Sections @(
         @{
-            Heading = "1. Native Searchable PDF Export (Ctrl+F Selectable Text Layer)"
-            Body = "Save PDF... now builds multi-page Searchable ('Sandwich') PDFs directly with an invisible selectable text layer from Windows OCR behind every captured page — no Microsoft Print to PDF required!"
+            Heading = "1. Floating Capture Pill (Just Like Mobile)"
+            Body = "Click 'Float Pill' (or press Ctrl+Shift+F) to float an always-on-top mini capture toolbar anywhere on your screen! Draw your 'Area' once, scroll manually, click '+ Snap' as many times as needed with zero countdown wait, then click 'OCR (N)' to extract & copy cleanly."
         },
         @{
-            Heading = "2. Built-in QR Code & Barcode Scanner (100% Offline)"
-            Body = "Automatically decodes QR codes, EAN-13, UPC-A, Code 128, DataMatrix, and Aztec codes in queued images, PDFs, or Quick-Snap (Ctrl+Shift+O). Toggle anytime under Options -> Scan QR / Barcodes."
+            Heading = "2. Responsive Resizable UI Layout"
+            Body = "Every toolbar row (Auto-Capture, Queue actions, Engine/Output pills, Options, and Export buttons) now wraps dynamically when resizing the window smaller or larger — no clipped or cut-off buttons."
         },
         @{
-            Heading = "3. Cross-Platform v1.10.0 Suite Upgrades"
-            Body = "Android adds Searchable PDF export, ML Kit QR/Barcode scanning, Side-by-Side Image Compare, Smart Border Crop, and offline Hindi/Devanagari pack. Web (rahool.me) adds offline QR/Barcode scanning and visible SHA-256 download checksums."
-        },
-        @{
-            Heading = "4. Earlier Favorites (v1.9.x)"
-            Body = "In-Window Animated Installing View (keeps Taskbar icon visible), Regional Language Switcher & 1-Click Translate, Global Quick-Snap (Ctrl+Shift+O), and Chrome/Edge Web Clipper."
+            Heading = "3. Native Searchable PDF Export & Offline QR Scanner (v1.10.x)"
+            Body = "Save PDF... creates Ctrl+F Searchable ('Sandwich') PDFs directly in pure C# (no Microsoft Print to PDF needed), and ZXing.Net decodes QR codes, EAN-13, UPC-A & Code 128 offline alongside RAM-loaded updater locks."
         }
     )
 }
@@ -2976,6 +3166,7 @@ function Invoke-AppShortcutAction {
         try {
             switch ($ActionId) {
                 "QuickSnap" { Invoke-GlobalQuickSnap }
+                "TogglePill" { Toggle-FloatingCapturePill -MinimizeOnShow }
                 "Snap" { $BtnSnapAdd.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Button]::ClickEvent)) }
                 "Paste" { Invoke-PasteFromClipboard }
                 "RunOcr" { Run-OcrOnQueue }
@@ -3225,6 +3416,7 @@ function Initialize-SettingsSubPage {
     $pnlRows = $window.FindName("PanelShortcutRows")
     $shortcutList = @(
         @{ Id="QuickSnap";    Key="Ctrl + Shift + O"; Title="Global Quick-Snap & Copy";   Desc="Works anywhere on Windows — crop, OCR & copy silently" },
+        @{ Id="TogglePill";   Key="Ctrl + Shift + F"; Title="Toggle Floating Capture Pill"; Desc="Always-on-top mini bar for manual repeat area snaps" },
         @{ Id="Snap";         Key="Ctrl + Shift + S"; Title="Snap Screen Area (3s)";      Desc="Capture a single screen shot into queue" },
         @{ Id="Paste";        Key="Ctrl + V";         Title="Paste Clipboard Image";      Desc="Import screenshot(s) from Windows clipboard" },
         @{ Id="RunOcr";       Key="Ctrl + Enter";     Title="Run OCR Queue & Copy";       Desc="Extract text from queued items & copy" },
@@ -3410,6 +3602,8 @@ $window.Add_PreviewKeyDown({
         if ($script:Queue.Count -gt 0) { $e.Handled = $true; Run-OcrOnQueue }
     } elseif ($ctrl -and $shift -and $e.Key -eq [System.Windows.Input.Key]::S) {
         $e.Handled = $true; Invoke-AppShortcutAction -ActionId "Snap"
+    } elseif ($ctrl -and $shift -and $e.Key -eq [System.Windows.Input.Key]::F) {
+        $e.Handled = $true; Invoke-AppShortcutAction -ActionId "TogglePill"
     } elseif ($ctrl -and $shift -and $e.Key -eq [System.Windows.Input.Key]::A) {
         $e.Handled = $true; Invoke-AppShortcutAction -ActionId "AutoCapture"
     } elseif ($ctrl -and $shift -and $e.Key -eq [System.Windows.Input.Key]::R) {
@@ -3437,6 +3631,9 @@ $window.Add_PreviewKeyDown({
 $window.Add_ContentRendered({
     Update-GuidedHighlight
     Remove-OldUpdateArtifacts -CurrentVersion $script:AppVersion | Out-Null
+    if ($script:FloatingPillEnabled) {
+        Show-FloatingCapturePill
+    }
 
     if ($script:LastSeenVersion -ne $script:AppVersion) {
         $script:LastSeenVersion = $script:AppVersion
@@ -3516,6 +3713,10 @@ $window.Add_Closing({
 $window.Add_Closed({
     Unregister-GlobalQuickSnapHotkey
     Set-PreventSleepState -Enabled $false
+    if ($script:FloatingPillWindow) {
+        try { $script:FloatingPillWindow.Close() } catch {}
+        $script:FloatingPillWindow = $null
+    }
     if ($script:TrayIcon) {
         try {
             $script:TrayIcon.Visible = $false

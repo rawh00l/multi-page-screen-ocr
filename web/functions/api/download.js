@@ -7,7 +7,7 @@
 
 import { jsonResponse, readAuthenticatedUser } from "./auth.js";
 
-const RELEASE_TAG = "v1.10.1";
+const RELEASE_TAG = "v1.10.2";
 const DOWNLOAD_TARGETS = {
   win: `https://github.com/rawh00l/multi-page-screen-ocr/releases/download/${RELEASE_TAG}/MLPocr-Setup.exe`,
   "win-zip": `https://github.com/rawh00l/multi-page-screen-ocr/releases/download/${RELEASE_TAG}/Multi-Page-Screen-OCR-win.zip`,
