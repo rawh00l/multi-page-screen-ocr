@@ -60,6 +60,8 @@
   function applyTheme(pref) {
     const actual = resolveTheme(pref);
     root.setAttribute("data-theme", actual);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute("content", actual === "light" ? "#f6f8fb" : "#020202");
     if (themeBtn) {
       const labelMap = { auto: "Theme: Auto", light: "Theme: Light", dark: "Theme: Dark" };
       themeBtn.textContent = labelMap[pref] || "Theme: Auto";
@@ -67,10 +69,32 @@
     document.querySelectorAll("[data-flyout-theme]").forEach((b) => {
       b.classList.toggle("active", b.getAttribute("data-flyout-theme") === pref);
     });
+    const gsiSlot = document.getElementById("authGoogleWrap");
+    if (gsiSlot && window.google?.accounts?.id && authState?.googleClientId && gsiSlot.childElementCount > 0) {
+      window.google.accounts.id.renderButton(gsiSlot, {
+        theme: actual === "light" ? "outline" : "filled_black",
+        size: "large",
+        shape: "pill",
+        width: 344,
+        text: "continue_with",
+      });
+    }
   }
 
   let currentPref = localStorage.getItem(THEME_KEY) || "auto";
   applyTheme(currentPref);
+
+  if (window.matchMedia) {
+    const mq = window.matchMedia("(prefers-color-scheme: light)");
+    const onSystemThemeChange = () => {
+      if (currentPref === "auto") applyTheme("auto");
+    };
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", onSystemThemeChange);
+    } else if (typeof mq.addListener === "function") {
+      mq.addListener(onSystemThemeChange);
+    }
+  }
 
   if (themeBtn) {
     themeBtn.addEventListener("click", () => {
@@ -307,7 +331,7 @@
           <form id="acctKeyForm" class="account-section" style="display:grid;gap:7px;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
               <span style="font-size:0.8rem;font-weight:700;">Gemini API Key</span>
-              <span id="acctKeyBadge" style="font-size:0.74rem;color:var(--accent);"></span>
+              <span id="acctKeyBadge" style="font-size:0.74rem;color:var(--ok);"></span>
             </div>
             <div style="font-size:0.75rem;color:var(--text-muted);" id="acctKeyHint">
               Save once so you don't need to re-paste across sessions.
