@@ -486,12 +486,12 @@ foreach ($reqPng in @("StoreLogo.png","Square44x44Logo.png","Square150x150Logo.p
     }
 }
 
-# 26. Verify v1.10.2 Floating Capture Pill XAML & Responsive Wrapping Layout
+# 26. Verify v1.10.3 Floating Capture Pill XAML & Non-Clipping Scrollable Workspace
 if ($guiText -match '(?s)(function Get-FloatingPillXaml \{.*?\r?\n\})') {
     Invoke-Expression $Matches[1]
     [xml]$pillXml = Get-FloatingPillXaml
     $pillWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $pillXml))
-    foreach ($pCtrl in @("PillDragGrip","LblPillArea","BtnPillArea","BtnPillSnap","BtnPillOcr","BtnPillOpen","BtnPillClose")) {
+    foreach ($pCtrl in @("PillDragGrip","LblPillArea","BtnPillArea","BtnPillSnap","BtnPillOcr","BtnPillMin","BtnPillOpen","BtnPillClose")) {
         if (-not $pillWin.FindName($pCtrl)) {
             $pillWin.Close()
             throw "Floating Capture Pill missing control: $pCtrl"
@@ -501,8 +501,8 @@ if ($guiText -match '(?s)(function Get-FloatingPillXaml \{.*?\r?\n\})') {
 } else {
     throw "Get-FloatingPillXaml function not found."
 }
-if ($guiText -notmatch 'MinWidth="660"' -or $guiText -notmatch '<WrapPanel x:Name="PanelOutputActions"') {
-    throw "MultiPageOCR.ps1 responsive resizing (MinWidth=660 / WrapPanel PanelOutputActions) check failed."
+if ($guiText -notmatch 'MinWidth="660"' -or $guiText -notmatch '<WrapPanel x:Name="PanelOutputActions"' -or $guiText -notmatch 'MainWorkspaceScroll' -or $guiText -match 'MaxHeight="395"' -or $guiText -notmatch 'BtnHeaderPill' -or $guiText -notmatch 'BringIntoView') {
+    throw "MultiPageOCR.ps1 responsive workspace / Floating Pill header / Options BringIntoView check failed."
 }
 
 Set-PreventSleepState -Enabled $false

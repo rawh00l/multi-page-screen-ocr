@@ -2,6 +2,14 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.10.3] - 2026-12-23
+### Fixed & Improved
+- **Non-Clipping Workspace & `Options ▴` Expansion (`MultiPageOCR.ps1`):**
+  - Removed the `MaxHeight="395"` cap on Cards 1 & 2 and unified Cards 1, 2, and 3 (`Extracted Output`) inside a single responsive `MainWorkspaceScroll` container while pinning the bottom status/export bar inside the clamped display `WorkArea` so expanding `Options ▴` never hides behind `Extracted Output` or gets sliced off at the taskbar.
+  - Added automatic `PanelAdvOptions.BringIntoView()` when toggling `Options ▴`.
+- **Upgraded Floating Capture Pill & Global `Ctrl+Shift+F` Hotkey (`MultiPageOCR.ps1`, `ocr-core.ps1`):**
+  - Added a prominent **`⊡ Float Pill`** toggle right in the top Header Bar (`BtnHeaderPill`) synced with Card 2 (`BtnFloatingPill`), registered `Ctrl+Shift+F` (`VK_F`) as a true Windows-wide global hotkey, spawned the pill cleanly at top-center without abruptly minimizing the main window, added a dedicated **`Min`** button on the pill itself + **`✓ Copied`** OCR feedback, and remembered dragged pill coordinates safely inside active screen bounds.
+
 ## [1.10.2] - 2026-12-23
 ### Added & Fixed
 - **Windows Floating Capture Pill (`MultiPageOCR.ps1`):**

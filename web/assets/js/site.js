@@ -185,19 +185,19 @@
     const linkEl = recEl.querySelector("[data-rec-link]");
 
     if (isAndroid && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.10.2 (ARM64)";
+      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.10.3 (ARM64)";
       subEl.textContent =
         "Native Searchable PDF export, ML Kit QR & Barcode Scanner, Compare Photo verify, Smart Border Crop, Offline Hindi/Devanagari pack & OCR+Translate.";
       linkEl.href = "/api/download?asset=arm64";
       linkEl.setAttribute("data-download-asset", "arm64");
-      linkEl.textContent = "Download APK (v1.10.2)";
+      linkEl.textContent = "Download APK (v1.10.3)";
     } else if (isWin && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for your Windows PC — MLPocr v1.10.2 Setup (.exe)";
+      titleEl.textContent = "Recommended for your Windows PC — MLPocr v1.10.3 Setup (.exe)";
       subEl.textContent =
-        "Always-on-top Floating Capture Pill (repeat manual area snaps), Responsive Resizable UI, Lock-free Updater, Searchable PDF & Offline QR Scanner.";
+        "Upgraded Floating Capture Pill (Header + Global Ctrl+Shift+F + Min button), non-clipping Options workspace, Lock-free Updater & Searchable PDF.";
       linkEl.href = "/api/download?asset=win";
       linkEl.setAttribute("data-download-asset", "win");
-      linkEl.textContent = "Download Windows Installer (v1.10.2)";
+      linkEl.textContent = "Download Windows Installer (v1.10.3)";
     }
   }
 

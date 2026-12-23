@@ -17,7 +17,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.10.2"
+$script:AppVersion = "1.10.3"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:LastSnapshots = New-Object System.Collections.Generic.List[hashtable]
 $script:CompareIdx = 0
@@ -25,14 +25,18 @@ $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $script:PendingUpdateRelease = $null
 $script:StagedUpdate = $null
 $script:UpdateDownloadInProgress = $false
-$script:UpdateStatusText = "Up to date (v1.10.2)"
+$script:UpdateStatusText = "Up to date (v1.10.3)"
 $script:TrayIcon = $null
 $script:FloatingPillWindow = $null
 $script:FloatingPillControls = @{}
 $script:FloatingPillEnabled = $false
+$script:SavedPillLeft = [double]::NaN
+$script:SavedPillTop = [double]::NaN
 $script:IsExitRequested = $false
 $script:HotkeyId = 9001
+$script:PillHotkeyId = 9002
 $script:HotkeyRegistered = $false
+$script:PillHotkeyRegistered = $false
 $script:HwndSourceRef = $null
 $script:HotkeyHookDelegate = $null
 
@@ -103,6 +107,12 @@ if (Test-Path $script:ConfigPath) {
         if ($null -ne $cfg.preventSleep) { $script:PreventSleep = [bool]$cfg.preventSleep }
         if ($null -ne $cfg.keepInTray) { $script:KeepInTray = [bool]$cfg.keepInTray }
         if ($null -ne $cfg.floatingPillEnabled) { $script:FloatingPillEnabled = [bool]$cfg.floatingPillEnabled }
+        if ($null -ne $cfg.floatingPillLeft) {
+            try { $script:SavedPillLeft = [double]$cfg.floatingPillLeft } catch {}
+        }
+        if ($null -ne $cfg.floatingPillTop) {
+            try { $script:SavedPillTop = [double]$cfg.floatingPillTop } catch {}
+        }
         if ($null -ne $cfg.workNotify) { $script:WorkNotifyEnabled = [bool]$cfg.workNotify }
         if ($null -ne $cfg.workSound) { $script:WorkSoundEnabled = [bool]$cfg.workSound }
         if ($null -ne $cfg.workSoundVolume) { $script:WorkSoundVolume = [Math]::Max(0, [Math]::Min(100, [int]$cfg.workSoundVolume)) }
@@ -141,6 +151,8 @@ function Save-AppSettings {
             preventSleep         = $script:PreventSleep
             keepInTray           = $script:KeepInTray
             floatingPillEnabled  = $script:FloatingPillEnabled
+            floatingPillLeft     = if ([double]::IsNaN($script:SavedPillLeft)) { $null } else { [Math]::Round($script:SavedPillLeft, 0) }
+            floatingPillTop      = if ([double]::IsNaN($script:SavedPillTop))  { $null } else { [Math]::Round($script:SavedPillTop, 0) }
             workNotify           = $script:WorkNotifyEnabled
             workSound            = $script:WorkSoundEnabled
             workSoundVolume      = $script:WorkSoundVolume
@@ -240,7 +252,7 @@ function Select-ScreenRegion {
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="MLPocr — Multi-Page &amp; Handwriting OCR"
-        Width="1120" Height="820" MinWidth="660" MinHeight="560"
+        Width="1080" Height="760" MinWidth="660" MinHeight="480"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource AppBg}" Foreground="{DynamicResource TextPrimary}"
         FontFamily="Segoe UI Variable, Segoe UI" UseLayoutRounding="True">
@@ -341,8 +353,7 @@ function Select-ScreenRegion {
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
-      <RowDefinition Height="Auto" MaxHeight="395"/>
-      <RowDefinition Height="*" MinHeight="145"/>
+      <RowDefinition Height="*"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
 
@@ -364,7 +375,8 @@ function Select-ScreenRegion {
         </StackPanel>
         <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
           <Button x:Name="BtnHeaderUpdate" Content="Checking..." Style="{StaticResource BtnNav}" Visibility="Collapsed" Margin="0,2,8,2"/>
-          <Button x:Name="BtnWhatsNew" Content="What's New v1.10.2" Style="{StaticResource BtnNav}" Margin="0,2,8,2"/>
+          <Button x:Name="BtnHeaderPill" Content="⊡ Float Pill" Style="{StaticResource BtnDark}" Padding="13,5" FontSize="12.5" Margin="0,2,8,2" ToolTip="Float an always-on-top mini capture pill over any app (Global Hotkey: Ctrl+Shift+F)"/>
+          <Button x:Name="BtnWhatsNew" Content="What's New v1.10.3" Style="{StaticResource BtnNav}" Margin="0,2,8,2"/>
           <Button x:Name="BtnSettings" Content="⚙ Settings" Style="{StaticResource BtnNav}" Padding="14,6" Margin="0,2,0,2" ToolTip="Open Settings Sub-Page (Ctrl+,)"/>
         </WrapPanel>
       </Grid>
@@ -384,8 +396,8 @@ function Select-ScreenRegion {
       </Grid>
     </Border>
 
-    <!-- Scrollable Top Cards Container (keeps Extracted Output & Export Footer always visible on resize) -->
-    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <!-- Unified Scrollable Workspace (Card 1 + Card 2 + Card 3: zero card overlap when Options or Thumbnails expand) -->
+    <ScrollViewer x:Name="MainWorkspaceScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel>
         <!-- Card 1: Auto Multi-Page Capture -->
         <Border Style="{StaticResource CardStyle}" Padding="16,11" Margin="16,8,16,6">
@@ -444,7 +456,7 @@ function Select-ScreenRegion {
                    FontWeight="Bold" FontSize="13.5" Foreground="{DynamicResource TextHeading}" Margin="0,0,0,8"/>
         <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
           <Button x:Name="BtnSnapAdd" Content="+ Snap Area (3s)" Style="{StaticResource BtnBase}" Margin="0,3,6,3"/>
-          <Button x:Name="BtnFloatingPill" Content="Float Pill" Style="{StaticResource BtnNav}" Margin="0,3,6,3" ToolTip="Open always-on-top Floating Capture Pill to manually repeat-snap selected area over any app (Ctrl+Shift+F)"/>
+          <Button x:Name="BtnFloatingPill" Content="⊡ Float Pill" Style="{StaticResource BtnDark}" Margin="0,3,6,3" ToolTip="Open always-on-top Floating Capture Pill to manually repeat-snap selected area over any app (Ctrl+Shift+F)"/>
           <Button x:Name="BtnPasteAdd" Content="+ Paste Image" Style="{StaticResource BtnBase}" Margin="0,3,6,3"/>
           <Button x:Name="BtnLoadFiles" Content="+ Images..." Style="{StaticResource BtnBase}" Margin="0,3,6,3"/>
           <Button x:Name="BtnLoadPdf" Content="+ PDF File..." Style="{StaticResource BtnBase}" Margin="0,3,12,3"/>
@@ -514,7 +526,7 @@ function Select-ScreenRegion {
         </Border>
 
         <!-- Progressive Disclosure: Rare Preferences & Image Save Tools -->
-        <Border x:Name="PanelAdvOptions" Visibility="Collapsed" Background="{DynamicResource SubBg}" CornerRadius="10" Padding="12,8">
+        <Border x:Name="PanelAdvOptions" Visibility="Collapsed" Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="0,4,0,0">
           <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
             <CheckBox x:Name="ChkBoostInk" Content="Boost faded ink" IsChecked="False" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
             <CheckBox x:Name="ChkIncludeHeaders" Content="Include page labels" IsChecked="False" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
@@ -530,11 +542,9 @@ function Select-ScreenRegion {
         </Border>
       </StackPanel>
     </Border>
-      </StackPanel>
-    </ScrollViewer>
 
     <!-- Card 3: Output Text Box + Collapsible Side-by-Side Photo Verify -->
-    <Border Grid.Row="3" Style="{StaticResource CardStyle}" Margin="16,2,16,8" Padding="14,10" MinHeight="135">
+    <Border Style="{StaticResource CardStyle}" Margin="16,0,16,10" Padding="14,10" MinHeight="215">
       <Grid>
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto"/>
@@ -555,7 +565,7 @@ function Select-ScreenRegion {
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
           </Grid.ColumnDefinitions>
-          <Border x:Name="PanelComparePhoto" Grid.Column="0" Width="280" MaxWidth="340" Visibility="Collapsed" Background="{DynamicResource SubBg}" CornerRadius="10" Padding="10" Margin="0,0,10,0">
+          <Border x:Name="PanelComparePhoto" Grid.Column="0" Width="280" MaxWidth="340" MaxHeight="260" Visibility="Collapsed" Background="{DynamicResource SubBg}" CornerRadius="10" Padding="10" Margin="0,0,10,0">
             <Grid>
               <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -571,16 +581,18 @@ function Select-ScreenRegion {
               <Image x:Name="ImgComparePreview" Grid.Row="1" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
             </Grid>
           </Border>
-          <TextBox x:Name="TxtOut" Grid.Column="1" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+          <TextBox x:Name="TxtOut" Grid.Column="1" MinHeight="175" MaxHeight="440" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                    HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="13" Padding="10"
                    Background="{DynamicResource InputBg}" Foreground="{DynamicResource TextPrimary}"
                    BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1"/>
         </Grid>
       </Grid>
     </Border>
+      </StackPanel>
+    </ScrollViewer>
 
     <!-- Bottom Status, Animated Progress & Contextual Export Actions -->
-    <Border Grid.Row="4" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="0,1,0,0">
+    <Border Grid.Row="3" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="0,1,0,0">
       <StackPanel>
         <ProgressBar x:Name="PbOcrProgress" Height="4" Minimum="0" Maximum="100" Value="0"
                      Foreground="#0078D4" Background="Transparent" BorderThickness="0" Visibility="Collapsed"/>
@@ -601,7 +613,7 @@ function Select-ScreenRegion {
     </Border>
 
     <!-- In-Window Settings Sub-Page Overlay -->
-    <Grid x:Name="PanelSettingsOverlay" Grid.Row="0" Grid.RowSpan="5" Visibility="Collapsed" Background="#99000000">
+    <Grid x:Name="PanelSettingsOverlay" Grid.Row="0" Grid.RowSpan="4" Visibility="Collapsed" Background="#99000000">
       <Border x:Name="SettingsBackdrop" Background="Transparent"/>
       <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="20" VerticalAlignment="Center" HorizontalAlignment="Center">
       <Border Width="780" Height="525"
@@ -738,7 +750,7 @@ function Select-ScreenRegion {
                   <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
                     <StackPanel>
                       <TextBlock Text="About MLPocr Desktop" FontWeight="Bold" FontSize="13" Margin="0,0,0,6"/>
-                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.10.2 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
+                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.10.3 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
                       <WrapPanel>
                         <Button x:Name="BtnSetAbout" Content="About &amp; Feature Summary" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,4"/>
                         <Button x:Name="BtnSetReleases" Content="Download &amp; Release History (GitHub)" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,0,4"/>
@@ -829,7 +841,7 @@ function Select-ScreenRegion {
     </Grid>
 
     <!-- In-Window Animated Installing Update View (Keeps Taskbar Icon Alive & Zero Blackout) -->
-    <Grid x:Name="PanelInstallingOverlay" Grid.Row="0" Grid.RowSpan="5" Visibility="Collapsed" Background="#E603060C">
+    <Grid x:Name="PanelInstallingOverlay" Grid.Row="0" Grid.RowSpan="4" Visibility="Collapsed" Background="#E603060C">
       <Border Width="510" VerticalAlignment="Center" HorizontalAlignment="Center"
               Background="{DynamicResource CardBg}" BorderBrush="#0078D4" BorderThickness="1.5" CornerRadius="16" Padding="26,22">
         <StackPanel>
@@ -867,6 +879,15 @@ function Select-ScreenRegion {
 '@
 
 $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
+try {
+    $waInit = [System.Windows.SystemParameters]::WorkArea
+    if ($waInit.Width -gt 400 -and $waInit.Height -gt 400) {
+        $window.MaxWidth = $waInit.Width
+        $window.MaxHeight = $waInit.Height
+        $window.Width = [Math]::Min(1080, [Math]::Max(660, $waInit.Width - 36))
+        $window.Height = [Math]::Min(760, [Math]::Max(480, $waInit.Height - 28))
+    }
+} catch {}
 $iconFile = Join-Path $PSScriptRoot "app-icon.ico"
 if (Test-Path $iconFile) {
     try {
@@ -904,6 +925,7 @@ $window.Add_SourceInitialized({
 
 # Bind named elements
 $BtnHeaderUpdate  = $window.FindName("BtnHeaderUpdate")
+$BtnHeaderPill    = $window.FindName("BtnHeaderPill")
 $BtnWhatsNew      = $window.FindName("BtnWhatsNew")
 $BtnSettings      = $window.FindName("BtnSettings")
 $LblNextStep      = $window.FindName("LblNextStep")
@@ -1278,7 +1300,7 @@ function Get-FloatingPillXaml {
       </Setter>
     </Style>
   </Window.Resources>
-  <Border Background="#F00B101B" BorderBrush="#2E3A54" BorderThickness="1.2" CornerRadius="22" Padding="10,6" Margin="6">
+  <Border Background="#F20B101B" BorderBrush="#3B82F6" BorderThickness="1.5" CornerRadius="22" Padding="10,6" Margin="6">
     <Border.Effect>
       <DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.45" Color="#000000"/>
     </Border.Effect>
@@ -1287,12 +1309,13 @@ function Get-FloatingPillXaml {
         <Border Background="#0078D4" CornerRadius="10" Padding="7,2" Margin="0,0,6,0" VerticalAlignment="Center">
           <TextBlock Text="⋮⋮ MLPocr" Foreground="White" FontWeight="Bold" FontSize="11"/>
         </Border>
-        <TextBlock x:Name="LblPillArea" Text="Full" Foreground="#9CA3AF" FontSize="11" VerticalAlignment="Center"/>
+        <TextBlock x:Name="LblPillArea" Text="Full" Foreground="#CBD5E1" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
       </StackPanel>
       <Button x:Name="BtnPillArea" Content="Area" Style="{StaticResource PillBtn}" Margin="0,0,5,0" ToolTip="Draw or update capture rectangle"/>
       <Button x:Name="BtnPillSnap" Content="+ Snap" Style="{StaticResource PillBtn}" Background="#0078D4" BorderBrush="#0078D4" Foreground="White" Margin="0,0,5,0" ToolTip="Instantly snap selected area into queue (repeat anytime)"/>
       <Button x:Name="BtnPillOcr" Content="OCR (0)" Style="{StaticResource PillBtn}" Background="#0F766E" BorderBrush="#0F766E" Foreground="White" Margin="0,0,5,0" ToolTip="Extract &amp; copy all snapped pages to Clipboard"/>
-      <Button x:Name="BtnPillOpen" Content="Open" Style="{StaticResource PillBtn}" Margin="0,0,4,0" ToolTip="Restore main MLPocr window"/>
+      <Button x:Name="BtnPillMin" Content="Min" Style="{StaticResource PillBtn}" Margin="0,0,4,0" ToolTip="Minimize main MLPocr window out of the way (pill stays on top)"/>
+      <Button x:Name="BtnPillOpen" Content="Open" Style="{StaticResource PillBtn}" Margin="0,0,4,0" ToolTip="Restore &amp; focus main MLPocr window"/>
       <Button x:Name="BtnPillClose" Content="✕" Style="{StaticResource PillBtn}" Padding="8,5" Foreground="#FCA5A5" BorderBrush="#4C1D24" Background="#2A1216" ToolTip="Close Floating Capture Pill"/>
     </StackPanel>
   </Border>
@@ -1301,11 +1324,19 @@ function Get-FloatingPillXaml {
 }
 
 function Update-FloatingPillState {
-    if ($BtnFloatingPill) {
-        $isActive = ($null -ne $script:FloatingPillWindow -and $script:FloatingPillWindow.IsVisible)
-        $BtnFloatingPill.Content = if ($isActive) { "Pill: ON" } else { "Float Pill" }
+    $isActive = ($null -ne $script:FloatingPillWindow -and $script:FloatingPillWindow.IsVisible)
+    $label = if ($isActive) { "⊡ Pill: ON" } else { "⊡ Float Pill" }
+    $bgHex = if ($isActive) { "#0078D4" } else { "#0F2D52" }
+    $bdHex = if ($isActive) { "#38BDF8" } else { "#1E4B85" }
+    foreach ($btn in @($BtnFloatingPill, $BtnHeaderPill)) {
+        if ($null -eq $btn) { continue }
+        try {
+            $btn.Content = $label
+            $btn.Background = (New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.ColorConverter]::ConvertFromString($bgHex)))
+            $btn.BorderBrush = (New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.ColorConverter]::ConvertFromString($bdHex)))
+        } catch {}
     }
-    if (-not $script:FloatingPillWindow -or -not $script:FloatingPillWindow.IsVisible) { return }
+    if (-not $isActive) { return }
     try {
         $cnt = $script:Queue.Count
         if ($script:FloatingPillControls["BtnOcr"]) {
@@ -1331,107 +1362,155 @@ function Close-FloatingCapturePill {
     Update-FloatingPillState
 }
 
+function Test-PointInsideScreenWorkArea {
+    param([double]$X, [double]$Y)
+    try {
+        foreach ($scr in [System.Windows.Forms.Screen]::AllScreens) {
+            $b = $scr.WorkingArea
+            if ($X -ge ($b.Left - 40) -and $X -le ($b.Right - 140) -and $Y -ge $b.Top -and $Y -le ($b.Bottom - 40)) {
+                return $true
+            }
+        }
+    } catch {}
+    return $false
+}
+
 function Show-FloatingCapturePill {
     param([switch]$MinimizeMain)
-    if ($script:FloatingPillWindow) {
-        try {
-            $script:FloatingPillWindow.Show()
-            $null = $script:FloatingPillWindow.Activate()
-            $script:FloatingPillEnabled = $true
-            Save-AppSettings
-            Update-FloatingPillState
-            if ($MinimizeMain -and $window) { $window.WindowState = "Minimized" }
-            return
-        } catch {
+    try {
+        if ($script:FloatingPillWindow) {
+            try {
+                if ($script:FloatingPillWindow.WindowState -eq "Minimized") { $script:FloatingPillWindow.WindowState = "Normal" }
+                $script:FloatingPillWindow.Topmost = $true
+                $script:FloatingPillWindow.Show()
+                $null = $script:FloatingPillWindow.Activate()
+                $script:FloatingPillEnabled = $true
+                Save-AppSettings
+                Update-FloatingPillState
+                if ($MinimizeMain -and $window) { $window.WindowState = "Minimized" }
+                return
+            } catch {
+                $script:FloatingPillWindow = $null
+                $script:FloatingPillControls = @{}
+            }
+        }
+
+        [xml]$px = Get-FloatingPillXaml
+        $pill = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $px))
+        $wa = [System.Windows.SystemParameters]::WorkArea
+        $defaultLeft = [Math]::Max($wa.Left + 24, $wa.Left + [int](($wa.Width - 520) / 2))
+        $defaultTop = $wa.Top + 18
+        if (-not [double]::IsNaN($script:SavedPillLeft) -and -not [double]::IsNaN($script:SavedPillTop) -and (Test-PointInsideScreenWorkArea -X $script:SavedPillLeft -Y $script:SavedPillTop)) {
+            $pill.Left = $script:SavedPillLeft
+            $pill.Top = $script:SavedPillTop
+        } else {
+            $pill.Left = $defaultLeft
+            $pill.Top = $defaultTop
+        }
+
+        $dragGrip = $pill.FindName("PillDragGrip")
+        $btnArea  = $pill.FindName("BtnPillArea")
+        $btnSnap  = $pill.FindName("BtnPillSnap")
+        $btnOcr   = $pill.FindName("BtnPillOcr")
+        $btnMin   = $pill.FindName("BtnPillMin")
+        $btnOpen  = $pill.FindName("BtnPillOpen")
+        $btnClose = $pill.FindName("BtnPillClose")
+        $lblArea  = $pill.FindName("LblPillArea")
+
+        $script:FloatingPillControls = @{
+            BtnArea = $btnArea; BtnSnap = $btnSnap; BtnOcr = $btnOcr; BtnMin = $btnMin; BtnOpen = $btnOpen; BtnClose = $btnClose; LblArea = $lblArea
+        }
+
+        if ($dragGrip) {
+            $dragGrip.Add_MouseLeftButtonDown({
+                try {
+                    $script:FloatingPillWindow.DragMove()
+                    $script:SavedPillLeft = $script:FloatingPillWindow.Left
+                    $script:SavedPillTop = $script:FloatingPillWindow.Top
+                    Save-AppSettings
+                } catch {}
+            })
+        }
+
+        $btnArea.Add_Click({
+            $pillRef = $script:FloatingPillWindow
+            if ($pillRef) { $pillRef.Visibility = [System.Windows.Visibility]::Collapsed; Pump-UI }
+            Start-Sleep -Milliseconds 120
+            $rect = Select-ScreenRegion
+            if ($pillRef) { $pillRef.Visibility = [System.Windows.Visibility]::Visible }
+            if ($rect) {
+                $script:SelectedRegion = $rect
+                $script:RegionPickedByUser = $true
+                $LblRegion.Text = "Area: X=$($rect.X), Y=$($rect.Y) ($($rect.Width)x$($rect.Height))"
+                Update-GuidedHighlight
+                Update-FloatingPillState
+            }
+        })
+
+        $btnSnap.Add_Click({
+            $pillRef = $script:FloatingPillWindow
+            $mainVis = ($window.Visibility -eq [System.Windows.Visibility]::Visible -and $window.WindowState -ne "Minimized")
+            try {
+                if ($pillRef) { $pillRef.Visibility = [System.Windows.Visibility]::Collapsed }
+                if ($mainVis) { $window.Opacity = 0 }
+                Pump-UI
+                Start-Sleep -Milliseconds 60
+                $bmp = Capture-ScreenRegion -Rect $script:SelectedRegion
+                $idx = $script:Queue.Count + 1
+                $script:Queue.Add(@{ Label = "Snap $idx"; Bitmap = $bmp })
+                Update-QueueUI
+                $LblStatus.Text = "Floating Pill snapped #${idx} ($($script:SelectedRegion.Width)x$($script:SelectedRegion.Height))."
+                if ($script:FloatingPillControls["LblArea"]) {
+                    $script:FloatingPillControls["LblArea"].Text = "✓ #$idx"
+                }
+            } finally {
+                if ($mainVis) { $window.Opacity = 1 }
+                if ($pillRef) {
+                    $pillRef.Visibility = [System.Windows.Visibility]::Visible
+                    $pillRef.Topmost = $true
+                }
+            }
+        })
+
+        $btnOcr.Add_Click({
+            if ($script:Queue.Count -eq 0) {
+                if ($script:FloatingPillControls["LblArea"]) { $script:FloatingPillControls["LblArea"].Text = "Snap first!" }
+                return
+            }
+            Run-OcrOnQueue
+            if ($script:FloatingPillControls["LblArea"] -and -not [string]::IsNullOrWhiteSpace($TxtOut.Text)) {
+                $script:FloatingPillControls["LblArea"].Text = "✓ Copied"
+            }
+        })
+
+        if ($btnMin) {
+            $btnMin.Add_Click({
+                if ($window) { $window.WindowState = "Minimized" }
+                if ($script:FloatingPillWindow) { $script:FloatingPillWindow.Topmost = $true }
+            })
+        }
+        $btnOpen.Add_Click({ Show-MainWindowFromTray })
+        $btnClose.Add_Click({ Close-FloatingCapturePill })
+
+        $pill.Add_Closed({
             $script:FloatingPillWindow = $null
             $script:FloatingPillControls = @{}
-        }
-    }
-
-    [xml]$px = Get-FloatingPillXaml
-    $pill = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $px))
-    $wa = [System.Windows.SystemParameters]::WorkArea
-    $pill.Left = [Math]::Max($wa.Left + 24, $wa.Right - 460)
-    $pill.Top = $wa.Top + 28
-
-    $dragGrip = $pill.FindName("PillDragGrip")
-    $btnArea  = $pill.FindName("BtnPillArea")
-    $btnSnap  = $pill.FindName("BtnPillSnap")
-    $btnOcr   = $pill.FindName("BtnPillOcr")
-    $btnOpen  = $pill.FindName("BtnPillOpen")
-    $btnClose = $pill.FindName("BtnPillClose")
-    $lblArea  = $pill.FindName("LblPillArea")
-
-    $script:FloatingPillControls = @{
-        BtnArea = $btnArea; BtnSnap = $btnSnap; BtnOcr = $btnOcr; BtnOpen = $btnOpen; BtnClose = $btnClose; LblArea = $lblArea
-    }
-
-    if ($dragGrip) {
-        $dragGrip.Add_MouseLeftButtonDown({
-            try { $script:FloatingPillWindow.DragMove() } catch {}
-        })
-    }
-
-    $btnArea.Add_Click({
-        $pillRef = $script:FloatingPillWindow
-        if ($pillRef) { $pillRef.Visibility = [System.Windows.Visibility]::Collapsed; Pump-UI }
-        Start-Sleep -Milliseconds 120
-        $rect = Select-ScreenRegion
-        if ($pillRef) { $pillRef.Visibility = [System.Windows.Visibility]::Visible }
-        if ($rect) {
-            $script:SelectedRegion = $rect
-            $script:RegionPickedByUser = $true
-            $LblRegion.Text = "Area: X=$($rect.X), Y=$($rect.Y) ($($rect.Width)x$($rect.Height))"
-            Update-GuidedHighlight
             Update-FloatingPillState
-        }
-    })
+        })
 
-    $btnSnap.Add_Click({
-        $pillRef = $script:FloatingPillWindow
-        $mainVis = ($window.Visibility -eq [System.Windows.Visibility]::Visible -and $window.WindowState -ne "Minimized")
-        try {
-            if ($pillRef) { $pillRef.Visibility = [System.Windows.Visibility]::Collapsed }
-            if ($mainVis) { $window.Opacity = 0 }
-            Pump-UI
-            Start-Sleep -Milliseconds 55
-            $bmp = Capture-ScreenRegion -Rect $script:SelectedRegion
-            $idx = $script:Queue.Count + 1
-            $script:Queue.Add(@{ Label = "Snap $idx"; Bitmap = $bmp })
-            Update-QueueUI
-            $LblStatus.Text = "Floating Pill snapped #${idx} ($($script:SelectedRegion.Width)x$($script:SelectedRegion.Height))."
-            if ($script:FloatingPillControls["LblArea"]) {
-                $script:FloatingPillControls["LblArea"].Text = "✓ #$idx"
-            }
-        } finally {
-            if ($mainVis) { $window.Opacity = 1 }
-            if ($pillRef) { $pillRef.Visibility = [System.Windows.Visibility]::Visible }
-        }
-    })
-
-    $btnOcr.Add_Click({
-        if ($script:Queue.Count -eq 0) {
-            if ($script:FloatingPillControls["LblArea"]) { $script:FloatingPillControls["LblArea"].Text = "Snap first!" }
-            return
-        }
-        Run-OcrOnQueue
-    })
-
-    $btnOpen.Add_Click({ Show-MainWindowFromTray })
-    $btnClose.Add_Click({ Close-FloatingCapturePill })
-
-    $pill.Add_Closed({
-        $script:FloatingPillWindow = $null
-        $script:FloatingPillControls = @{}
-        if ($BtnFloatingPill) { $BtnFloatingPill.Content = "Float Pill" }
-    })
-
-    $script:FloatingPillWindow = $pill
-    $script:FloatingPillEnabled = $true
-    Save-AppSettings
-    $pill.Show()
-    Update-FloatingPillState
-    if ($MinimizeMain -and $window) { $window.WindowState = "Minimized" }
+        $script:FloatingPillWindow = $pill
+        $script:FloatingPillEnabled = $true
+        Save-AppSettings
+        $pill.Show()
+        $pill.Topmost = $true
+        $null = $pill.Activate()
+        Update-FloatingPillState
+        if ($MinimizeMain -and $window) { $window.WindowState = "Minimized" }
+        $LblStatus.Text = "Floating Capture Pill active on top! Drag anywhere, pick Area, and click '+ Snap' repeatedly."
+    } catch {
+        $LblStatus.Text = "Could not open Floating Capture Pill: $($_.Exception.Message)"
+        [System.Windows.MessageBox]::Show($window, "Could not open Floating Capture Pill: $($_.Exception.Message)", "Floating Pill Error", "OK", "Warning") | Out-Null
+    }
 }
 
 function Toggle-FloatingCapturePill {
@@ -1878,9 +1957,15 @@ function Sync-GlobalQuickSnapHotkey {
             if ($script:HwndSourceRef) {
                 $script:HotkeyHookDelegate = [System.Windows.Interop.HwndSourceHook]{
                     param([IntPtr]$h, [int]$msg, [IntPtr]$wParam, [IntPtr]$lParam, [ref]$handled)
-                    if ($msg -eq [NativeInput]::WM_HOTKEY -and $wParam.ToInt32() -eq $script:HotkeyId) {
-                        $handled.Value = $true
-                        $window.Dispatcher.BeginInvoke([Action]{ Invoke-GlobalQuickSnap }) | Out-Null
+                    if ($msg -eq [NativeInput]::WM_HOTKEY) {
+                        $idVal = $wParam.ToInt32()
+                        if ($idVal -eq $script:HotkeyId) {
+                            $handled.Value = $true
+                            $window.Dispatcher.BeginInvoke([Action]{ Invoke-GlobalQuickSnap }) | Out-Null
+                        } elseif ($idVal -eq $script:PillHotkeyId) {
+                            $handled.Value = $true
+                            $window.Dispatcher.BeginInvoke([Action]{ Toggle-FloatingCapturePill }) | Out-Null
+                        }
                     }
                     return [IntPtr]::Zero
                 }
@@ -1888,24 +1973,33 @@ function Sync-GlobalQuickSnapHotkey {
             }
         }
 
+        $mods = [NativeInput]::MOD_CONTROL -bor [NativeInput]::MOD_SHIFT -bor [NativeInput]::MOD_NOREPEAT
         if ($script:GlobalHotkeyEnabled -and -not $script:HotkeyRegistered) {
-            $mods = [NativeInput]::MOD_CONTROL -bor [NativeInput]::MOD_SHIFT -bor [NativeInput]::MOD_NOREPEAT
             $script:HotkeyRegistered = [NativeInput]::RegisterHotKey($hwnd, $script:HotkeyId, $mods, [NativeInput]::VK_O)
         } elseif (-not $script:GlobalHotkeyEnabled -and $script:HotkeyRegistered) {
             [void][NativeInput]::UnregisterHotKey($hwnd, $script:HotkeyId)
             $script:HotkeyRegistered = $false
+        }
+        if (-not $script:PillHotkeyRegistered) {
+            $script:PillHotkeyRegistered = [NativeInput]::RegisterHotKey($hwnd, $script:PillHotkeyId, $mods, [NativeInput]::VK_F)
         }
     } catch {}
 }
 
 function Unregister-GlobalQuickSnapHotkey {
     try {
-        if ($script:HotkeyRegistered -and $window) {
+        if ($window) {
             $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper($window)).Handle
             if ($hwnd -ne [IntPtr]::Zero) {
-                [void][NativeInput]::UnregisterHotKey($hwnd, $script:HotkeyId)
+                if ($script:HotkeyRegistered) {
+                    [void][NativeInput]::UnregisterHotKey($hwnd, $script:HotkeyId)
+                    $script:HotkeyRegistered = $false
+                }
+                if ($script:PillHotkeyRegistered) {
+                    [void][NativeInput]::UnregisterHotKey($hwnd, $script:PillHotkeyId)
+                    $script:PillHotkeyRegistered = $false
+                }
             }
-            $script:HotkeyRegistered = $false
         }
     } catch {}
 }
@@ -2331,9 +2425,15 @@ $BtnRegion.Add_Click({
     }
 })
 
+if ($BtnHeaderPill) {
+    $BtnHeaderPill.Add_Click({
+        Toggle-FloatingCapturePill
+    })
+}
+
 if ($BtnFloatingPill) {
     $BtnFloatingPill.Add_Click({
-        Toggle-FloatingCapturePill -MinimizeOnShow
+        Toggle-FloatingCapturePill
     })
 }
 
@@ -2533,6 +2633,14 @@ $BtnToggleAdvOpts.Add_Click({
     $isOpen = ($PanelAdvOptions.Visibility -eq [System.Windows.Visibility]::Visible)
     $PanelAdvOptions.Visibility = if ($isOpen) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
     $BtnToggleAdvOpts.Content = if ($isOpen) { "Options ▾" } else { "Options ▴" }
+    if (-not $isOpen -and $PanelAdvOptions) {
+        $window.Dispatcher.BeginInvoke([Action]{
+            try {
+                $PanelAdvOptions.UpdateLayout()
+                $PanelAdvOptions.BringIntoView()
+            } catch {}
+        }) | Out-Null
+    }
 })
 $BtnToggleCompare.Add_Click({
     $isOpen = ($PanelComparePhoto.Visibility -eq [System.Windows.Visibility]::Visible)
@@ -3166,7 +3274,7 @@ function Invoke-AppShortcutAction {
         try {
             switch ($ActionId) {
                 "QuickSnap" { Invoke-GlobalQuickSnap }
-                "TogglePill" { Toggle-FloatingCapturePill -MinimizeOnShow }
+                "TogglePill" { Toggle-FloatingCapturePill }
                 "Snap" { $BtnSnapAdd.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Button]::ClickEvent)) }
                 "Paste" { Invoke-PasteFromClipboard }
                 "RunOcr" { Run-OcrOnQueue }
@@ -3603,7 +3711,9 @@ $window.Add_PreviewKeyDown({
     } elseif ($ctrl -and $shift -and $e.Key -eq [System.Windows.Input.Key]::S) {
         $e.Handled = $true; Invoke-AppShortcutAction -ActionId "Snap"
     } elseif ($ctrl -and $shift -and $e.Key -eq [System.Windows.Input.Key]::F) {
-        $e.Handled = $true; Invoke-AppShortcutAction -ActionId "TogglePill"
+        if (-not $script:PillHotkeyRegistered) {
+            $e.Handled = $true; Toggle-FloatingCapturePill
+        }
     } elseif ($ctrl -and $shift -and $e.Key -eq [System.Windows.Input.Key]::A) {
         $e.Handled = $true; Invoke-AppShortcutAction -ActionId "AutoCapture"
     } elseif ($ctrl -and $shift -and $e.Key -eq [System.Windows.Input.Key]::R) {

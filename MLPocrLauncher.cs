@@ -10,8 +10,8 @@ using System.Windows.Forms;
 [assembly: AssemblyDescription("MLPocr - Multi-Page Screen, PDF & Handwriting OCR")]
 [assembly: AssemblyProduct("MLPocr")]
 [assembly: AssemblyCompany("rahool.me")]
-[assembly: AssemblyVersion("1.10.2.0")]
-[assembly: AssemblyFileVersion("1.10.2.0")]
+[assembly: AssemblyVersion("1.10.3.0")]
+[assembly: AssemblyFileVersion("1.10.3.0")]
 
 namespace MlpOcrLauncher
 {
