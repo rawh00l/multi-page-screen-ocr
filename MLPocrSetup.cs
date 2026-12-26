@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: AssemblyDescription("MLPocr Desktop Installer (Multi-Page Screen, PDF & Handwriting OCR)")]
 [assembly: AssemblyProduct("MLPocr")]
 [assembly: AssemblyCompany("Rahul Patel (rahool.me)")]
-[assembly: AssemblyVersion("1.10.4.0")]
-[assembly: AssemblyFileVersion("1.10.4.0")]
+[assembly: AssemblyVersion("1.10.5.0")]
+[assembly: AssemblyFileVersion("1.10.5.0")]
 
 namespace MlpOcrSetup
 {
@@ -318,7 +318,7 @@ namespace MlpOcrSetup
 
             string[] runtimeFiles = {
                 "MLPocr.exe", "MultiPageOCR.ps1", "ocr-core.ps1", "ocr-tools.ps1", "vision-ocr.ps1",
-                "app-icon.ico", "LICENSE", "settings.json", "last-error.log", "updater.log"
+                "app-icon.ico", "app-icon-dark.ico", "app-icon-light.ico", "LICENSE", "settings.json", "last-error.log", "updater.log"
             };
             foreach (string f in runtimeFiles)
             {

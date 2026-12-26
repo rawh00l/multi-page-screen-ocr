@@ -11,12 +11,14 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +51,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
@@ -58,6 +61,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -76,6 +80,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -92,20 +97,22 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.example.multipagescreenocr.BuildConfig
+import com.example.multipagescreenocr.R
 import com.example.multipagescreenocr.capture.FloatingCaptureService
 import com.example.multipagescreenocr.data.CaptureRepository
 import com.example.multipagescreenocr.ocr.ImageSaveFormat
 import com.example.multipagescreenocr.ocr.VisionOcrEngine
 import com.example.multipagescreenocr.ocr.VisionProvider
+import com.example.multipagescreenocr.ui.theme.MultiPageScreenOCRTheme
 
 private enum class InfoDialogType { ABOUT, WHATS_NEW, GUIDE, HELP, PRIVACY }
 
-private enum class SettingsTab(val label: String) {
-  GENERAL("1. General"),
-  APPEARANCE("2. Appearance"),
-  APPLICATION("3. Application"),
-  SHORTCUTS("4. Shortcuts"),
-  NOTIFICATIONS("5. Notifications")
+private enum class SettingsTab(val label: String, val subtitle: String, val accentHex: Long) {
+  GENERAL("OCR & Capture Defaults", "Engine routing, output formats, ink & image behavior", 0xFF0067C0),
+  APPEARANCE("Appearance & Display", "Light/Dark/Auto theme, text size & guided highlights", 0xFF0F766E),
+  APPLICATION("App, Power & Updates", "Screen wake, duplicate detection, version & updates", 0xFF1D4ED8),
+  SHORTCUTS("Quick Actions", "1-tap tools for capture, import, PDF & reset", 0xFF6D28D9),
+  NOTIFICATIONS("Notifications & Sound", "Completion chime, volume slider & update alerts", 0xFFB45309)
 }
 
 private enum class GuidedNextStep {
@@ -146,7 +153,7 @@ fun MainScreen(
   val brandBlue = if (isDark) Color(0xFF2F81F7) else Color(0xFF0067C0)
 
   var showSettingsSubPage by remember { mutableStateOf(false) }
-  var activeSettingsTab by remember { mutableStateOf(SettingsTab.GENERAL) }
+  var activeSettingsTab by remember { mutableStateOf<SettingsTab?>(null) }
   var activeDialog by remember { mutableStateOf<InfoDialogType?>(null) }
   var pendingOpenAreaPicker by remember { mutableStateOf(false) }
   var showOverlayRationale by remember { mutableStateOf(false) }
@@ -154,6 +161,52 @@ fun MainScreen(
   var showComparePhoto by remember { mutableStateOf(false) }
   var comparePhotoIdx by remember { mutableStateOf(0) }
   val subBg = if (isDark) Color(0xFF1C222B) else Color(0xFFF8FAFC)
+  val chipSelectedBg = if (isDark) Color(0xFF122B4A) else Color(0xFFE3F0FC)
+  val chipSelectedFg = if (isDark) Color(0xFFFFFFFF) else Color(0xFF004585)
+  val chipSelectedBorder = if (isDark) Color(0xFF58A6FF) else Color(0xFF0067C0)
+  val chipUnselectedBg = if (isDark) Color(0xFF1C222B) else Color(0xFFFFFFFF)
+  val chipUnselectedFg = if (isDark) Color(0xFFE6EDF3) else Color(0xFF0F172A)
+  val chipUnselectedBorder = if (isDark) Color(0xFF334155) else Color(0xFFCBD5E1)
+  val topBarBg = if (isDark) Color(0xFF11161E) else Color(0xFFFFFFFF)
+  val topBarTitleFg = if (isDark) Color.White else Color(0xFF0F172A)
+  val topBarSubFg = if (isDark) Color(0xFF9CA3AF) else Color(0xFF475569)
+  val topBarActionFg = if (isDark) Color(0xFF79C0FF) else Color(0xFF0067C0)
+
+  @Composable
+  fun MlpChoiceChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: String,
+    fontSizeSp: Float = 11.5f
+  ) {
+    FilterChip(
+      selected = selected,
+      onClick = onClick,
+      label = {
+        Text(
+          label,
+          fontSize = fontSizeSp.sp,
+          fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+          color = if (selected) chipSelectedFg else chipUnselectedFg
+        )
+      },
+      colors = FilterChipDefaults.filterChipColors(
+        containerColor = chipUnselectedBg,
+        labelColor = chipUnselectedFg,
+        selectedContainerColor = chipSelectedBg,
+        selectedLabelColor = chipSelectedFg
+      ),
+      border = FilterChipDefaults.filterChipBorder(
+        enabled = true,
+        selected = selected,
+        borderColor = chipUnselectedBorder,
+        selectedBorderColor = chipSelectedBorder,
+        borderWidth = 1.dp,
+        selectedBorderWidth = 1.5.dp
+      ),
+      shape = RoundedCornerShape(10.dp)
+    )
+  }
 
   DisposableEffect(uiState.keepScreenAwake) {
     val act = context as? Activity
@@ -311,53 +364,72 @@ fun MainScreen(
     launchScreenCapturePrompt()
   }
 
+  MultiPageScreenOCRTheme(darkTheme = isDark) {
   Scaffold(
     modifier = modifier.fillMaxSize(),
     containerColor = bgColor,
     topBar = {
-      TopAppBar(
-        colors = TopAppBarDefaults.topAppBarColors(
-          containerColor = Color(0xFF090B10),
-          titleContentColor = Color.White
-        ),
-            title = {
-          Column {
-            Text("MLPocr", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text(
-              "v${BuildConfig.VERSION_NAME} • Print & AI Vision • rahool.me",
-              color = Color(0xFF9CA3AF),
-              fontSize = 11.sp
-            )
-          }
-        },
-        actions = {
-          TextButton(onClick = { viewModel.markWhatsNewSeen(); activeDialog = InfoDialogType.WHATS_NEW }) {
-            Text(
-              if (uiState.showWhatsNewBadge) "Release Notes *" else "Release Notes",
-              color = if (uiState.showWhatsNewBadge) Color(0xFF34D399) else Color(0xFF93C5FD),
-              fontWeight = FontWeight.SemiBold,
-              fontSize = 12.sp
-            )
-          }
-          TextButton(onClick = { activeSettingsTab = SettingsTab.GENERAL; showSettingsSubPage = true }) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-              Canvas(modifier = Modifier.size(14.dp)) {
-                val c = Offset(size.width / 2f, size.height / 2f)
-                drawCircle(color = Color.White, radius = size.minDimension * 0.28f, center = c, style = Stroke(width = 3f))
-                val rOut = size.minDimension * 0.48f
-                val rIn = size.minDimension * 0.34f
-                for (deg in 0 until 360 step 45) {
-                  val rad = Math.toRadians(deg.toDouble())
-                  val p1 = Offset(c.x + (kotlin.math.cos(rad) * rIn).toFloat(), c.y + (kotlin.math.sin(rad) * rIn).toFloat())
-                  val p2 = Offset(c.x + (kotlin.math.cos(rad) * rOut).toFloat(), c.y + (kotlin.math.sin(rad) * rOut).toFloat())
-                  drawLine(color = Color.White, start = p1, end = p2, strokeWidth = 2.6f, cap = StrokeCap.Round)
-                }
+      Column {
+        TopAppBar(
+          colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = topBarBg,
+            titleContentColor = topBarTitleFg
+          ),
+          title = {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+              Image(
+                painter = painterResource(
+                  id = if (isDark) R.drawable.mlpocr_brand_dark else R.drawable.mlpocr_brand_light
+                ),
+                contentDescription = "MLPocr logo",
+                modifier = Modifier
+                  .size(32.dp)
+                  .clip(RoundedCornerShape(8.dp)),
+                contentScale = ContentScale.Fit
+              )
+              Column {
+                Text("MLPocr", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = topBarTitleFg)
+                Text(
+                  "v${BuildConfig.VERSION_NAME} • Smart Hardware & AI Vision",
+                  color = topBarSubFg,
+                  fontSize = 11.sp
+                )
               }
-              Text("Settings", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+            }
+          },
+          actions = {
+            TextButton(onClick = { viewModel.markWhatsNewSeen(); activeDialog = InfoDialogType.WHATS_NEW }) {
+              Text(
+                if (uiState.showWhatsNewBadge) "Release Notes *" else "Release Notes",
+                color = if (uiState.showWhatsNewBadge) Color(0xFF059669) else topBarActionFg,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp
+              )
+            }
+            TextButton(onClick = { activeSettingsTab = null; showSettingsSubPage = true }) {
+              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Canvas(modifier = Modifier.size(14.dp)) {
+                  val c = Offset(size.width / 2f, size.height / 2f)
+                  drawCircle(color = topBarTitleFg, radius = size.minDimension * 0.28f, center = c, style = Stroke(width = 3f))
+                  val rOut = size.minDimension * 0.48f
+                  val rIn = size.minDimension * 0.34f
+                  for (deg in 0 until 360 step 45) {
+                    val rad = Math.toRadians(deg.toDouble())
+                    val p1 = Offset(c.x + (kotlin.math.cos(rad) * rIn).toFloat(), c.y + (kotlin.math.sin(rad) * rIn).toFloat())
+                    val p2 = Offset(c.x + (kotlin.math.cos(rad) * rOut).toFloat(), c.y + (kotlin.math.sin(rad) * rOut).toFloat())
+                    drawLine(color = topBarTitleFg, start = p1, end = p2, strokeWidth = 2.6f, cap = StrokeCap.Round)
+                  }
+                }
+                Text("Settings", color = topBarTitleFg, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+              }
             }
           }
-        }
-      )
+        )
+        HorizontalDivider(color = borderColor)
+      }
     }
   ) { innerPadding ->
     Column(
@@ -492,21 +564,21 @@ fun MainScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
           ) {
-            Text("Max Auto:", fontSize = 12.sp, color = textMuted)
+            Text("Max Auto:", fontSize = 12.sp, color = textPrimary, fontWeight = FontWeight.Medium)
             listOf(5, 10, 20, 40).forEach { count ->
-              FilterChip(
+              MlpChoiceChip(
                 selected = uiState.maxAutoPages == count,
                 onClick = { viewModel.setMaxAutoPages(count) },
-                label = { Text("$count", fontSize = 11.5.sp) }
+                label = "$count"
               )
             }
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Wait:", fontSize = 12.sp, color = textMuted)
+            Text("Wait:", fontSize = 12.sp, color = textPrimary, fontWeight = FontWeight.Medium)
             listOf(1500L to "1.5s", 2000L to "2s", 3500L to "3.5s").forEach { (ms, lbl) ->
-              FilterChip(
+              MlpChoiceChip(
                 selected = uiState.autoIntervalMs == ms,
                 onClick = { viewModel.setAutoIntervalMs(ms) },
-                label = { Text(lbl, fontSize = 11.5.sp) }
+                label = lbl
               )
             }
           }
@@ -521,20 +593,20 @@ fun MainScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
           ) {
-            Text("Action:", fontSize = 12.sp, color = textMuted, fontWeight = FontWeight.SemiBold)
+            Text("Action:", fontSize = 12.sp, color = textPrimary, fontWeight = FontWeight.SemiBold)
             CaptureGoal.entries.forEach { goal ->
-              FilterChip(
+              MlpChoiceChip(
                 selected = uiState.captureGoal == goal,
                 onClick = { viewModel.setCaptureGoal(goal) },
-                label = { Text(goal.label, fontSize = 11.5.sp) }
+                label = goal.label
               )
             }
-            Text("Save as:", fontSize = 12.sp, color = textMuted, fontWeight = FontWeight.SemiBold)
+            Text("Save as:", fontSize = 12.sp, color = textPrimary, fontWeight = FontWeight.SemiBold)
             ImageSaveFormat.entries.forEach { fmt ->
-              FilterChip(
+              MlpChoiceChip(
                 selected = uiState.imageSaveFormat == fmt,
                 onClick = { viewModel.setImageSaveFormat(fmt) },
-                label = { Text(fmt.label, fontSize = 11.5.sp) }
+                label = fmt.label
               )
             }
           }
@@ -686,23 +758,23 @@ fun MainScreen(
             }
           }
 
-          // OCR Engine Mode: Standard Offline Print vs AI Vision (Gemini/Ollama)
+          // OCR Engine Mode: Smart Auto vs Local Hardware vs AI Vision
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
               "OCR Engine",
               fontSize = 12.sp,
               fontWeight = FontWeight.SemiBold,
-              color = textMuted
+              color = textPrimary
             )
             Row(
               modifier = Modifier.horizontalScroll(rememberScrollState()),
               horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
               OcrEngineMode.entries.forEach { mode ->
-                FilterChip(
+                MlpChoiceChip(
                   selected = uiState.ocrMode == mode,
                   onClick = { viewModel.setOcrMode(mode) },
-                  label = { Text(mode.label, fontSize = 11.5.sp) }
+                  label = mode.label
                 )
               }
             }
@@ -758,29 +830,29 @@ fun MainScreen(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
           ) {
-            FilterChip(
+            MlpChoiceChip(
               selected = !uiState.tableMode && !uiState.mathLatex && !uiState.markdownMode,
               onClick = {
                 viewModel.setTableMode(false)
                 viewModel.setMarkdownMode(false)
                 viewModel.setMathLatex(false)
               },
-              label = { Text("Normal Text", fontSize = 11.5.sp) }
+              label = "Normal Text"
             )
-            FilterChip(
+            MlpChoiceChip(
               selected = uiState.markdownMode,
               onClick = { viewModel.setMarkdownMode(true) },
-              label = { Text("Markdown (.md)", fontSize = 11.5.sp) }
+              label = "Markdown (.md)"
             )
-            FilterChip(
+            MlpChoiceChip(
               selected = uiState.tableMode,
               onClick = { viewModel.setTableMode(true) },
-              label = { Text("Table (CSV/Excel)", fontSize = 11.5.sp) }
+              label = "Table (CSV/Excel)"
             )
-            FilterChip(
+            MlpChoiceChip(
               selected = uiState.mathLatex,
               onClick = { viewModel.setMathLatex(true) },
-              label = { Text("LaTeX Math", fontSize = 11.5.sp) }
+              label = "LaTeX Math"
             )
           }
 
@@ -789,12 +861,13 @@ fun MainScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
           ) {
-            Text("Translate:", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = textMuted)
+            Text("Translate:", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
             listOf("Off", "English", "Hindi", "Tamil", "Bengali", "Spanish", "French", "Japanese").forEach { lang ->
-              FilterChip(
+              MlpChoiceChip(
                 selected = uiState.translateTo == lang,
                 onClick = { viewModel.setTranslateTo(lang) },
-                label = { Text(if (lang == "Off") "Original" else lang, fontSize = 11.sp) }
+                label = if (lang == "Off") "Original" else lang,
+                fontSizeSp = 11f
               )
             }
           }
@@ -1196,6 +1269,7 @@ fun MainScreen(
       uiState = uiState,
       activeTab = activeSettingsTab,
       isDark = isDark,
+      bgColor = bgColor,
       cardColor = cardColor,
       subBg = subBg,
       borderColor = borderColor,
@@ -1203,10 +1277,12 @@ fun MainScreen(
       textHeading = textHeading,
       textMuted = textMuted,
       brandBlue = brandBlue,
+      topBarBg = topBarBg,
+      topBarTitleFg = topBarTitleFg,
       onSelectTab = { activeSettingsTab = it },
-      onDismiss = { showSettingsSubPage = false },
-      onOpenInfo = { showSettingsSubPage = false; if (it == InfoDialogType.WHATS_NEW) viewModel.markWhatsNewSeen(); activeDialog = it },
-      onOpenVisionSetup = { showSettingsSubPage = false; viewModel.openVisionDialog() },
+      onDismiss = { activeSettingsTab = null; showSettingsSubPage = false },
+      onOpenInfo = { activeSettingsTab = null; showSettingsSubPage = false; if (it == InfoDialogType.WHATS_NEW) viewModel.markWhatsNewSeen(); activeDialog = it },
+      onOpenVisionSetup = { activeSettingsTab = null; showSettingsSubPage = false; viewModel.openVisionDialog() },
       onSelectTheme = viewModel::setThemeMode,
       onSelectFontSp = viewModel::setEditorFontSp,
       onToggleGuided = viewModel::setShowGuidedHighlights,
@@ -1240,13 +1316,13 @@ fun MainScreen(
       onToggleWorkSound = viewModel::setWorkSoundEnabled,
       onChangeSoundVolume = viewModel::setWorkSoundVolume,
       onTestSound = { viewModel.testSoundAndNotify(context) },
-      onCheckUpdates = { showSettingsSubPage = false; viewModel.checkForUpdates() },
+      onCheckUpdates = { activeSettingsTab = null; showSettingsSubPage = false; viewModel.checkForUpdates() },
       onOpenReleases = {
-        showSettingsSubPage = false
+        activeSettingsTab = null; showSettingsSubPage = false
         viewModel.openUpdateDownload(context, "https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md")
       },
       onRunShortcut = { action ->
-        showSettingsSubPage = false
+        activeSettingsTab = null; showSettingsSubPage = false
         when (action) {
           "bubble" -> startFloatingCaptureFlow(openAreaPicker = false)
           "area" -> startFloatingCaptureFlow(openAreaPicker = true)
@@ -1266,7 +1342,8 @@ fun MainScreen(
           "reset" -> viewModel.resetSession()
           "guide" -> { activeDialog = InfoDialogType.GUIDE }
         }
-      }
+      },
+      choiceChip = { selected, onClick, lbl -> MlpChoiceChip(selected, onClick, lbl, 12f) }
     )
   }
 
@@ -1293,10 +1370,11 @@ fun MainScreen(
           )
           Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             VisionProvider.entries.forEach { vp ->
-              FilterChip(
+              MlpChoiceChip(
                 selected = selProvider == vp,
                 onClick = { selProvider = vp },
-                label = { Text(if (vp == VisionProvider.GEMINI) "Gemini (Multi-Key)" else "Ollama / Custom", fontSize = 11.sp) }
+                label = if (vp == VisionProvider.GEMINI) "Gemini (Multi-Key)" else "Ollama / Custom",
+                fontSizeSp = 11f
               )
             }
           }
@@ -1427,6 +1505,7 @@ fun MainScreen(
       }
     )
   }
+  }
 }
 
 @Composable
@@ -1523,12 +1602,13 @@ private fun InfoModalDialog(type: InfoDialogType, isDark: Boolean, onDismiss: ()
   )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsSubPageDialog(
   uiState: OcrUiState,
-  activeTab: SettingsTab,
+  activeTab: SettingsTab?,
   isDark: Boolean,
+  bgColor: Color,
   cardColor: Color,
   subBg: Color,
   borderColor: Color,
@@ -1536,7 +1616,9 @@ private fun SettingsSubPageDialog(
   textHeading: Color,
   textMuted: Color,
   brandBlue: Color,
-  onSelectTab: (SettingsTab) -> Unit,
+  topBarBg: Color,
+  topBarTitleFg: Color,
+  onSelectTab: (SettingsTab?) -> Unit,
   onDismiss: () -> Unit,
   onOpenInfo: (InfoDialogType) -> Unit,
   onOpenVisionSetup: () -> Unit,
@@ -1561,85 +1643,197 @@ private fun SettingsSubPageDialog(
   onTestSound: () -> Unit,
   onCheckUpdates: () -> Unit,
   onOpenReleases: () -> Unit,
-  onRunShortcut: (String) -> Unit
+  onRunShortcut: (String) -> Unit,
+  choiceChip: @Composable (Boolean, () -> Unit, String) -> Unit
 ) {
+  BackHandler {
+    if (activeTab != null) onSelectTab(null) else onDismiss()
+  }
+
   Dialog(
     onDismissRequest = onDismiss,
-    properties = DialogProperties(usePlatformDefaultWidth = false)
+    properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
   ) {
-    Surface(
-      color = cardColor,
-      shape = RoundedCornerShape(18.dp),
-      border = BorderStroke(1.dp, borderColor),
-      modifier = Modifier
-        .fillMaxWidth(0.95f)
-        .fillMaxHeight(0.84f)
-    ) {
-      Column(modifier = Modifier.fillMaxSize()) {
-        // Sub-page Header
-        Surface(color = Color(0xFF090B10)) {
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+    Scaffold(
+      modifier = Modifier.fillMaxSize(),
+      containerColor = bgColor,
+      topBar = {
+        Column {
+          TopAppBar(
+            colors = TopAppBarDefaults.topAppBarColors(
+              containerColor = topBarBg,
+              titleContentColor = topBarTitleFg
+            ),
+            navigationIcon = {
+              TextButton(
+                onClick = { if (activeTab != null) onSelectTab(null) else onDismiss() },
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+              ) {
+                Text(
+                  if (activeTab != null) "‹ Settings" else "‹ Done",
+                  color = brandBlue,
+                  fontWeight = FontWeight.SemiBold,
+                  fontSize = 14.sp
+                )
+              }
+            },
+            title = {
+              Text(
+                activeTab?.label ?: "Settings",
+                color = topBarTitleFg,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+              )
+            }
+          )
+          HorizontalDivider(color = borderColor)
+        }
+      }
+    ) { innerPad ->
+      Column(
+        modifier = Modifier
+          .padding(innerPad)
+          .fillMaxSize()
+          .verticalScroll(rememberScrollState())
+          .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+      ) {
+        if (activeTab == null) {
+          // Apple iOS / Microsoft Fluent Settings Category Hub
+          Surface(
+            color = cardColor,
+            border = BorderStroke(1.dp, borderColor),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
           ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-              TextButton(onClick = onDismiss, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                Text("← Back", color = Color(0xFF93C5FD), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-              }
-              Column {
-                Text("Settings", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text("5 Categories • Auto-saved", color = Color(0xFF9CA3AF), fontSize = 11.sp)
-              }
-            }
-            TextButton(onClick = onDismiss) {
-              Text("Done", color = Color(0xFF60B5FF), fontWeight = FontWeight.Bold)
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Text("MLPocr Preferences", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+              Text(
+                "v${BuildConfig.VERSION_NAME} • Smart Hardware Routing & Multi-Key Failover",
+                fontSize = 12.sp,
+                color = textMuted
+              )
             }
           }
-        }
 
-        // Fixed Category Tabs Row (Horizontal Scroll, steady card height)
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .background(subBg)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-          horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-          SettingsTab.entries.forEach { tab ->
-            val selected = tab == activeTab
-            FilterChip(
-              selected = selected,
-              onClick = { onSelectTab(tab) },
-              label = { Text(tab.label, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) }
-            )
+          val keyCount = remember(uiState.visionApiKey) { VisionOcrEngine.splitApiKeys(uiState.visionApiKey).size }
+          val curFmtLabel = when {
+            uiState.markdownMode -> "Markdown"
+            uiState.tableMode -> "Table CSV"
+            uiState.mathLatex -> "LaTeX"
+            else -> "Normal"
           }
-        }
-        HorizontalDivider(color = borderColor)
 
-        // Category Body (Scrolls smoothly inside fixed 0.84f height container)
-        Column(
-          modifier = Modifier
-            .weight(1f)
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(14.dp),
-          verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+          Surface(
+            color = cardColor,
+            border = BorderStroke(1.dp, borderColor),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+          ) {
+            Column {
+              SettingsTab.entries.forEachIndexed { idx, tab ->
+                val valueSummary = when (tab) {
+                  SettingsTab.GENERAL -> "${if (uiState.ocrMode == OcrEngineMode.SMART_AUTO) "Smart Auto" else if (uiState.ocrMode == OcrEngineMode.AI_VISION) "AI ($keyCount)" else "Local"} • $curFmtLabel"
+                  SettingsTab.APPEARANCE -> "${uiState.themeMode.label} • ${uiState.editorFontSp}sp"
+                  SettingsTab.APPLICATION -> "v${BuildConfig.VERSION_NAME}"
+                  SettingsTab.SHORTCUTS -> "11 Tools"
+                  SettingsTab.NOTIFICATIONS -> if (uiState.workSoundEnabled) "${uiState.workSoundVolume}%" else "Muted"
+                }
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onSelectTab(tab) }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                  Box(
+                    modifier = Modifier
+                      .size(34.dp)
+                      .clip(RoundedCornerShape(9.dp))
+                      .background(Color(tab.accentHex)),
+                    contentAlignment = Alignment.Center
+                  ) {
+                    Canvas(modifier = Modifier.size(16.dp)) {
+                      when (tab) {
+                        SettingsTab.GENERAL -> {
+                          drawLine(Color.White, Offset(2f, 4f), Offset(size.width - 2f, 4f), strokeWidth = 3f, cap = StrokeCap.Round)
+                          drawLine(Color.White, Offset(2f, size.height / 2f), Offset(size.width - 2f, size.height / 2f), strokeWidth = 3f, cap = StrokeCap.Round)
+                          drawLine(Color.White, Offset(2f, size.height - 4f), Offset(size.width - 2f, size.height - 4f), strokeWidth = 3f, cap = StrokeCap.Round)
+                        }
+                        SettingsTab.APPEARANCE -> {
+                          drawCircle(Color.White, radius = size.minDimension * 0.36f, style = Stroke(width = 3f))
+                          drawCircle(Color.White, radius = size.minDimension * 0.14f)
+                        }
+                        SettingsTab.APPLICATION -> {
+                          drawRect(Color.White, style = Stroke(width = 3f))
+                        }
+                        SettingsTab.SHORTCUTS -> {
+                          drawLine(Color.White, Offset(size.width * 0.55f, 1f), Offset(size.width * 0.25f, size.height * 0.55f), strokeWidth = 3f, cap = StrokeCap.Round)
+                          drawLine(Color.White, Offset(size.width * 0.25f, size.height * 0.55f), Offset(size.width * 0.75f, size.height * 0.45f), strokeWidth = 3f, cap = StrokeCap.Round)
+                          drawLine(Color.White, Offset(size.width * 0.75f, size.height * 0.45f), Offset(size.width * 0.42f, size.height - 1f), strokeWidth = 3f, cap = StrokeCap.Round)
+                        }
+                        SettingsTab.NOTIFICATIONS -> {
+                          drawArc(Color.White, startAngle = 180f, sweepAngle = 180f, useCenter = false, style = Stroke(width = 3f))
+                          drawLine(Color.White, Offset(2f, size.height * 0.78f), Offset(size.width - 2f, size.height * 0.78f), strokeWidth = 3f, cap = StrokeCap.Round)
+                        }
+                      }
+                    }
+                  }
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(tab.label, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
+                    Text(tab.subtitle, fontSize = 11.5.sp, color = textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                  }
+                  Text(valueSummary, fontSize = 12.sp, color = textMuted, fontWeight = FontWeight.Medium)
+                  Text("›", fontSize = 19.sp, color = textMuted, fontWeight = FontWeight.Medium)
+                }
+                if (idx < SettingsTab.entries.lastIndex) {
+                  HorizontalDivider(color = borderColor, modifier = Modifier.padding(start = 62.dp))
+                }
+              }
+            }
+          }
+
+          Surface(
+            color = cardColor,
+            border = BorderStroke(1.dp, borderColor),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+          ) {
+            Column {
+              listOf(
+                Triple(InfoDialogType.GUIDE, "Complete User Guide", "Step-by-step instructions & tips"),
+                Triple(InfoDialogType.WHATS_NEW, "Release Notes (v${BuildConfig.VERSION_NAME})", "See all latest features & changes"),
+                Triple(InfoDialogType.HELP, "Help & Support", "mlpocr-support@googlegroups.com"),
+                Triple(InfoDialogType.PRIVACY, "Privacy Policy & Terms", "Zero telemetry • MIT Open Source")
+              ).forEachIndexed { idx, (dlg, title, sub) ->
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenInfo(dlg) }
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                  verticalAlignment = Alignment.CenterVertically
+                ) {
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = textPrimary)
+                    Text(sub, fontSize = 11.5.sp, color = textMuted)
+                  }
+                  Text("›", fontSize = 19.sp, color = textMuted)
+                }
+                if (idx < 3) HorizontalDivider(color = borderColor, modifier = Modifier.padding(horizontal = 16.dp))
+              }
+            }
+          }
+        } else {
           when (activeTab) {
             SettingsTab.GENERAL -> {
-              SettingsSectionCard("OCR Engine & Default Format", subBg, borderColor, textHeading) {
-                Text("OCR Engine", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+              SettingsSectionCard("OCR Engine & Multi-Key Setup", cardColor, borderColor, textHeading) {
+                Text("Default OCR Engine", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                   OcrEngineMode.entries.forEach { mode ->
-                    FilterChip(
-                      selected = uiState.ocrMode == mode,
-                      onClick = { onSelectEngine(mode) },
-                      label = { Text(mode.label, fontSize = 11.5.sp) }
-                    )
+                    choiceChip(uiState.ocrMode == mode, { onSelectEngine(mode) }, mode.label)
                   }
                 }
                 OutlinedButton(
@@ -1647,11 +1841,11 @@ private fun SettingsSubPageDialog(
                   shape = RoundedCornerShape(999.dp),
                   border = BorderStroke(1.dp, borderColor)
                 ) {
-                  Text("Setup Gemini API Key / Local Ollama...", fontSize = 12.sp, color = textPrimary)
+                  Text("Configure Gemini API Keys / Local Ollama...", fontSize = 12.5.sp, color = textPrimary)
                 }
-                Spacer(Modifier.height(4.dp))
-                Text("Default Output Format", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                HorizontalDivider(color = borderColor)
+                Text("Default Output Format", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                   val curFmt = when {
                     uiState.markdownMode -> "markdown"
                     uiState.tableMode -> "table"
@@ -1659,89 +1853,79 @@ private fun SettingsSubPageDialog(
                     else -> "unicode"
                   }
                   listOf("unicode" to "Normal Text", "markdown" to "Markdown (.md)", "table" to "Table (CSV)", "latex" to "LaTeX Math").forEach { (id, lbl) ->
-                    FilterChip(selected = curFmt == id, onClick = { onSelectFormat(id) }, label = { Text(lbl, fontSize = 12.sp) })
+                    choiceChip(curFmt == id, { onSelectFormat(id) }, lbl)
                   }
                 }
               }
 
-              SettingsSectionCard("Processing & Capture Toggles", subBg, borderColor, textHeading) {
+              SettingsSectionCard("Processing & Capture Behavior", cardColor, borderColor, textHeading) {
                 SettingsToggleRow("2x Upscale (Sharpen small print)", uiState.upscale2x, textPrimary, onToggleUpscale)
+                HorizontalDivider(color = borderColor)
                 SettingsToggleRow("Boost Faded Ink", uiState.boostInk, textPrimary, onToggleBoostInk)
+                HorizontalDivider(color = borderColor)
                 SettingsToggleRow("Include Page Headers", uiState.includePageHeaders, textPrimary, onTogglePageHeaders)
+                HorizontalDivider(color = borderColor)
                 SettingsToggleRow("Auto-strip Repeated Watermarks (3+)", uiState.stripWatermarks, textPrimary, onToggleStripWm)
-                SettingsToggleRow("Auto-save Captures as PNG", uiState.savePngs, textPrimary, onToggleSavePngs)
+                HorizontalDivider(color = borderColor)
+                SettingsToggleRow("Auto-save Captures to Gallery", uiState.savePngs, textPrimary, onToggleSavePngs)
+                HorizontalDivider(color = borderColor)
                 SettingsToggleRow("Auto-reset Queue After OCR", uiState.autoResetQueue, textPrimary, onToggleAutoReset)
+                HorizontalDivider(color = borderColor)
                 SettingsToggleRow("Append New Text to Output", uiState.appendOutput, textPrimary, onToggleAppend)
-              }
-
-              SettingsSectionCard("Guides, Support & Policies", subBg, borderColor, textHeading) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                  OutlinedButton(onClick = { onOpenInfo(InfoDialogType.GUIDE) }, border = BorderStroke(1.dp, borderColor)) { Text("How to Use", fontSize = 12.sp, color = textPrimary) }
-                  OutlinedButton(onClick = { onOpenInfo(InfoDialogType.WHATS_NEW) }, border = BorderStroke(1.dp, borderColor)) { Text("What's New", fontSize = 12.sp, color = textPrimary) }
-                  OutlinedButton(onClick = { onOpenInfo(InfoDialogType.HELP) }, border = BorderStroke(1.dp, borderColor)) { Text("Help & Support", fontSize = 12.sp, color = textPrimary) }
-                  OutlinedButton(onClick = { onOpenInfo(InfoDialogType.PRIVACY) }, border = BorderStroke(1.dp, borderColor)) { Text("Privacy & Terms", fontSize = 12.sp, color = textPrimary) }
-                }
               }
             }
 
             SettingsTab.APPEARANCE -> {
-              SettingsSectionCard("Color Theme", subBg, borderColor, textHeading) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+              SettingsSectionCard("Theme Mode", cardColor, borderColor, textHeading) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                   AppThemeMode.entries.forEach { mode ->
-                    FilterChip(
-                      selected = uiState.themeMode == mode,
-                      onClick = { onSelectTheme(mode) },
-                      label = { Text(mode.label, fontSize = 12.5.sp) }
-                    )
+                    choiceChip(uiState.themeMode == mode, { onSelectTheme(mode) }, mode.label)
                   }
                 }
-                Text("Synced immediately across all cards and modals.", fontSize = 11.5.sp, color = textMuted)
+                Text("Synced immediately across every screen, chip, and dialog.", fontSize = 11.5.sp, color = textMuted)
               }
 
-              SettingsSectionCard("Output Typography & Visual Aids", subBg, borderColor, textHeading) {
-                Text("Extracted Text Font Size (${uiState.editorFontSp} sp)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              SettingsSectionCard("Editor Typography & Visual Guides", cardColor, borderColor, textHeading) {
+                Text("Editor Font Size (${uiState.editorFontSp} sp)", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                   listOf(12f to "12 sp", 13.5f to "13.5 sp", 15f to "15 sp", 17f to "17 sp").forEach { (sz, lbl) ->
-                    FilterChip(
-                      selected = kotlin.math.abs(uiState.editorFontSp - sz) < 0.3f,
-                      onClick = { onSelectFontSp(sz) },
-                      label = { Text(lbl, fontSize = 12.sp) }
-                    )
+                    choiceChip(kotlin.math.abs(uiState.editorFontSp - sz) < 0.3f, { onSelectFontSp(sz) }, lbl)
                   }
                 }
+                HorizontalDivider(color = borderColor)
                 SettingsToggleRow("Show Next-Step Guided Highlights", uiState.showGuidedHighlights, textPrimary, onToggleGuided)
               }
             }
 
             SettingsTab.APPLICATION -> {
-              SettingsSectionCard("About MLPocr Android", subBg, borderColor, textHeading) {
-                Text("MLPocr v${BuildConfig.VERSION_NAME} • MIT Open Source • rahool.me", fontSize = 12.5.sp, color = textPrimary, fontWeight = FontWeight.Medium)
+              SettingsSectionCard("About MLPocr Android", cardColor, borderColor, textHeading) {
+                Text("MLPocr v${BuildConfig.VERSION_NAME} • MIT Open Source • rahool.me", fontSize = 13.sp, color = textPrimary, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                  OutlinedButton(onClick = { onOpenInfo(InfoDialogType.ABOUT) }, border = BorderStroke(1.dp, borderColor)) { Text("About App", fontSize = 12.sp, color = textPrimary) }
-                  OutlinedButton(onClick = onOpenReleases, border = BorderStroke(1.dp, borderColor)) { Text("Release History", fontSize = 12.sp, color = textPrimary) }
+                  OutlinedButton(onClick = { onOpenInfo(InfoDialogType.ABOUT) }, border = BorderStroke(1.dp, borderColor)) { Text("About App", fontSize = 12.5.sp, color = textPrimary) }
+                  OutlinedButton(onClick = onOpenReleases, border = BorderStroke(1.dp, borderColor)) { Text("Release History", fontSize = 12.5.sp, color = textPrimary) }
                 }
               }
 
-              SettingsSectionCard("Power & Screen Behavior", subBg, borderColor, textHeading) {
+              SettingsSectionCard("Power & Screen Behavior", cardColor, borderColor, textHeading) {
                 SettingsToggleRow("Keep Screen Awake while MLPocr is open", uiState.keepScreenAwake, textPrimary, onToggleKeepAwake)
+                HorizontalDivider(color = borderColor)
                 SettingsToggleRow("Skip duplicate unchanged captures in Auto mode", uiState.skipDuplicates, textPrimary, onToggleSkipDuplicates)
               }
 
-              SettingsSectionCard("App Updates", subBg, borderColor, textHeading) {
+              SettingsSectionCard("App Updates", cardColor, borderColor, textHeading) {
                 SettingsToggleRow("Update Push Notifications", uiState.updateNotificationsEnabled, textPrimary) { onToggleUpdateNotify() }
                 Button(
                   onClick = onCheckUpdates,
                   colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
                   shape = RoundedCornerShape(999.dp)
                 ) {
-                  Text("Check for Updates Now", color = Color.White, fontSize = 12.5.sp)
+                  Text("Check for Updates Now", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
               }
             }
 
             SettingsTab.SHORTCUTS -> {
-              SettingsSectionCard("1-Tap Quick Actions", subBg, borderColor, textHeading) {
-                Text("Launch any workflow directly from here:", fontSize = 12.sp, color = textMuted)
+              SettingsSectionCard("1-Tap Quick Actions", cardColor, borderColor, textHeading) {
                 val shortcuts = listOf(
                   "bubble" to "Start Floating Capture Bubble",
                   "area" to "Select Custom Capture Area",
@@ -1749,46 +1933,45 @@ private fun SettingsSubPageDialog(
                   "pdf" to "Pick Local PDF & Extract",
                   "run_ocr" to "Run OCR Queue & Copy",
                   "cycle_format" to "Cycle Format (Normal / .md / CSV / LaTeX)",
-                  "toggle_engine" to "Switch OCR Engine (Print / AI Vision)",
+                  "toggle_engine" to "Cycle OCR Engine (Smart / Local / AI)",
                   "save_pdf" to "Save Queued Screens as PDF",
                   "save_png" to "Save Queued Screens as PNGs",
                   "reset" to "Reset Queue & Output",
                   "guide" to "Open Complete User Guide"
                 )
-                shortcuts.forEach { (id, title) ->
+                shortcuts.forEachIndexed { idx, (id, title) ->
                   Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .clickable { onRunShortcut(id) }
+                      .padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                   ) {
-                    Text(title, fontSize = 12.5.sp, color = textPrimary, modifier = Modifier.weight(1f).padding(end = 8.dp))
-                    OutlinedButton(
-                      onClick = { onRunShortcut(id) },
-                      contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                      border = BorderStroke(1.dp, borderColor)
-                    ) {
-                      Text("Run ▸", fontSize = 11.5.sp, color = textHeading, fontWeight = FontWeight.SemiBold)
-                    }
+                    Text(title, fontSize = 13.sp, color = textPrimary, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                    Text("Run ›", fontSize = 12.5.sp, color = brandBlue, fontWeight = FontWeight.SemiBold)
                   }
+                  if (idx < shortcuts.lastIndex) HorizontalDivider(color = borderColor)
                 }
               }
             }
 
             SettingsTab.NOTIFICATIONS -> {
-              SettingsSectionCard("Work Completion & Update Alerts", subBg, borderColor, textHeading) {
+              SettingsSectionCard("Completion & Update Alerts", cardColor, borderColor, textHeading) {
                 SettingsToggleRow("Notify when OCR extraction completes", uiState.workNotifyEnabled, textPrimary, onToggleWorkNotify)
+                HorizontalDivider(color = borderColor)
                 SettingsToggleRow("Notify when a new app update drops", uiState.updateNotificationsEnabled, textPrimary) { onToggleUpdateNotify() }
               }
 
-              SettingsSectionCard("Completion Chime Sound & Volume", subBg, borderColor, textHeading) {
+              SettingsSectionCard("Completion Chime & Volume", cardColor, borderColor, textHeading) {
                 SettingsToggleRow("Play chime sound when work finishes", uiState.workSoundEnabled, textPrimary, onToggleWorkSound)
                 Row(
                   modifier = Modifier.fillMaxWidth(),
                   horizontalArrangement = Arrangement.SpaceBetween,
                   verticalAlignment = Alignment.CenterVertically
                 ) {
-                  Text("Alert Volume", fontSize = 12.5.sp, color = textPrimary)
-                  Text("${uiState.workSoundVolume}%", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = textHeading)
+                  Text("Alert Volume", fontSize = 13.sp, color = textPrimary)
+                  Text("${uiState.workSoundVolume}%", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = textHeading)
                 }
                 Slider(
                   value = uiState.workSoundVolume.toFloat(),
@@ -1801,7 +1984,7 @@ private fun SettingsSubPageDialog(
                   colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
                   shape = RoundedCornerShape(999.dp)
                 ) {
-                  Text("Test Sound & Notification", color = Color.White, fontSize = 12.5.sp)
+                  Text("Test Sound & Notification", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
               }
             }

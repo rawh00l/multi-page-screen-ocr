@@ -82,6 +82,8 @@ try {
     Copy-Item (Join-Path $rootDir "ocr-tools.ps1") $stageDir -Force
     Copy-Item (Join-Path $rootDir "vision-ocr.ps1") $stageDir -Force
     Copy-Item (Join-Path $rootDir "app-icon.ico") $stageDir -Force
+    if (Test-Path (Join-Path $rootDir "app-icon-dark.ico")) { Copy-Item (Join-Path $rootDir "app-icon-dark.ico") $stageDir -Force }
+    if (Test-Path (Join-Path $rootDir "app-icon-light.ico")) { Copy-Item (Join-Path $rootDir "app-icon-light.ico") $stageDir -Force }
     Copy-Item (Join-Path $rootDir "LICENSE") $stageDir -Force
     Copy-Item (Join-Path $rootDir "lib\zxing.dll") (Join-Path $stageDir "lib\zxing.dll") -Force
     Copy-Item (Join-Path $storeDir "Assets\*.png") (Join-Path $stageDir "Assets") -Force

@@ -551,6 +551,47 @@ try {
     if (Test-Path $tmpTestDir) { Remove-Item $tmpTestDir -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
+# 28. Verify v1.10.5 Settings callback scoping fix, persistent Taskbar HICON handles & theme-adaptive icons
+foreach ($reqIco in @("app-icon.ico","app-icon-dark.ico","app-icon-light.ico")) {
+    $pIco = Join-Path $rootDir $reqIco
+    if (-not (Test-Path $pIco) -or (Get-Item $pIco).Length -lt 10000) {
+        throw "Missing or invalid themed icon file: $reqIco"
+    }
+}
+if ($guiText -notmatch 'function Sync-WindowThemeIcon' -or $guiText -notmatch 'UserPreferenceChanged') {
+    throw "MultiPageOCR.ps1 missing Sync-WindowThemeIcon or live Auto theme listener."
+}
+if ($guiText -notmatch '\$script:WindowBigIcon' -or $guiText -notmatch '\$script:WindowSmallIcon') {
+    throw "MultiPageOCR.ps1 must pin WindowBigIcon/WindowSmallIcon in script scope so GC never destroys WM_SETICON handles."
+}
+$settingsMatch = [regex]::Match($guiText, '(?s)function Initialize-SettingsSubPage \{.*?\r?\n\}')
+if (-not $settingsMatch.Success) {
+    throw "Initialize-SettingsSubPage function not found."
+}
+$settingsFn = $settingsMatch.Value
+foreach ($forbiddenLocal in @('$cmbTheme.', '$lblVol.', '$lblUpdSt.', '$chkBoost.', '$chkStayTray.', '$chkNoSleep.', '$chkNotify.', '$chkSound.', '$chkAutoUpd.')) {
+    if ($settingsFn.Contains($forbiddenLocal)) {
+        throw "Initialize-SettingsSubPage still captures expired local variable inside event closure: $forbiddenLocal"
+    }
+}
+$persistBig = New-MemoryDrawingIcon -Path $icoPathTest -Width 48 -Height 48
+$persistSmall = New-MemoryDrawingIcon -Path $icoPathTest -Width 16 -Height 16
+try {
+    [GC]::Collect(); [GC]::WaitForPendingFinalizers(); [GC]::Collect()
+    $persistInfoType = 'IcoTestProbe' + [guid]::NewGuid().ToString('N').Substring(0,8)
+    Add-Type -TypeDefinition "using System; using System.Runtime.InteropServices; public static class $persistInfoType { [DllImport(`"user32.dll`")] public static extern bool GetIconInfo(IntPtr h, out ICONINFO i); [StructLayout(LayoutKind.Sequential)] public struct ICONINFO { public bool fIcon; public int x; public int y; public IntPtr hbmMask; public IntPtr hbmColor; } }"
+    $ii1 = New-Object "$persistInfoType+ICONINFO"
+    $ii2 = New-Object "$persistInfoType+ICONINFO"
+    $okBig = (Invoke-Expression "[$persistInfoType]::GetIconInfo(`$persistBig.Handle, [ref]`$ii1)")
+    $okSml = (Invoke-Expression "[$persistInfoType]::GetIconInfo(`$persistSmall.Handle, [ref]`$ii2)")
+    if (-not $okBig -or -not $okSml) {
+        throw "Persistent HICON handle became invalid after GC (big=$okBig small=$okSml)."
+    }
+} finally {
+    if ($persistBig) { $persistBig.Dispose() }
+    if ($persistSmall) { $persistSmall.Dispose() }
+}
+
 Set-PreventSleepState -Enabled $false
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

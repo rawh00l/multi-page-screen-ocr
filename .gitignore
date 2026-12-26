@@ -8,6 +8,10 @@ captures/
 !web/assets/img/*
 !store/Assets/
 !store/Assets/*.png
+!android/app/src/main/res/drawable-nodpi/
+!android/app/src/main/res/drawable-nodpi/*.png
+!android/app/src/main/res/drawable-night-nodpi/
+!android/app/src/main/res/drawable-night-nodpi/*.png
 
 # Exported text outputs
 extracted-*.txt

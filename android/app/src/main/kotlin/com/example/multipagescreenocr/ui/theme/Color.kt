@@ -20,18 +20,43 @@ import androidx.compose.ui.graphics.Color
 
 //Start - Partial Color List
 
-//Light Colors
-val primaryLight = Color(0xFF0067B8)
-val primaryContainerLight = Color(0xFFEAF3FC)
-val secondaryLight = Color(0xFF475569)
-val tertiaryLight = Color(0xFF0078D4)
-
+//Light Colors (Crisp high-contrast Apple / Microsoft Fluent palette)
+val primaryLight = Color(0xFF0067C0)
+val onPrimaryLight = Color(0xFFFFFFFF)
+val primaryContainerLight = Color(0xFFE5F1FB)
+val onPrimaryContainerLight = Color(0xFF003E75)
+val secondaryLight = Color(0xFF1E293B)
+val onSecondaryLight = Color(0xFFFFFFFF)
+val secondaryContainerLight = Color(0xFFE8EEF5)
+val onSecondaryContainerLight = Color(0xFF0F172A)
+val tertiaryLight = Color(0xFF0F766E)
+val backgroundLight = Color(0xFFF3F5F8)
+val onBackgroundLight = Color(0xFF0F172A)
+val surfaceLight = Color(0xFFFFFFFF)
+val onSurfaceLight = Color(0xFF0F172A)
+val surfaceVariantLight = Color(0xFFEFF3F8)
+val onSurfaceVariantLight = Color(0xFF334155)
+val outlineLight = Color(0xFF94A3B8)
+val outlineVariantLight = Color(0xFFCBD5E1)
 
 //Dark Colors
-val primaryDark = Color(0xFF0078D4)
-val primaryContainerDark = Color(0xFF0F2544)
-val secondaryDark = Color(0xFF9CA3AF)
-val tertiaryDark = Color(0xFF60B5FF)
+val primaryDark = Color(0xFF58A6FF)
+val onPrimaryDark = Color(0xFF061B36)
+val primaryContainerDark = Color(0xFF122B4A)
+val onPrimaryContainerDark = Color(0xFFD6E9FF)
+val secondaryDark = Color(0xFFE2E8F0)
+val onSecondaryDark = Color(0xFF0D1117)
+val secondaryContainerDark = Color(0xFF1E2633)
+val onSecondaryContainerDark = Color(0xFFF0F6FC)
+val tertiaryDark = Color(0xFF34D399)
+val backgroundDark = Color(0xFF0D1117)
+val onBackgroundDark = Color(0xFFF0F6FC)
+val surfaceDark = Color(0xFF161B22)
+val onSurfaceDark = Color(0xFFF0F6FC)
+val surfaceVariantDark = Color(0xFF1C222B)
+val onSurfaceVariantDark = Color(0xFFCBD5E1)
+val outlineDark = Color(0xFF475569)
+val outlineVariantDark = Color(0xFF30363D)
 
 //End - Partial Color List
 

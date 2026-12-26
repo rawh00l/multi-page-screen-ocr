@@ -20,6 +20,8 @@ if exist "%~dp0MLPocrLauncher.cs" copy /Y "%~dp0MLPocrLauncher.cs" "%INSTALL_DIR
 copy /Y "%~dp0Launch-MultiPageOCR.bat" "%INSTALL_DIR%\" >nul
 copy /Y "%~dp0Uninstall-MultiPageOCR.bat" "%INSTALL_DIR%\" >nul
 if exist "%~dp0app-icon.ico" copy /Y "%~dp0app-icon.ico" "%INSTALL_DIR%\" >nul
+if exist "%~dp0app-icon-dark.ico" copy /Y "%~dp0app-icon-dark.ico" "%INSTALL_DIR%\" >nul
+if exist "%~dp0app-icon-light.ico" copy /Y "%~dp0app-icon-light.ico" "%INSTALL_DIR%\" >nul
 if exist "%~dp0README.md" copy /Y "%~dp0README.md" "%INSTALL_DIR%\" >nul
 if exist "%~dp0DOWNLOADS.md" copy /Y "%~dp0DOWNLOADS.md" "%INSTALL_DIR%\" >nul
 if exist "%~dp0CHANGELOG.md" copy /Y "%~dp0CHANGELOG.md" "%INSTALL_DIR%\" >nul

@@ -2,6 +2,13 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.10.5] - 2026-12-26
+### Fixed & Improved
+- **Theme-Adaptive Fluent Layers Branding Icon (Windows + Android):** New Microsoft Fluent 3D **Fluent Layers** icon suite (`app-icon.ico`, `app-icon-dark.ico`, `app-icon-light.ico`, Store PNGs, Android day/night adaptive icon + Android 13+ Material You monochrome layer + in-app header brand mark). Windows dynamically swaps the taskbar, titlebar, Alt-Tab, and system tray icons whenever the app or Windows `Auto` theme switches between Light and Dark.
+- **Windows Settings Event Handler Scoping (`MultiPageOCR.ps1`):** Fixed `SelectedIndex` / `Text` property errors when changing Theme buttons, Volume slider, Checkboxes, or Update controls inside the non-modal Settings sub-page (`Initialize-SettingsSubPage`) by resolving controls directly via sender `$s` and `$window.FindName(...)` instead of expired local function variables.
+- **Windows Taskbar Icon Handle Retention (`MultiPageOCR.ps1`):** Pinned `$script:WindowBigIcon` (48x48) and `$script:WindowSmallIcon` (16x16) in script scope until window close (plus froze the WPF `BitmapFrame`) so .NET GC never finalizes and destroys the `WM_SETICON` `HICON` handles while the window is open.
+- **Android Light Theme Contrast & Full-Screen Settings (`Color.kt`, `Theme.kt`, `MainScreen.kt`):** Bound `MainScreen` theme explicitly to the user's `Dark / Light / Auto` preference, replaced washed-out chip colors with high-contrast bordered `MlpChoiceChip` styling, and upgraded Settings to a grouped full-screen Apple/Fluent Settings Hub with category drill-down.
+
 ## [1.10.4] - 2026-12-26
 ### Added & Improved (Windows + Android — Hardware-First Smart Routing, Multi-Key Failover, Streaming & Fluent Overhaul)
 - **Multi-Key AI Failover (`vision-ocr.ps1`, `VisionOcrEngine.kt`):** Added multi-line API key storage (`Split-VisionApiKeys` / `splitApiKeys`) with automatic rotation across keys when `429` / quota / auth errors occur mid-batch.

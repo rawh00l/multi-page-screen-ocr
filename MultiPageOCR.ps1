@@ -18,7 +18,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.10.4"
+$script:AppVersion = "1.10.5"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:LastSnapshots = New-Object System.Collections.Generic.List[hashtable]
 $script:CompareIdx = 0
@@ -28,7 +28,7 @@ $script:TargetWindowTitle = ""
 $script:PendingUpdateRelease = $null
 $script:StagedUpdate = $null
 $script:UpdateDownloadInProgress = $false
-$script:UpdateStatusText = "Up to date (v1.10.4)"
+$script:UpdateStatusText = "Up to date (v1.10.5)"
 $script:TrayIcon = $null
 $script:FloatingPillWindow = $null
 $script:FloatingPillControls = @{}
@@ -407,7 +407,7 @@ function Select-ScreenRegion {
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock Text="MLPocr" Foreground="{DynamicResource TextPrimary}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
               <Border Background="{DynamicResource BadgeBg}" CornerRadius="6" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="v1.10.4" Foreground="{DynamicResource BadgeFg}" FontSize="11" FontWeight="SemiBold"/>
+                <TextBlock Text="v1.10.5" Foreground="{DynamicResource BadgeFg}" FontSize="11" FontWeight="SemiBold"/>
               </Border>
             </StackPanel>
             <TextBlock Text="Hardware-First Screen, PDF &amp; Multi-Key AI Vision" Foreground="{DynamicResource TextMuted}" FontSize="11.5" Margin="0,1,0,0"/>
@@ -972,36 +972,86 @@ try {
         $window.Height = [Math]::Min(760, [Math]::Max(480, $waInit.Height - 28))
     }
 } catch {}
-$iconFile = Join-Path $PSScriptRoot "app-icon.ico"
-if (Test-Path $iconFile) {
+$script:WindowBigIcon = $null
+$script:WindowSmallIcon = $null
+$script:CurrentWindowIconDark = $null
+
+function Get-ThemedAppIconPath {
+    param([bool]$IsDark = $true)
+    $preferred = Join-Path $PSScriptRoot ($(if ($IsDark) { "app-icon-dark.ico" } else { "app-icon-light.ico" }))
+    if (Test-Path $preferred) { return $preferred }
+    $fallback = Join-Path $PSScriptRoot "app-icon.ico"
+    if (Test-Path $fallback) { return $fallback }
+    return $null
+}
+
+function Sync-WindowThemeIcon {
+    param([bool]$IsDark = $true)
+    if ($null -ne $script:CurrentWindowIconDark -and $script:CurrentWindowIconDark -eq $IsDark -and $script:WindowBigIcon -and $script:WindowSmallIcon) {
+        return
+    }
+    $icoPath = Get-ThemedAppIconPath -IsDark $IsDark
+    if (-not $icoPath) { return }
     try {
-        [byte[]]$icoBytes = [System.IO.File]::ReadAllBytes($iconFile)
+        [byte[]]$icoBytes = [System.IO.File]::ReadAllBytes($icoPath)
         $icoMs = New-Object System.IO.MemoryStream(, $icoBytes)
         try {
             $icoDecoder = [System.Windows.Media.Imaging.BitmapDecoder]::Create(
                 $icoMs,
-                [System.Windows.Media.Imaging.BitmapCreateOptions]::None,
+                [System.Windows.Media.Imaging.BitmapCreateOptions]::PreservePixelFormat,
                 [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
             )
             $bestFrame = $icoDecoder.Frames | Sort-Object PixelWidth -Descending | Where-Object { $_.PixelWidth -le 64 } | Select-Object -First 1
             if (-not $bestFrame) { $bestFrame = $icoDecoder.Frames | Sort-Object PixelWidth -Descending | Select-Object -First 1 }
-            if ($bestFrame) { $window.Icon = $bestFrame }
+            if ($bestFrame) {
+                if ($bestFrame.CanFreeze -and -not $bestFrame.IsFrozen) { $bestFrame.Freeze() }
+                $window.Icon = $bestFrame
+            }
         } finally {
             $icoMs.Dispose()
         }
     } catch {}
-    $window.Add_SourceInitialized({
+    try {
+        $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper($window)).Handle
+        if ($hwnd -ne [IntPtr]::Zero) {
+            $newBig = New-MemoryDrawingIcon -Path $icoPath -Width 48 -Height 48
+            $newSmall = New-MemoryDrawingIcon -Path $icoPath -Width 16 -Height 16
+            $oldBig = $script:WindowBigIcon
+            $oldSmall = $script:WindowSmallIcon
+            if ($newBig) {
+                [void][NativeInput]::SendMessage($hwnd, [NativeInput]::WM_SETICON, [IntPtr]1, $newBig.Handle)
+                $script:WindowBigIcon = $newBig
+            }
+            if ($newSmall) {
+                [void][NativeInput]::SendMessage($hwnd, [NativeInput]::WM_SETICON, [IntPtr]0, $newSmall.Handle)
+                $script:WindowSmallIcon = $newSmall
+            }
+            if ($oldBig -and $oldBig -ne $script:WindowBigIcon) { try { $oldBig.Dispose() } catch {} }
+            if ($oldSmall -and $oldSmall -ne $script:WindowSmallIcon) { try { $oldSmall.Dispose() } catch {} }
+            $script:CurrentWindowIconDark = $IsDark
+        }
+    } catch {}
+    if ($script:TrayIcon) {
         try {
-            $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper($window)).Handle
-            if ($hwnd -ne [IntPtr]::Zero) {
-                $bigIco = New-MemoryDrawingIcon -Path $iconFile -Width 48 -Height 48
-                $smallIco = New-MemoryDrawingIcon -Path $iconFile -Width 16 -Height 16
-                if ($bigIco) { [void][NativeInput]::SendMessage($hwnd, [NativeInput]::WM_SETICON, [IntPtr]1, $bigIco.Handle) }
-                if ($smallIco) { [void][NativeInput]::SendMessage($hwnd, [NativeInput]::WM_SETICON, [IntPtr]0, $smallIco.Handle) }
+            $newTrayIco = New-MemoryDrawingIcon -Path $icoPath
+            if ($newTrayIco) {
+                $oldTrayIco = $script:TrayIcon.Icon
+                $script:TrayIcon.Icon = $newTrayIco
+                if ($oldTrayIco -and $oldTrayIco -ne $newTrayIco) { try { $oldTrayIco.Dispose() } catch {} }
             }
         } catch {}
-    })
+    }
 }
+
+$script:InitialIsDark = $true
+try { $script:InitialIsDark = Resolve-IsDarkTheme -Mode $script:ThemeMode } catch {}
+Sync-WindowThemeIcon -IsDark $script:InitialIsDark
+
+$window.Add_SourceInitialized({
+    $isDarkNow = Resolve-IsDarkTheme -Mode $script:ThemeMode
+    $script:CurrentWindowIconDark = $null
+    Sync-WindowThemeIcon -IsDark $isDarkNow
+})
 
 $window.Add_SourceInitialized({
     Sync-GlobalQuickSnapHotkey
@@ -1177,6 +1227,7 @@ function Apply-Theme {
         Set-ThemeBrush "BadgeBg"        "#EAF3FC"
         Set-ThemeBrush "BadgeFg"        "#0067C0"
     }
+    Sync-WindowThemeIcon -IsDark $isDark
     Save-AppSettings
 }
 
@@ -2063,8 +2114,8 @@ function Sync-SystemTrayIcon {
         if (-not $script:TrayIcon) {
             try {
                 $ni = New-Object System.Windows.Forms.NotifyIcon
-                $icoPath = Join-Path $PSScriptRoot "app-icon.ico"
-                $memIco = New-MemoryDrawingIcon -Path $icoPath
+                $icoPath = Get-ThemedAppIconPath -IsDark (Resolve-IsDarkTheme -Mode $script:ThemeMode)
+                $memIco = if ($icoPath) { New-MemoryDrawingIcon -Path $icoPath } else { $null }
                 if ($memIco) {
                     $ni.Icon = $memIco
                 } else {
@@ -3787,40 +3838,34 @@ function Initialize-SettingsSubPage {
         }
     }
 
-    # --- Tab 1: General ---
-    $cmbEngine = $window.FindName("CmbSetEngine")
-    $cmbFmt    = $window.FindName("CmbSetFormat")
-    $cmbEngine.Add_SelectionChanged({
+    # --- Tab 1: General (all handlers use $s / $window.FindName to remain valid after Initialize-SettingsSubPage returns) ---
+    $window.FindName("CmbSetEngine").Add_SelectionChanged({
+        param($s, $e)
         if ($PanelSettingsOverlay.Visibility -ne [System.Windows.Visibility]::Visible) { return }
-        if ($cmbEngine.SelectedIndex -ge 0) { $CmbOcrEngine.SelectedIndex = $cmbEngine.SelectedIndex }
+        if ($s.SelectedIndex -ge 0) { $CmbOcrEngine.SelectedIndex = $s.SelectedIndex }
     })
-    $cmbFmt.Add_SelectionChanged({
+    $window.FindName("CmbSetFormat").Add_SelectionChanged({
+        param($s, $e)
         if ($PanelSettingsOverlay.Visibility -ne [System.Windows.Visibility]::Visible) { return }
-        $f = switch ($cmbFmt.SelectedIndex) { 1 { "markdown" } 2 { "table" } 3 { "latex" } default { "unicode" } }
+        $f = switch ($s.SelectedIndex) { 1 { "markdown" } 2 { "table" } 3 { "latex" } default { "unicode" } }
         Set-OutputFormatMode -Mode $f
     })
     $window.FindName("BtnSetVisionCfg").Add_Click({
         if (Show-AiVisionConfigDialog) {
             if ($CmbOcrEngine.SelectedIndex -eq 1) {
-                $cmbEngine.SelectedIndex = 0
+                $window.FindName("CmbSetEngine").SelectedIndex = 0
                 $CmbOcrEngine.SelectedIndex = 0
             }
             Update-VisionStatusUI
         }
     })
 
-    $chkBoost = $window.FindName("ChkSetBoostInk")
-    $chkHdr   = $window.FindName("ChkSetHeaders")
-    $chkWm    = $window.FindName("ChkSetStripWm")
-    $chkPng   = $window.FindName("ChkSetSavePngs")
-    $chkReset = $window.FindName("ChkSetAutoReset")
-    $chkApp   = $window.FindName("ChkSetAppend")
-    $chkBoost.Add_Click({ $ChkBoostInk.IsChecked = [bool]$chkBoost.IsChecked })
-    $chkHdr.Add_Click({ $ChkIncludeHeaders.IsChecked = [bool]$chkHdr.IsChecked })
-    $chkWm.Add_Click({ $ChkStripWatermarks.IsChecked = [bool]$chkWm.IsChecked })
-    $chkPng.Add_Click({ $ChkSavePngs.IsChecked = [bool]$chkPng.IsChecked })
-    $chkReset.Add_Click({ $ChkAutoResetQueue.IsChecked = [bool]$chkReset.IsChecked })
-    $chkApp.Add_Click({ $ChkAppendMode.IsChecked = [bool]$chkApp.IsChecked })
+    $window.FindName("ChkSetBoostInk").Add_Click({ param($s,$e) $ChkBoostInk.IsChecked = [bool]$s.IsChecked })
+    $window.FindName("ChkSetHeaders").Add_Click({ param($s,$e) $ChkIncludeHeaders.IsChecked = [bool]$s.IsChecked })
+    $window.FindName("ChkSetStripWm").Add_Click({ param($s,$e) $ChkStripWatermarks.IsChecked = [bool]$s.IsChecked })
+    $window.FindName("ChkSetSavePngs").Add_Click({ param($s,$e) $ChkSavePngs.IsChecked = [bool]$s.IsChecked })
+    $window.FindName("ChkSetAutoReset").Add_Click({ param($s,$e) $ChkAutoResetQueue.IsChecked = [bool]$s.IsChecked })
+    $window.FindName("ChkSetAppend").Add_Click({ param($s,$e) $ChkAppendMode.IsChecked = [bool]$s.IsChecked })
 
     $window.FindName("BtnSetGuide").Add_Click({ Show-UserGuideDialog })
     $window.FindName("BtnSetWhatsNew").Add_Click({ Show-WhatsNewDialog })
@@ -3828,33 +3873,32 @@ function Initialize-SettingsSubPage {
     $window.FindName("BtnSetPrivacy").Add_Click({ Show-PrivacyDialog })
 
     # --- Tab 2: Appearance ---
-    $cmbTheme = $window.FindName("CmbSetTheme")
-    $cmbFont  = $window.FindName("CmbSetFontSize")
-    $chkGuide = $window.FindName("ChkSetGuided")
-    $chkTop   = $window.FindName("ChkSetTopmost")
-
-    $cmbTheme.Add_SelectionChanged({
+    $window.FindName("CmbSetTheme").Add_SelectionChanged({
+        param($s, $e)
         if ($PanelSettingsOverlay.Visibility -ne [System.Windows.Visibility]::Visible) { return }
-        $m = switch ($cmbTheme.SelectedIndex) { 1 { "Light" } 2 { "Dark" } default { "Auto" } }
+        $m = switch ($s.SelectedIndex) { 1 { "Light" } 2 { "Dark" } default { "Auto" } }
         Apply-Theme $m
     })
-    $window.FindName("BtnSetThemeAuto").Add_Click({ $cmbTheme.SelectedIndex = 0; Apply-Theme "Auto" })
-    $window.FindName("BtnSetThemeLight").Add_Click({ $cmbTheme.SelectedIndex = 1; Apply-Theme "Light" })
-    $window.FindName("BtnSetThemeDark").Add_Click({ $cmbTheme.SelectedIndex = 2; Apply-Theme "Dark" })
+    $window.FindName("BtnSetThemeAuto").Add_Click({ $window.FindName("CmbSetTheme").SelectedIndex = 0; Apply-Theme "Auto" })
+    $window.FindName("BtnSetThemeLight").Add_Click({ $window.FindName("CmbSetTheme").SelectedIndex = 1; Apply-Theme "Light" })
+    $window.FindName("BtnSetThemeDark").Add_Click({ $window.FindName("CmbSetTheme").SelectedIndex = 2; Apply-Theme "Dark" })
 
-    $cmbFont.Add_SelectionChanged({
+    $window.FindName("CmbSetFontSize").Add_SelectionChanged({
+        param($s, $e)
         if ($PanelSettingsOverlay.Visibility -ne [System.Windows.Visibility]::Visible) { return }
-        $script:EditorFontSize = switch ($cmbFont.SelectedIndex) { 0 { 12.0 } 2 { 15.0 } 3 { 17.0 } default { 13.5 } }
+        $script:EditorFontSize = switch ($s.SelectedIndex) { 0 { 12.0 } 2 { 15.0 } 3 { 17.0 } default { 13.5 } }
         Sync-AppearanceSettings
         Save-AppSettings
     })
-    $chkGuide.Add_Click({
-        $script:ShowGuidedHighlights = [bool]$chkGuide.IsChecked
+    $window.FindName("ChkSetGuided").Add_Click({
+        param($s, $e)
+        $script:ShowGuidedHighlights = [bool]$s.IsChecked
         Sync-AppearanceSettings
         Save-AppSettings
     })
-    $chkTop.Add_Click({
-        $script:AlwaysOnTop = [bool]$chkTop.IsChecked
+    $window.FindName("ChkSetTopmost").Add_Click({
+        param($s, $e)
+        $script:AlwaysOnTop = [bool]$s.IsChecked
         Sync-AppearanceSettings
         Save-AppSettings
     })
@@ -3863,32 +3907,26 @@ function Initialize-SettingsSubPage {
     $window.FindName("BtnSetAbout").Add_Click({ Show-AboutDialog })
     $window.FindName("BtnSetReleases").Add_Click({ Start-Process "https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md" })
 
-    $chkSleep = $window.FindName("ChkSetPreventSleep")
-    $chkTray  = $window.FindName("ChkSetKeepTray")
-    $chkHot   = $window.FindName("ChkSetGlobalHotkey")
-    $chkAppN  = $window.FindName("ChkSetAppNotify")
-    $chkAutoU = $window.FindName("ChkSetAutoUpdate")
-    $lblUpdSt = $window.FindName("LblSetUpdStatus")
-    $btnInstN = $window.FindName("BtnSetInstallNow")
-
-    $chkSleep.Add_Click({ $script:PreventSleep = [bool]$chkSleep.IsChecked; Sync-KeepAwakeState; Save-AppSettings })
-    $chkTray.Add_Click({ $script:KeepInTray = [bool]$chkTray.IsChecked; Sync-SystemTrayIcon; Save-AppSettings })
-    $chkHot.Add_Click({
-        $script:GlobalHotkeyEnabled = [bool]$chkHot.IsChecked
+    $window.FindName("ChkSetPreventSleep").Add_Click({ param($s,$e) $script:PreventSleep = [bool]$s.IsChecked; Sync-KeepAwakeState; Save-AppSettings })
+    $window.FindName("ChkSetKeepTray").Add_Click({ param($s,$e) $script:KeepInTray = [bool]$s.IsChecked; Sync-SystemTrayIcon; Save-AppSettings })
+    $window.FindName("ChkSetGlobalHotkey").Add_Click({
+        param($s, $e)
+        $script:GlobalHotkeyEnabled = [bool]$s.IsChecked
         Sync-GlobalQuickSnapHotkey
         Save-AppSettings
     })
-    $chkAutoU.Add_Click({ $script:AutoUpdateEnabled = [bool]$chkAutoU.IsChecked; Save-AppSettings })
+    $window.FindName("ChkSetAutoUpdate").Add_Click({ param($s,$e) $script:AutoUpdateEnabled = [bool]$s.IsChecked; Save-AppSettings })
 
     $window.FindName("BtnSetCheckUpd").Add_Click({
         try {
             $null = Invoke-ManualUpdateCheck -ShowUpToDateBox
             Refresh-SettingsSubPageState
         } catch {
-            $lblUpdSt.Text = "Status: Could not check for updates right now."
+            $lbl = $window.FindName("LblSetUpdStatus")
+            if ($lbl) { $lbl.Text = "Status: Could not check for updates right now." }
         }
     })
-    $btnInstN.Add_Click({
+    $window.FindName("BtnSetInstallNow").Add_Click({
         $rel = if ($script:StagedUpdate) { $script:StagedUpdate } else { $script:PendingUpdateRelease }
         if ($rel) {
             Close-SettingsSubPage
@@ -3916,7 +3954,7 @@ function Initialize-SettingsSubPage {
         @{ Id="AddImages";    Key="Ctrl + O";         Title="Add Image Files...";         Desc="Pick PNG, JPG, or WebP files into queue" },
         @{ Id="AddPdf";       Key="Ctrl + Shift + P"; Title="Add Local PDF File...";      Desc="Render & queue multi-page PDF locally" },
         @{ Id="CycleFormat";  Key="Ctrl + M";         Title="Switch Output Format";       Desc="Cycle Normal / Markdown / Table / LaTeX" },
-        @{ Id="ToggleEngine"; Key="Ctrl + E";         Title="Switch OCR Engine";          Desc="Toggle Offline Print vs AI Vision" },
+        @{ Id="ToggleEngine"; Key="Ctrl + E";         Title="Switch OCR Engine";          Desc="Cycle Smart Auto / Local Hardware / AI Vision" },
         @{ Id="CopyOut";      Key="Ctrl + Shift + C"; Title="Copy Extracted Output";      Desc="Copy all extracted text to clipboard" },
         @{ Id="SaveOut";      Key="Ctrl + S";         Title="Save Output (.md / .txt)";   Desc="Export output file immediately" },
         @{ Id="ClearAll";     Key="Ctrl + Shift + L"; Title="Clear Queue & Output";       Desc="Reset queue and text area" },
@@ -3999,25 +4037,39 @@ function Initialize-SettingsSubPage {
     })
 
     # --- Tab 5: Notifications & Sound ---
-    $chkWorkN  = $window.FindName("ChkSetWorkNotify")
-    $chkUpdN2  = $window.FindName("ChkSetUpdateNotify2")
-    $chkSound  = $window.FindName("ChkSetWorkSound")
-    $sldVol    = $window.FindName("SldSetVolume")
-    $lblVol    = $window.FindName("LblSetVolumePct")
-
-    $chkWorkN.Add_Click({ $script:WorkNotifyEnabled = [bool]$chkWorkN.IsChecked; Save-AppSettings })
-    $chkAppN.Add_Click({ $script:UpdateNotifyEnabled = [bool]$chkAppN.IsChecked; $chkUpdN2.IsChecked = $script:UpdateNotifyEnabled; Save-AppSettings })
-    $chkUpdN2.Add_Click({ $script:UpdateNotifyEnabled = [bool]$chkUpdN2.IsChecked; $chkAppN.IsChecked = $script:UpdateNotifyEnabled; Save-AppSettings })
-    $chkSound.Add_Click({
-        $script:WorkSoundEnabled = [bool]$chkSound.IsChecked
-        $sldVol.IsEnabled = $script:WorkSoundEnabled
+    $window.FindName("ChkSetWorkNotify").Add_Click({
+        param($s, $e)
+        $script:WorkNotifyEnabled = [bool]$s.IsChecked
         Save-AppSettings
     })
-    $sldVol.Add_ValueChanged({
+    $window.FindName("ChkSetAppNotify").Add_Click({
+        param($s, $e)
+        $script:UpdateNotifyEnabled = [bool]$s.IsChecked
+        $c2 = $window.FindName("ChkSetUpdateNotify2")
+        if ($c2) { $c2.IsChecked = $script:UpdateNotifyEnabled }
+        Save-AppSettings
+    })
+    $window.FindName("ChkSetUpdateNotify2").Add_Click({
+        param($s, $e)
+        $script:UpdateNotifyEnabled = [bool]$s.IsChecked
+        $c1 = $window.FindName("ChkSetAppNotify")
+        if ($c1) { $c1.IsChecked = $script:UpdateNotifyEnabled }
+        Save-AppSettings
+    })
+    $window.FindName("ChkSetWorkSound").Add_Click({
+        param($s, $e)
+        $script:WorkSoundEnabled = [bool]$s.IsChecked
+        $sv = $window.FindName("SldSetVolume")
+        if ($sv) { $sv.IsEnabled = $script:WorkSoundEnabled }
+        Save-AppSettings
+    })
+    $window.FindName("SldSetVolume").Add_ValueChanged({
+        param($s, $e)
         if ($PanelSettingsOverlay.Visibility -ne [System.Windows.Visibility]::Visible) { return }
-        $v = [int][Math]::Round($sldVol.Value)
+        $v = [int][Math]::Round($s.Value)
         $script:WorkSoundVolume = $v
-        $lblVol.Text = "$v%"
+        $lv = $window.FindName("LblSetVolumePct")
+        if ($lv) { $lv.Text = "$v%" }
         Save-AppSettings
     })
     $window.FindName("BtnSetTestSound").Add_Click({
@@ -4219,6 +4271,24 @@ $window.Add_Closed({
     }
     Clear-QueueInternal
     Clear-LastSnapshots
+    if ($script:UserPrefHandler) {
+        try { [Microsoft.Win32.SystemEvents]::remove_UserPreferenceChanged($script:UserPrefHandler) } catch {}
+        $script:UserPrefHandler = $null
+    }
+    if ($script:WindowBigIcon) { try { $script:WindowBigIcon.Dispose() } catch {}; $script:WindowBigIcon = $null }
+    if ($script:WindowSmallIcon) { try { $script:WindowSmallIcon.Dispose() } catch {}; $script:WindowSmallIcon = $null }
 })
+
+$script:UserPrefHandler = [Microsoft.Win32.UserPreferenceChangedEventHandler]{
+    param($s, $e)
+    if ($script:ThemeMode -eq "Auto" -and $window) {
+        try {
+            $null = $window.Dispatcher.BeginInvoke([Action]{
+                if ($script:ThemeMode -eq "Auto") { Apply-Theme "Auto" }
+            })
+        } catch {}
+    }
+}
+try { [Microsoft.Win32.SystemEvents]::add_UserPreferenceChanged($script:UserPrefHandler) } catch {}
 
 [void]$window.ShowDialog()

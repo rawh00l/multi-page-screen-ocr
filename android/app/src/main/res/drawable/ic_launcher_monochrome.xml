@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Fluent Layers Monochrome Icon (Android 13+ Material You Themed Icons) -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M26,38 L26,29 C26,27.3 27.3,26 29,26 L38,26 L38,30.5 L30.5,30.5 L30.5,38 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M82,38 L82,29 C82,27.3 80.7,26 79,26 L70,26 L70,30.5 L77.5,30.5 L77.5,38 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M26,70 L26,79 C26,80.7 27.3,82 29,82 L38,82 L38,77.5 L30.5,77.5 L30.5,70 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M82,70 L82,79 C82,80.7 80.7,82 79,82 L70,82 L70,77.5 L77.5,77.5 L77.5,70 Z" />
+    <!-- Overlapping sheets outline -->
+    <path
+        android:fillColor="#000000"
+        android:fillAlpha="0.55"
+        android:pathData="M39,34 L63,34 C65.8,34 68,36.2 68,39 L68,66 C68,68.8 65.8,71 63,71 L39,71 C36.2,71 34,68.8 34,66 L34,39 C34,36.2 36.2,34 39,34 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M46,41 L69,41 C71.8,41 74,43.2 74,46 L74,73 C74,75.8 71.8,78 69,78 L46,78 C43.2,78 41,75.8 41,73 L41,46 C41,43.2 43.2,41 46,41 Z" />
+    <!-- Horizontal scan bar -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M30,52 L78,52 C79.4,52 80.5,53.1 80.5,54.5 C80.5,55.9 79.4,57 78,57 L30,57 C28.6,57 27.5,55.9 27.5,54.5 C27.5,53.1 28.6,52 30,52 Z" />
+</vector>
