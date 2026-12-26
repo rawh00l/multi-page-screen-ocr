@@ -87,9 +87,15 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import com.example.multipagescreenocr.BuildConfig
 import com.example.multipagescreenocr.capture.FloatingCaptureService
 import com.example.multipagescreenocr.data.CaptureRepository
+import com.example.multipagescreenocr.ocr.ImageSaveFormat
+import com.example.multipagescreenocr.ocr.VisionOcrEngine
 import com.example.multipagescreenocr.ocr.VisionProvider
 
 private enum class InfoDialogType { ABOUT, WHATS_NEW, GUIDE, HELP, PRIVACY }
@@ -121,6 +127,7 @@ fun MainScreen(
   val context = LocalContext.current
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val triggerFromOverlay by CaptureRepository.triggerBatchOcr.collectAsStateWithLifecycle()
+  val triggerSaveImgs by CaptureRepository.triggerSaveImagesOnly.collectAsStateWithLifecycle()
 
   val isDark = when (uiState.themeMode) {
     AppThemeMode.DARK -> true
@@ -128,15 +135,15 @@ fun MainScreen(
     AppThemeMode.AUTO -> isSystemInDarkTheme()
   }
 
-  val bgColor = if (isDark) Color(0xFF020202) else Color(0xFFF6F8FB)
-  val cardColor = if (isDark) Color(0xFF121622) else Color.White
-  val textPrimary = if (isDark) Color(0xFFFFFFFF) else Color(0xFF111419)
-  val textHeading = if (isDark) Color(0xFF60B5FF) else Color(0xFF0067B8)
-  val textMuted = if (isDark) Color(0xFF9CA3AF) else Color(0xFF526074)
-  val borderColor = if (isDark) Color(0xFF273046) else Color(0xFFD9E1EC)
-  val badgeBg = if (isDark) Color(0xFF0F2544) else Color(0xFFEAF3FC)
-  val badgeFg = if (isDark) Color(0xFF93C5FD) else Color(0xFF0067B8)
-  val brandBlue = Color(0xFF0078D4)
+  val bgColor = if (isDark) Color(0xFF0D1117) else Color(0xFFF3F5F8)
+  val cardColor = if (isDark) Color(0xFF161B22) else Color.White
+  val textPrimary = if (isDark) Color(0xFFF0F6FC) else Color(0xFF0F172A)
+  val textHeading = if (isDark) Color(0xFF58A6FF) else Color(0xFF0067C0)
+  val textMuted = if (isDark) Color(0xFF8B949E) else Color(0xFF5B6577)
+  val borderColor = if (isDark) Color(0xFF30363D) else Color(0xFFE2E8F0)
+  val badgeBg = if (isDark) Color(0xFF12263F) else Color(0xFFEAF3FC)
+  val badgeFg = if (isDark) Color(0xFF79C0FF) else Color(0xFF0067C0)
+  val brandBlue = if (isDark) Color(0xFF2F81F7) else Color(0xFF0067C0)
 
   var showSettingsSubPage by remember { mutableStateOf(false) }
   var activeSettingsTab by remember { mutableStateOf(SettingsTab.GENERAL) }
@@ -146,7 +153,7 @@ fun MainScreen(
   var showAdvancedOptions by remember { mutableStateOf(false) }
   var showComparePhoto by remember { mutableStateOf(false) }
   var comparePhotoIdx by remember { mutableStateOf(0) }
-  val subBg = if (isDark) Color(0xFF1A2030) else Color(0xFFF1F5F9)
+  val subBg = if (isDark) Color(0xFF1C222B) else Color(0xFFF8FAFC)
 
   DisposableEffect(uiState.keepScreenAwake) {
     val act = context as? Activity
@@ -170,6 +177,14 @@ fun MainScreen(
       // Give MainActivity 160ms to gain window focus after overlay launch so Android 10+ ClipboardManager succeeds
       kotlinx.coroutines.delay(160L)
       viewModel.runBatchOcr(context)
+    }
+  }
+
+  LaunchedEffect(triggerSaveImgs) {
+    val fmt = triggerSaveImgs
+    if (fmt != null) {
+      CaptureRepository.consumeSaveImagesTrigger()
+      viewModel.saveQueueAsImages(context, fmt)
     }
   }
 
@@ -232,6 +247,14 @@ fun MainScreen(
     }
   }
 
+  val saveTextPdfLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.CreateDocument("application/pdf")
+  ) { uri ->
+    if (uri != null) {
+      viewModel.saveEditedTextAsPdfToUri(context, uri)
+    }
+  }
+
   val projectionLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.StartActivityForResult()
   ) { result ->
@@ -246,6 +269,8 @@ fun MainScreen(
         putExtra(FloatingCaptureService.EXTRA_INTERVAL_MS, uiState.autoIntervalMs)
         putExtra(FloatingCaptureService.EXTRA_MAX_PAGES, uiState.maxAutoPages)
         putExtra(FloatingCaptureService.EXTRA_OPEN_AREA_PICKER, openArea)
+        putExtra(FloatingCaptureService.EXTRA_IMAGES_ONLY, uiState.captureGoal == CaptureGoal.IMAGES_ONLY)
+        putExtra(FloatingCaptureService.EXTRA_IMAGE_FORMAT, uiState.imageSaveFormat.name)
       }
       ContextCompat.startForegroundService(context, svcIntent)
     }
@@ -308,14 +333,28 @@ fun MainScreen(
         actions = {
           TextButton(onClick = { viewModel.markWhatsNewSeen(); activeDialog = InfoDialogType.WHATS_NEW }) {
             Text(
-              if (uiState.showWhatsNewBadge) "What's New!" else "What's New",
+              if (uiState.showWhatsNewBadge) "Release Notes *" else "Release Notes",
               color = if (uiState.showWhatsNewBadge) Color(0xFF34D399) else Color(0xFF93C5FD),
               fontWeight = FontWeight.SemiBold,
-              fontSize = 12.5.sp
+              fontSize = 12.sp
             )
           }
           TextButton(onClick = { activeSettingsTab = SettingsTab.GENERAL; showSettingsSubPage = true }) {
-            Text("⚙ Settings", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+              Canvas(modifier = Modifier.size(14.dp)) {
+                val c = Offset(size.width / 2f, size.height / 2f)
+                drawCircle(color = Color.White, radius = size.minDimension * 0.28f, center = c, style = Stroke(width = 3f))
+                val rOut = size.minDimension * 0.48f
+                val rIn = size.minDimension * 0.34f
+                for (deg in 0 until 360 step 45) {
+                  val rad = Math.toRadians(deg.toDouble())
+                  val p1 = Offset(c.x + (kotlin.math.cos(rad) * rIn).toFloat(), c.y + (kotlin.math.sin(rad) * rIn).toFloat())
+                  val p2 = Offset(c.x + (kotlin.math.cos(rad) * rOut).toFloat(), c.y + (kotlin.math.sin(rad) * rOut).toFloat())
+                  drawLine(color = Color.White, start = p1, end = p2, strokeWidth = 2.6f, cap = StrokeCap.Round)
+                }
+              }
+              Text("Settings", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+            }
           }
         }
       )
@@ -342,7 +381,7 @@ fun MainScreen(
             verticalAlignment = Alignment.CenterVertically
           ) {
             Text(
-              "✨ Update ${newRel.version} available!",
+              "Update ${newRel.version} available",
               color = badgeFg,
               fontWeight = FontWeight.SemiBold,
               fontSize = 12.5.sp,
@@ -379,13 +418,13 @@ fun MainScreen(
       val glowStroke = BorderStroke(2.2.dp, Color(0xFF38BDF8))
       if (nextStep != null) {
         val nextStepText = when (nextStep) {
-          GuidedNextStep.IDLE -> "Step 1 → Pick Images / PDF, or Select Area + Start Floating Bubble"
-          GuidedNextStep.START_CAPTURE_BUBBLE -> "Area ready! Next → Tap 'Start Floating Capture Bubble'"
-          GuidedNextStep.SETUP_VISION_KEY -> "Next → Tap 'Setup Key' or switch to Standard Offline Print"
-          GuidedNextStep.RUN_OCR_QUEUE -> "Next → Ready (${uiState.pages.size} queued)! Tap 'OCR Queue & Copy'"
-          GuidedNextStep.EXPORT_TABLE -> "Table ready! Next → Tap 'Copy Excel' or 'Save .csv'"
-          GuidedNextStep.EXPORT_MARKDOWN -> "Markdown ready! Next → Tap 'Save .md' or 'Copy All' for Notion/Obsidian"
-          GuidedNextStep.EXPORT_TEXT -> "Done! Next → Paste anywhere, or tap 'Copy All' / 'Save .txt'"
+          GuidedNextStep.IDLE -> "Step 1: Pick Images / PDF, or Select Area + Start Floating Capture"
+          GuidedNextStep.START_CAPTURE_BUBBLE -> "Area calibrated. Next: Tap 'Start Floating Capture'"
+          GuidedNextStep.SETUP_VISION_KEY -> "Next: Tap 'AI Keys' or switch to Smart Auto / Local Hardware"
+          GuidedNextStep.RUN_OCR_QUEUE -> "Ready (${uiState.pages.size} queued): Tap 'OCR Queue & Copy' or 'Save ${uiState.imageSaveFormat.label}s'"
+          GuidedNextStep.EXPORT_TABLE -> "Table ready. Next: Tap 'Copy Excel' or 'Save .csv'"
+          GuidedNextStep.EXPORT_MARKDOWN -> "Markdown ready. Next: Tap 'Save .md' or 'Save Text PDF'"
+          GuidedNextStep.EXPORT_TEXT -> "Done. Edit text below, then 'Copy All' or 'Save Text PDF'"
         }
 
         Surface(
@@ -477,6 +516,29 @@ fun MainScreen(
             Text("Auto-stop / skip when page stops changing", fontSize = 12.5.sp, color = textPrimary)
           }
 
+          Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Text("Action:", fontSize = 12.sp, color = textMuted, fontWeight = FontWeight.SemiBold)
+            CaptureGoal.entries.forEach { goal ->
+              FilterChip(
+                selected = uiState.captureGoal == goal,
+                onClick = { viewModel.setCaptureGoal(goal) },
+                label = { Text(goal.label, fontSize = 11.5.sp) }
+              )
+            }
+            Text("Save as:", fontSize = 12.sp, color = textMuted, fontWeight = FontWeight.SemiBold)
+            ImageSaveFormat.entries.forEach { fmt ->
+              FilterChip(
+                selected = uiState.imageSaveFormat == fmt,
+                onClick = { viewModel.setImageSaveFormat(fmt) },
+                label = { Text(fmt.label, fontSize = 11.5.sp) }
+              )
+            }
+          }
+
           Button(
             onClick = { startFloatingCaptureFlow(openAreaPicker = false) },
             colors = ButtonDefaults.buttonColors(
@@ -486,7 +548,11 @@ fun MainScreen(
             shape = RoundedCornerShape(999.dp),
             modifier = Modifier.fillMaxWidth()
           ) {
-            Text("Start Floating Capture Bubble", color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(
+              if (uiState.captureGoal == CaptureGoal.IMAGES_ONLY) "Start Floating Capture (${uiState.imageSaveFormat.label})" else "Start Floating Capture Bubble",
+              color = Color.White,
+              fontWeight = FontWeight.SemiBold
+            )
           }
         }
       }
@@ -641,16 +707,22 @@ fun MainScreen(
               }
             }
 
-            if (uiState.ocrMode == OcrEngineMode.AI_VISION) {
+            if (uiState.ocrMode != OcrEngineMode.STANDARD_PRINT) {
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
               ) {
-                val configured = uiState.visionProvider == VisionProvider.CUSTOM || uiState.visionApiKey.isNotBlank()
+                val keysCount = remember(uiState.visionApiKey) { VisionOcrEngine.splitApiKeys(uiState.visionApiKey).size }
+                val configured = uiState.visionProvider == VisionProvider.CUSTOM || keysCount > 0
                 Text(
-                  if (configured) "✓ ${uiState.visionProvider.label} Ready"
-                  else "API key needed — tap 'Setup Key' or switch to Offline Print",
+                  when {
+                    uiState.visionProvider == VisionProvider.CUSTOM -> "Ollama / Custom endpoint ready"
+                    keysCount > 1 -> "$keysCount Gemini API keys configured (auto-failover)"
+                    keysCount == 1 -> "1 Gemini API key ready"
+                    uiState.ocrMode == OcrEngineMode.SMART_AUTO -> "Optional: add Gemini key(s) for handwriting / math"
+                    else -> "API key needed — tap 'AI Keys' or use Smart Auto"
+                  },
                   fontSize = 11.5.sp,
                   color = if (configured) Color(0xFF16A34A) else Color(0xFFD97706),
                   fontWeight = FontWeight.Medium,
@@ -662,7 +734,7 @@ fun MainScreen(
                   shape = RoundedCornerShape(999.dp),
                   contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                 ) {
-                  Text("Setup Key", fontSize = 11.5.sp, color = textPrimary)
+                  Text(if (keysCount > 0) "AI Keys ($keysCount)" else "Add AI Keys", fontSize = 11.5.sp, color = textPrimary)
                 }
               }
             }
@@ -796,13 +868,22 @@ fun MainScreen(
           if (uiState.pages.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
               OutlinedButton(
-                onClick = { viewModel.saveQueueAsPngs(context) },
+                onClick = { viewModel.saveQueueAsImages(context, ImageSaveFormat.PNG) },
                 enabled = !uiState.isProcessing,
                 modifier = Modifier.weight(1f),
                 border = BorderStroke(1.dp, borderColor),
                 shape = RoundedCornerShape(999.dp)
               ) {
-                Text("Save PNGs", color = textPrimary, fontSize = 12.5.sp)
+                Text("Save PNGs", color = textPrimary, fontSize = 12.sp)
+              }
+              OutlinedButton(
+                onClick = { viewModel.saveQueueAsImages(context, ImageSaveFormat.JPG) },
+                enabled = !uiState.isProcessing,
+                modifier = Modifier.weight(1f),
+                border = BorderStroke(1.dp, borderColor),
+                shape = RoundedCornerShape(999.dp)
+              ) {
+                Text("Save JPGs", color = textPrimary, fontSize = 12.sp)
               }
               OutlinedButton(
                 onClick = { savePdfLauncher.launch("mlpocr-captures.pdf") },
@@ -811,7 +892,7 @@ fun MainScreen(
                 border = BorderStroke(1.dp, borderColor),
                 shape = RoundedCornerShape(999.dp)
               ) {
-                Text("Save PDF", color = textPrimary, fontSize = 12.5.sp)
+                Text("Images PDF", color = textPrimary, fontSize = 12.sp)
               }
             }
           }
@@ -862,11 +943,22 @@ fun MainScreen(
           ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               Text(
-                "Extracted Text (Auto-Copied)",
+                "Live Text Editor",
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.5.sp,
                 color = textHeading
               )
+              if (uiState.streamingStatus.isNotBlank()) {
+                Surface(color = Color(0xFF0F766E), shape = RoundedCornerShape(999.dp)) {
+                  Text(
+                    uiState.streamingStatus,
+                    color = Color.White,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                  )
+                }
+              }
               if (compareSource.isNotEmpty()) {
                 OutlinedButton(
                   onClick = { showComparePhoto = !showComparePhoto },
@@ -1010,6 +1102,16 @@ fun MainScreen(
                   Text("Copy All", color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
                 OutlinedButton(
+                  onClick = { saveTextPdfLauncher.launch("mlpocr-edited-text.pdf") },
+                  modifier = Modifier.weight(1f),
+                  border = BorderStroke(1.dp, borderColor),
+                  shape = RoundedCornerShape(999.dp)
+                ) {
+                  Text("Save Text PDF", color = textPrimary, fontSize = 12.sp)
+                }
+              }
+              Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
                   onClick = { saveTxtLauncher.launch("extracted-pages.txt") },
                   modifier = Modifier.weight(1f),
                   border = BorderStroke(1.dp, borderColor),
@@ -1017,8 +1119,6 @@ fun MainScreen(
                 ) {
                   Text("Save .txt", color = textPrimary)
                 }
-              }
-              Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(
                   onClick = { viewModel.copyExcelTsvToClipboard(context) },
                   modifier = Modifier.weight(1f),
@@ -1155,7 +1255,11 @@ fun MainScreen(
           "run_ocr" -> viewModel.runBatchOcr(context)
           "cycle_format" -> viewModel.cycleOutputFormat()
           "toggle_engine" -> viewModel.setOcrMode(
-            if (uiState.ocrMode == OcrEngineMode.STANDARD_PRINT) OcrEngineMode.AI_VISION else OcrEngineMode.STANDARD_PRINT
+            when (uiState.ocrMode) {
+              OcrEngineMode.SMART_AUTO -> OcrEngineMode.STANDARD_PRINT
+              OcrEngineMode.STANDARD_PRINT -> OcrEngineMode.AI_VISION
+              OcrEngineMode.AI_VISION -> OcrEngineMode.SMART_AUTO
+            }
           )
           "save_pdf" -> if (uiState.pages.isNotEmpty()) savePdfLauncher.launch("mlpocr-captures.pdf") else viewModel.showAlert("Queue Empty", "Add images or screenshots first to export PDF.")
           "save_png" -> if (uiState.pages.isNotEmpty()) viewModel.saveQueueAsPngs(context) else viewModel.showAlert("Queue Empty", "Add images or screenshots first to save PNGs.")
@@ -1175,14 +1279,15 @@ fun MainScreen(
     var keyInput by remember(uiState.showVisionDialog) { mutableStateOf(uiState.visionApiKey) }
     var epInput by remember(uiState.showVisionDialog) { mutableStateOf(uiState.visionEndpoint) }
     var modelInput by remember(uiState.showVisionDialog) { mutableStateOf(uiState.visionModel) }
+    val keyCountNow = remember(keyInput) { VisionOcrEngine.splitApiKeys(keyInput).size }
     AlertDialog(
       onDismissRequest = viewModel::dismissVisionDialog,
       containerColor = cardColor,
-      title = { Text("Pro AI Vision Setup", fontWeight = FontWeight.Bold, color = textHeading) },
+      title = { Text("Multi-Key AI Vision Setup", fontWeight = FontWeight.Bold, color = textHeading) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
-            "Best for tough cursive handwriting. Get a 100% free Gemini key at aistudio.google.com or use local Ollama.",
+            "Add 1 or more free Gemini API keys (1 per line). If one key reaches its limit mid-batch, MLPocr automatically switches to the next key.",
             fontSize = 12.sp,
             color = textMuted
           )
@@ -1191,15 +1296,16 @@ fun MainScreen(
               FilterChip(
                 selected = selProvider == vp,
                 onClick = { selProvider = vp },
-                label = { Text(if (vp == VisionProvider.GEMINI) "Gemini (Free Key)" else "Ollama / Custom", fontSize = 11.sp) }
+                label = { Text(if (vp == VisionProvider.GEMINI) "Gemini (Multi-Key)" else "Ollama / Custom", fontSize = 11.sp) }
               )
             }
           }
           OutlinedTextField(
             value = keyInput,
             onValueChange = { keyInput = it },
-            label = { Text("API Key (optional for Ollama)", fontSize = 12.sp) },
-            singleLine = true,
+            label = { Text("API Keys — $keyCountNow configured (1 per line)", fontSize = 12.sp) },
+            minLines = 3,
+            maxLines = 6,
             modifier = Modifier.fillMaxWidth()
           )
           if (selProvider == VisionProvider.CUSTOM) {
@@ -1339,10 +1445,10 @@ private fun InfoModalDialog(type: InfoDialogType, isDark: Boolean, onDismiss: ()
     """.trimIndent()
 
     InfoDialogType.WHATS_NEW -> "What's New in v${BuildConfig.VERSION_NAME}" to """
-      • Native Searchable PDF Export: 'Save PDF' now embeds an invisible Ctrl+F selectable text layer from ML Kit behind every captured page!
-      • Built-in QR & Barcode Scanner: Auto-detect QR codes, EAN-13, UPC-A, and Code 128 barcodes from screens or photos offline (toggle under Options).
-      • Compare Photo Verify: Tap 'Compare Photo' above Extracted Text to verify equations & fix typos inline against captured images.
-      • Offline Hindi / Devanagari Pack + Auto Trim Borders: Enable ML Kit Devanagari recognition or smart notebook margin crop in Options.
+      • Smart Auto (Hardware First): Runs fast on-device ML Kit first (0 API quota on printed text) and automatically routes only handwriting, math, or translations to AI Vision!
+      • Multi-Key AI Failover: Save multiple Gemini keys (1 per line) so large PDF batches switch keys seamlessly if one hits a rate limit.
+      • Live Page-by-Page Streaming + Save Text PDF: Read pages immediately as they finish, edit text inline, and export directly to A4 PDF via 'Save Text PDF'.
+      • Direct JPG/PNG Capture Mode: Save clean JPG or PNG screenshots from the Floating Capture Pill or Queue without running OCR.
     """.trimIndent()
 
     InfoDialogType.GUIDE -> "How to Use (All Features)" to """
@@ -1374,7 +1480,7 @@ private fun InfoModalDialog(type: InfoDialogType, isDark: Boolean, onDismiss: ()
       Troubleshooting:
       • Floating bubble not appearing? Enable 'Display over other apps' in Android Settings for this app.
       • Area cropping wrong section? Tap 'Area' on the floating bubble and re-drag, or tap 'Full Screen'.
-      • Updates & Shortcuts: Open ⚙ Settings -> Application to check for updates or Settings -> Shortcuts to launch actions fast.
+      • Updates & Shortcuts: Open Settings -> Application to check for updates or Settings -> Shortcuts to launch actions fast.
     """.trimIndent()
 
     InfoDialogType.PRIVACY -> "Privacy Policy & Legal Disclaimer" to """
@@ -1527,17 +1633,14 @@ private fun SettingsSubPageDialog(
             SettingsTab.GENERAL -> {
               SettingsSectionCard("OCR Engine & Default Format", subBg, borderColor, textHeading) {
                 Text("OCR Engine", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                  FilterChip(
-                    selected = uiState.ocrMode == OcrEngineMode.STANDARD_PRINT,
-                    onClick = { onSelectEngine(OcrEngineMode.STANDARD_PRINT) },
-                    label = { Text("Offline Print", fontSize = 12.sp) }
-                  )
-                  FilterChip(
-                    selected = uiState.ocrMode == OcrEngineMode.AI_VISION,
-                    onClick = { onSelectEngine(OcrEngineMode.AI_VISION) },
-                    label = { Text("AI Vision", fontSize = 12.sp) }
-                  )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                  OcrEngineMode.entries.forEach { mode ->
+                    FilterChip(
+                      selected = uiState.ocrMode == mode,
+                      onClick = { onSelectEngine(mode) },
+                      label = { Text(mode.label, fontSize = 11.5.sp) }
+                    )
+                  }
                 }
                 OutlinedButton(
                   onClick = onOpenVisionSetup,

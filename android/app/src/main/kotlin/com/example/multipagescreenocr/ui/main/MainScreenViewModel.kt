@@ -19,6 +19,7 @@ import kotlin.math.sin
 import com.example.multipagescreenocr.BuildConfig
 import com.example.multipagescreenocr.data.CaptureRepository
 import com.example.multipagescreenocr.ocr.CapturedPage
+import com.example.multipagescreenocr.ocr.ImageSaveFormat
 import com.example.multipagescreenocr.ocr.NormalizedRegion
 import com.example.multipagescreenocr.ocr.MathFormat
 import com.example.multipagescreenocr.ocr.OfflineScriptMode
@@ -46,8 +47,14 @@ enum class AppThemeMode(val label: String) {
 }
 
 enum class OcrEngineMode(val label: String) {
-  STANDARD_PRINT("Standard (Offline Print)"),
-  AI_VISION("AI Vision (Gemini/Ollama)")
+  SMART_AUTO("Smart Auto (Hardware First)"),
+  STANDARD_PRINT("Local Hardware Only"),
+  AI_VISION("AI Vision Always")
+}
+
+enum class CaptureGoal(val label: String) {
+  OCR("Extract Text (OCR)"),
+  IMAGES_ONLY("Save Images Only")
 }
 
 enum class FriendlyAlertAction {
@@ -79,6 +86,7 @@ data class OcrUiState(
   val isProcessing: Boolean = false,
   val progressText: String = "",
   val statusText: String = "Ready. Start Floating Capture over any app, or pick Images / PDF.",
+  val streamingStatus: String = "",
   val outputText: String = "",
   val upscale2x: Boolean = true,
   val boostInk: Boolean = false,
@@ -91,10 +99,12 @@ data class OcrUiState(
   val tableMode: Boolean = false,
   val markdownMode: Boolean = false,
   val savePngs: Boolean = false,
+  val captureGoal: CaptureGoal = CaptureGoal.OCR,
+  val imageSaveFormat: ImageSaveFormat = ImageSaveFormat.PNG,
   val autoIntervalMs: Long = 2000L,
   val maxAutoPages: Int = 15,
   val themeMode: AppThemeMode = AppThemeMode.AUTO,
-  val ocrMode: OcrEngineMode = OcrEngineMode.STANDARD_PRINT,
+  val ocrMode: OcrEngineMode = OcrEngineMode.SMART_AUTO,
   val visionProvider: VisionProvider = VisionProvider.GEMINI,
   val visionApiKey: String = "",
   val visionEndpoint: String = "http://127.0.0.1:11434/v1/chat/completions",
@@ -158,7 +168,10 @@ private data class ExtraSettingsPrefs(
   val translateTo: String,
   val scanQrBarcodes: Boolean,
   val offlineDevanagari: Boolean,
-  val autoBorderCrop: Boolean
+  val autoBorderCrop: Boolean,
+  val captureGoal: CaptureGoal,
+  val imageSaveFormat: ImageSaveFormat,
+  val streamingStatus: String
 )
 
 class MainScreenViewModel(application: Application) : AndroidViewModel(application) {
@@ -166,15 +179,18 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private val prefs = application.getSharedPreferences("ocr_prefs", Context.MODE_PRIVATE)
 
   private val savedKeyInit = prefs.getString("vision_key", "") ?: ""
-  private val rawSavedMode = prefs.getString("ocr_mode", "STANDARD_PRINT") ?: "STANDARD_PRINT"
+  private val rawSavedMode = prefs.getString("ocr_mode", "SMART_AUTO") ?: "SMART_AUTO"
   private val initialOcrMode = when (rawSavedMode) {
+    "SMART_AUTO" -> OcrEngineMode.SMART_AUTO
     "AI_VISION" -> OcrEngineMode.AI_VISION
-    "PRO_HANDWRITING" -> if (savedKeyInit.isNotBlank()) OcrEngineMode.AI_VISION else OcrEngineMode.STANDARD_PRINT
-    else -> OcrEngineMode.STANDARD_PRINT
+    "PRO_HANDWRITING" -> if (savedKeyInit.isNotBlank()) OcrEngineMode.AI_VISION else OcrEngineMode.SMART_AUTO
+    "STANDARD_PRINT" -> OcrEngineMode.STANDARD_PRINT
+    else -> OcrEngineMode.SMART_AUTO
   }
 
   private val _isProcessing = MutableStateFlow(false)
   private val _progressText = MutableStateFlow("")
+  private val _streamingStatus = MutableStateFlow("")
   private val _statusText = MutableStateFlow("Ready. Start Floating Capture over any app, or pick Images / PDF.")
   private val _outputText = MutableStateFlow("")
   private val _upscale2x = MutableStateFlow(true)
@@ -224,6 +240,12 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private val _scanQrBarcodes = MutableStateFlow(prefs.getBoolean("scan_qr", true))
   private val _offlineDevanagari = MutableStateFlow(prefs.getBoolean("offline_devanagari", false))
   private val _autoBorderCrop = MutableStateFlow(prefs.getBoolean("auto_border_crop", false))
+  private val _captureGoal = MutableStateFlow(
+    runCatching { CaptureGoal.valueOf(prefs.getString("capture_goal", "OCR") ?: "OCR") }.getOrDefault(CaptureGoal.OCR)
+  )
+  private val _imageSaveFormat = MutableStateFlow(
+    runCatching { ImageSaveFormat.valueOf(prefs.getString("image_save_format", "PNG") ?: "PNG") }.getOrDefault(ImageSaveFormat.PNG)
+  )
   private val _lastExtractedPages = MutableStateFlow<List<CapturedPage>>(emptyList())
   private var idleReleaseJob: Job? = null
 
@@ -305,7 +327,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   }
 
   private val extraSettingsFlow = combine<Any, ExtraSettingsPrefs>(
-    listOf(_editorFontSp, _showGuidedHighlights, _keepScreenAwake, _workNotifyEnabled, _workSoundEnabled, _workSoundVolume, _translateTo, _scanQrBarcodes, _offlineDevanagari, _autoBorderCrop)
+    listOf(_editorFontSp, _showGuidedHighlights, _keepScreenAwake, _workNotifyEnabled, _workSoundEnabled, _workSoundVolume, _translateTo, _scanQrBarcodes, _offlineDevanagari, _autoBorderCrop, _captureGoal, _imageSaveFormat, _streamingStatus)
   ) { arr ->
     ExtraSettingsPrefs(
       editorFontSp = arr[0] as Float,
@@ -317,7 +339,10 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       translateTo = arr[6] as String,
       scanQrBarcodes = arr[7] as Boolean,
       offlineDevanagari = arr[8] as Boolean,
-      autoBorderCrop = arr[9] as Boolean
+      autoBorderCrop = arr[9] as Boolean,
+      captureGoal = arr[10] as CaptureGoal,
+      imageSaveFormat = arr[11] as ImageSaveFormat,
+      streamingStatus = arr[12] as String
     )
   }
 
@@ -359,6 +384,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       isProcessing = isProc,
       progressText = prog,
       statusText = status,
+      streamingStatus = ext.streamingStatus,
       outputText = out,
       upscale2x = flags.upscale2x,
       boostInk = flags.boostInk,
@@ -371,6 +397,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       tableMode = flags.tableMode,
       markdownMode = flags.markdownMode,
       savePngs = flags.savePngs,
+      captureGoal = ext.captureGoal,
+      imageSaveFormat = ext.imageSaveFormat,
       autoIntervalMs = cap[0] as Long,
       maxAutoPages = cap[1] as Int,
       themeMode = cap[2] as AppThemeMode,
@@ -426,7 +454,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         prefs.edit().putBoolean("markdown_mode", false).apply()
       }
       if (_ocrMode.value == OcrEngineMode.STANDARD_PRINT) {
-        setOcrMode(OcrEngineMode.AI_VISION)
+        setOcrMode(OcrEngineMode.SMART_AUTO)
       }
     }
   }
@@ -443,7 +471,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         prefs.edit().putBoolean("markdown_mode", false).apply()
       }
       if (_ocrMode.value == OcrEngineMode.STANDARD_PRINT) {
-        setOcrMode(OcrEngineMode.AI_VISION)
+        setOcrMode(OcrEngineMode.SMART_AUTO)
       }
     }
   }
@@ -460,7 +488,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         prefs.edit().putBoolean("table_mode", false).apply()
       }
       if (_ocrMode.value == OcrEngineMode.STANDARD_PRINT) {
-        setOcrMode(OcrEngineMode.AI_VISION)
+        setOcrMode(OcrEngineMode.SMART_AUTO)
       }
     }
   }
@@ -479,36 +507,59 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
   fun openVisionDialog() { _showVisionDialog.value = true }
   fun dismissVisionDialog() { _showVisionDialog.value = false }
+  fun setCaptureGoal(goal: CaptureGoal) {
+    _captureGoal.value = goal
+    prefs.edit().putString("capture_goal", goal.name).apply()
+    _statusText.value = if (goal == CaptureGoal.IMAGES_ONLY) {
+      "Images-Only mode active: Captures save as ${_imageSaveFormat.value.label} without running OCR."
+    } else {
+      "Extract Text mode active: Captures stream straight into OCR."
+    }
+  }
+
+  fun setImageSaveFormat(format: ImageSaveFormat) {
+    _imageSaveFormat.value = format
+    prefs.edit().putString("image_save_format", format.name).apply()
+  }
+
   fun saveVisionConfig(provider: VisionProvider, apiKey: String, endpoint: String, model: String) {
+    val normalizedKeys = VisionOcrEngine.splitApiKeys(apiKey).joinToString("\n")
     _visionProvider.value = provider
-    _visionApiKey.value = apiKey.trim()
+    _visionApiKey.value = normalizedKeys
     _visionEndpoint.value = endpoint.trim()
     _visionModel.value = model.trim()
-    _ocrMode.value = OcrEngineMode.AI_VISION
+    if (_ocrMode.value == OcrEngineMode.STANDARD_PRINT) {
+      _ocrMode.value = OcrEngineMode.SMART_AUTO
+      prefs.edit().putString("ocr_mode", OcrEngineMode.SMART_AUTO.name).apply()
+    }
     _showVisionDialog.value = false
     prefs.edit()
       .putString("vision_provider", provider.name)
-      .putString("vision_key", apiKey.trim())
+      .putString("vision_key", normalizedKeys)
       .putString("vision_endpoint", endpoint.trim())
       .putString("vision_model", model.trim())
-      .putString("ocr_mode", OcrEngineMode.AI_VISION.name)
       .apply()
-    _statusText.value = "AI Vision (${provider.label}) active!"
+    val kCount = VisionOcrEngine.splitApiKeys(normalizedKeys).size
+    _statusText.value = "AI Vision saved ($kCount key(s), auto-failover ready)!"
   }
 
   fun setOcrMode(mode: OcrEngineMode) {
     _ocrMode.value = mode
     prefs.edit().putString("ocr_mode", mode.name).apply()
     when (mode) {
+      OcrEngineMode.SMART_AUTO -> {
+        _statusText.value = "Smart Auto active: executes Local Hardware ML Kit first, calling AI only when needed."
+      }
       OcrEngineMode.AI_VISION -> {
-        if (_visionProvider.value == VisionProvider.GEMINI && _visionApiKey.value.isBlank()) {
-          _statusText.value = "AI Vision selected. Tap 'Setup Key' to add your free Gemini API key or Ollama URL."
+        val kCount = VisionOcrEngine.splitApiKeys(_visionApiKey.value).size
+        if (_visionProvider.value == VisionProvider.GEMINI && kCount == 0) {
+          _statusText.value = "AI Vision selected. Tap 'AI Keys' to add your Gemini key(s) or Ollama URL."
         } else {
-          _statusText.value = "AI Vision (${_visionProvider.value.label}) active — best for handwriting!"
+          _statusText.value = "AI Vision Always active ($kCount key(s) with failover)."
         }
       }
       OcrEngineMode.STANDARD_PRINT -> {
-        _statusText.value = "Standard (Offline Print) engine active."
+        _statusText.value = "Local Hardware Only active (100% offline, zero AI quota)."
       }
     }
   }
@@ -770,12 +821,32 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   }
 
   fun saveQueueAsPngs(context: Context) {
+    saveQueueAsImages(context, ImageSaveFormat.PNG)
+  }
+
+  fun saveQueueAsImages(context: Context, format: ImageSaveFormat = _imageSaveFormat.value) {
     val pages = CaptureRepository.pages.value
     if (pages.isEmpty()) return
     viewModelScope.launch {
-      _statusText.value = "Saving ${pages.size} PNG file(s)..."
-      val count = runCatching { OcrEngineCore.savePagesAsPngToGallery(context, pages) }.getOrDefault(0)
-      val msg = if (count > 0) "Saved $count PNG(s) to Pictures/MLPocr" else "Could not save PNG images."
+      _statusText.value = "Saving ${pages.size} ${format.label} file(s)..."
+      val count = runCatching { OcrEngineCore.savePagesAsImagesToGallery(context, pages, format) }.getOrDefault(0)
+      val msg = if (count > 0) "Saved $count ${format.label}(s) to Pictures/MLPocr" else "Could not save ${format.label} images."
+      _statusText.value = msg
+      runCatching { Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
+    }
+  }
+
+  fun saveEditedTextAsPdfToUri(context: Context, uri: Uri) {
+    val text = _outputText.value
+    if (text.isBlank()) return
+    viewModelScope.launch {
+      _statusText.value = "Creating A4 Text PDF..."
+      val ok = runCatching {
+        context.contentResolver.openOutputStream(uri)?.use { os ->
+          OcrEngineCore.saveEditedTextToPdf(text, os, "MLPocr Extracted Document")
+        } ?: false
+      }.getOrDefault(false)
+      val msg = if (ok) "Saved edited text directly as PDF!" else "Could not create Text PDF file."
       _statusText.value = msg
       runCatching { Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
     }
@@ -948,14 +1019,16 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     if (pages.isEmpty()) return
 
     val mode = _ocrMode.value
-    if (mode == OcrEngineMode.AI_VISION && _visionProvider.value == VisionProvider.GEMINI && _visionApiKey.value.isBlank()) {
+    val keyPool = VisionOcrEngine.splitApiKeys(_visionApiKey.value)
+    val hasAiConfigured = (_visionProvider.value == VisionProvider.CUSTOM) || keyPool.isNotEmpty()
+    if (mode == OcrEngineMode.AI_VISION && _visionProvider.value == VisionProvider.GEMINI && keyPool.isEmpty()) {
       _statusText.value = "API Key needed for AI Vision."
       _friendlyAlert.value = FriendlyAlertState(
         title = "API Key Needed for AI Vision",
-        message = "AI Vision needs a free Google Gemini API key (best for handwritten notes) or a Local Ollama server.\n\nNo key is saved yet. What would you like to do?",
-        primaryLabel = "Setup API Key",
+        message = "AI Vision needs at least 1 free Google Gemini API key (add multiple keys for auto-failover) or a Local Ollama server.\n\nNo key is saved yet. What would you like to do?",
+        primaryLabel = "Setup API Keys",
         primaryAction = FriendlyAlertAction.OPEN_VISION_SETUP,
-        secondaryLabel = "Use Offline Print",
+        secondaryLabel = "Use Local Hardware",
         secondaryAction = FriendlyAlertAction.SWITCH_TO_OFFLINE
       )
       return
@@ -977,62 +1050,153 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     _lastExtractedPages.value = snapCopies
 
     val scriptMode = if (_offlineDevanagari.value) OfflineScriptMode.DEVANAGARI else OfflineScriptMode.LATIN
+    val mathFormat = when {
+      _tableMode.value -> MathFormat.TABLE
+      _markdownMode.value -> MathFormat.MARKDOWN
+      _mathLatex.value -> MathFormat.LATEX
+      else -> MathFormat.UNICODE
+    }
+    val appendBase = if (_appendOutput.value && _outputText.value.isNotBlank()) _outputText.value.trimEnd() else ""
+    if (!_appendOutput.value) _outputText.value = ""
 
-    for (i in pages.indices) {
-      _progressText.value = "OCR ${i + 1}/${pages.size}"
-      val baseTxt = when (mode) {
-        OcrEngineMode.AI_VISION -> {
-          _statusText.value = "Running AI Vision on ${pages[i].label} (${i + 1}/${pages.size})..."
-          runCatching {
-            VisionOcrEngine.recognizeBitmapVision(
+    var localCount = 0
+    var aiCount = 0
+
+    try {
+      for (i in pages.indices) {
+        _progressText.value = "OCR ${i + 1}/${pages.size}"
+        val pageLabel = pages[i].label
+        var baseTxt = ""
+
+        when (mode) {
+          OcrEngineMode.AI_VISION -> {
+            _streamingStatus.value = "Streaming ${i + 1}/${pages.size} (AI Vision)"
+            _statusText.value = "AI Vision on $pageLabel (${i + 1}/${pages.size})..."
+            val visAttempt = runCatching {
+              VisionOcrEngine.recognizeBitmapVisionDetailed(
+                bitmap = pages[i].bitmap,
+                provider = _visionProvider.value,
+                apiKey = _visionApiKey.value,
+                customEndpoint = _visionEndpoint.value,
+                customModel = _visionModel.value,
+                mathFormat = mathFormat,
+                translateTo = _translateTo.value
+              )
+            }
+            if (visAttempt.isSuccess) {
+              val res = visAttempt.getOrThrow()
+              baseTxt = res.text
+              aiCount++
+              if (res.keyCount > 1) {
+                _streamingStatus.value = "Streaming ${i + 1}/${pages.size} (AI Key ${res.keyUsedIndex + 1}/${res.keyCount})"
+              }
+            } else {
+              lastOcrError = formatFriendlyError(visAttempt.exceptionOrNull()?.message)
+            }
+          }
+
+          OcrEngineMode.SMART_AUTO -> {
+            _streamingStatus.value = "Streaming ${i + 1}/${pages.size} (Hardware Fast)"
+            _statusText.value = "Local Hardware OCR on $pageLabel (${i + 1}/${pages.size})..."
+            val localAttempt = runCatching {
+              OcrEngineCore.recognizeBitmapOffline(
+                bitmap = pages[i].bitmap,
+                upscale2x = _upscale2x.value,
+                boostInk = _boostInk.value,
+                scriptMode = scriptMode,
+                autoCropBorders = _autoBorderCrop.value
+              )
+            }
+            val localText = localAttempt.getOrElse { "" }
+            val route = OcrEngineCore.shouldEscalateToAiVision(
+              localText = localText,
               bitmap = pages[i].bitmap,
-              provider = _visionProvider.value,
-              apiKey = _visionApiKey.value,
-              customEndpoint = _visionEndpoint.value,
-              customModel = _visionModel.value,
-              mathFormat = when {
-                _tableMode.value -> MathFormat.TABLE
-                _markdownMode.value -> MathFormat.MARKDOWN
-                _mathLatex.value -> MathFormat.LATEX
-                else -> MathFormat.UNICODE
-              },
-              translateTo = _translateTo.value
+              mathFormat = mathFormat,
+              translateTo = _translateTo.value,
+              hasAiVisionConfigured = hasAiConfigured
             )
-          }.getOrElse { err ->
-            lastOcrError = formatFriendlyError(err.message)
-            ""
+            if (route.escalate) {
+              _streamingStatus.value = "Streaming ${i + 1}/${pages.size} (Smart AI: ${route.reason})"
+              _statusText.value = "Escalating $pageLabel to AI Vision (${route.reason})..."
+              val visAttempt = runCatching {
+                VisionOcrEngine.recognizeBitmapVisionDetailed(
+                  bitmap = pages[i].bitmap,
+                  provider = _visionProvider.value,
+                  apiKey = _visionApiKey.value,
+                  customEndpoint = _visionEndpoint.value,
+                  customModel = _visionModel.value,
+                  mathFormat = mathFormat,
+                  translateTo = _translateTo.value
+                )
+              }
+              if (visAttempt.isSuccess) {
+                val res = visAttempt.getOrThrow()
+                baseTxt = res.text
+                aiCount++
+              } else {
+                baseTxt = localText
+                if (localText.isBlank()) lastOcrError = formatFriendlyError(visAttempt.exceptionOrNull()?.message)
+                localCount++
+              }
+            } else {
+              baseTxt = localText
+              localCount++
+              if (localAttempt.isFailure && localText.isBlank()) {
+                lastOcrError = formatFriendlyError(localAttempt.exceptionOrNull()?.message)
+              }
+            }
+          }
+
+          OcrEngineMode.STANDARD_PRINT -> {
+            _streamingStatus.value = "Streaming ${i + 1}/${pages.size} (Local Offline)"
+            _statusText.value = "Local Hardware OCR on $pageLabel (${i + 1}/${pages.size})..."
+            baseTxt = runCatching {
+              OcrEngineCore.recognizeBitmapOffline(
+                bitmap = pages[i].bitmap,
+                upscale2x = _upscale2x.value,
+                boostInk = _boostInk.value,
+                scriptMode = scriptMode,
+                autoCropBorders = _autoBorderCrop.value
+              )
+            }.getOrElse { err ->
+              lastOcrError = formatFriendlyError(err.message)
+              ""
+            }
+            localCount++
           }
         }
-        OcrEngineMode.STANDARD_PRINT -> {
-          _statusText.value = "Running offline print OCR on ${pages[i].label} (${i + 1}/${pages.size})..."
-          runCatching {
-            OcrEngineCore.recognizeBitmapOffline(
-              bitmap = pages[i].bitmap,
-              upscale2x = _upscale2x.value,
-              boostInk = _boostInk.value,
-              scriptMode = scriptMode,
-              autoCropBorders = _autoBorderCrop.value
-            )
-          }.getOrElse { err ->
-            lastOcrError = formatFriendlyError(err.message)
-            ""
-          }
+
+        val txtWithQr = if (_scanQrBarcodes.value) {
+          val qrHits = runCatching { OcrEngineCore.scanBarcodesOffline(pages[i].bitmap) }.getOrDefault(emptyList())
+          if (qrHits.isNotEmpty()) {
+            val qrBlock = "[QR / Barcode Detected]\n" + qrHits.joinToString("\n")
+            if (baseTxt.isBlank()) qrBlock else "${baseTxt.trimEnd()}\n\n$qrBlock"
+          } else baseTxt
+        } else {
+          baseTxt
+        }
+        rawTexts.add(txtWithQr)
+
+        // Live page-by-page streaming: immediately show completed pages in the editor
+        val liveChunk = OcrEngineCore.formatCombinedOutput(
+          labels = labels.take(rawTexts.size),
+          pageTexts = rawTexts,
+          includeHeaders = _includePageHeaders.value
+        )
+        _outputText.value = if (appendBase.isNotEmpty() && liveChunk.isNotEmpty()) {
+          "$appendBase\n\n$liveChunk"
+        } else if (appendBase.isNotEmpty()) {
+          appendBase
+        } else {
+          liveChunk
         }
       }
-      val txtWithQr = if (_scanQrBarcodes.value) {
-        val qrHits = runCatching { OcrEngineCore.scanBarcodesOffline(pages[i].bitmap) }.getOrDefault(emptyList())
-        if (qrHits.isNotEmpty()) {
-          val qrBlock = "[QR / Barcode Detected]\n" + qrHits.joinToString("\n")
-          if (baseTxt.isBlank()) qrBlock else "${baseTxt.trimEnd()}\n\n$qrBlock"
-        } else baseTxt
-      } else {
-        baseTxt
-      }
-      rawTexts.add(txtWithQr)
+    } finally {
+      _streamingStatus.value = ""
     }
     scheduleIdleEngineRelease()
 
-    val cleaned = if (_stripWatermarks.value) {
+    val cleaned = if (_stripWatermarks.value && rawTexts.size >= 3) {
       OcrEngineCore.removeRepeatedWatermarks(rawTexts, minPageOccurrences = 3)
     } else {
       rawTexts
@@ -1043,17 +1207,19 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       pageTexts = cleaned,
       includeHeaders = _includePageHeaders.value
     )
-    val finalOutput = if (_appendOutput.value && _outputText.value.isNotBlank()) {
-      "${_outputText.value.trimEnd()}\n\n$newCombined"
+    val finalOutput = if (appendBase.isNotEmpty() && newCombined.isNotEmpty()) {
+      "$appendBase\n\n$newCombined"
+    } else if (appendBase.isNotEmpty()) {
+      appendBase
     } else {
       newCombined
     }
     _outputText.value = finalOutput
 
     val mathDetected = mode == OcrEngineMode.STANDARD_PRINT && finalOutput.isNotBlank() && OcrEngineCore.looksLikeMathOrMatrix(newCombined)
-    var savedPngCount = 0
+    var savedImgCount = 0
     if (_savePngs.value && pages.isNotEmpty()) {
-      savedPngCount = runCatching { OcrEngineCore.savePagesAsPngToGallery(context, pages) }.getOrDefault(0)
+      savedImgCount = runCatching { OcrEngineCore.savePagesAsImagesToGallery(context, pages, _imageSaveFormat.value) }.getOrDefault(0)
     }
     if (_autoResetQueue.value && !mathDetected) {
       CaptureRepository.clearPages()
@@ -1066,12 +1232,13 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       if (_workSoundEnabled.value && _workSoundVolume.value > 0) {
         playCompletionChime(_workSoundVolume.value)
       }
-      val pngNote = if (savedPngCount > 0) " • Saved $savedPngCount PNGs" else ""
-      _statusText.value = "Done! Extracted ${pages.size} page(s) & copied to Clipboard$pngNote."
+      val routeInfo = if (mode == OcrEngineMode.SMART_AUTO) " [Local: $localCount, AI: $aiCount]" else ""
+      val imgNote = if (savedImgCount > 0) " • Saved $savedImgCount ${_imageSaveFormat.value.label}s" else ""
+      _statusText.value = "Done! Streamed ${pages.size} page(s) & copied$routeInfo$imgNote."
       if (mathDetected) {
         _friendlyAlert.value = FriendlyAlertState(
           title = "Math / Matrix Detected",
-          message = "Offline Print cannot preserve 2D matrices, fractions, or raised powers cleanly. Re-run this queue with AI Vision for exact Visual Unicode or LaTeX output?",
+          message = "Local Hardware OCR cannot preserve 2D matrices, fractions, or raised powers cleanly. Re-run this queue with AI Vision for exact Visual Unicode or LaTeX output?",
           primaryLabel = "Re-run AI Vision",
           primaryAction = FriendlyAlertAction.SWITCH_TO_VISION,
           secondaryLabel = "LaTeX Mode",
@@ -1085,16 +1252,16 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         _friendlyAlert.value = FriendlyAlertState(
           title = "Could Not Complete OCR",
           message = errMsg,
-          primaryLabel = if (mode == OcrEngineMode.AI_VISION) "Setup API Key" else "OK",
+          primaryLabel = if (mode == OcrEngineMode.AI_VISION) "Setup API Keys" else "OK",
           primaryAction = if (mode == OcrEngineMode.AI_VISION) FriendlyAlertAction.OPEN_VISION_SETUP else FriendlyAlertAction.DISMISS,
-          secondaryLabel = if (mode == OcrEngineMode.AI_VISION) "Use Offline Print" else null,
+          secondaryLabel = if (mode == OcrEngineMode.AI_VISION) "Use Local Hardware" else null,
           secondaryAction = if (mode == OcrEngineMode.AI_VISION) FriendlyAlertAction.SWITCH_TO_OFFLINE else null
         )
       } else {
         val noTextTip = if (mode == OcrEngineMode.AI_VISION) {
           "No readable text was found in the selected image(s)."
         } else {
-          "No text found with Offline Print.\n\nTip: For handwritten notes, switch OCR Engine to 'AI Vision (Gemini/Ollama)'."
+          "No text found locally.\n\nTip: For handwritten notes, add Gemini API key(s) and keep 'Smart Auto' selected."
         }
         _statusText.value = "No text detected."
         _friendlyAlert.value = FriendlyAlertState(title = "No Text Detected", message = noTextTip)

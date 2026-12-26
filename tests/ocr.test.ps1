@@ -3,9 +3,10 @@
 $rootDir = Split-Path -Parent $PSScriptRoot
 $multiPagePath = Join-Path $rootDir "MultiPageOCR.ps1"
 $ocrCorePath = Join-Path $rootDir "ocr-core.ps1"
+$ocrToolsPath = Join-Path $rootDir "ocr-tools.ps1"
 
 # 1. Syntax check both PowerShell scripts
-foreach ($file in @($multiPagePath, $ocrCorePath)) {
+foreach ($file in @($multiPagePath, $ocrCorePath, $ocrToolsPath)) {
     $errors = $null
     $null = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$errors)
     if ($errors.Count -gt 0) {
@@ -19,7 +20,7 @@ $scriptText = Get-Content -Raw -Path $multiPagePath
 if ($scriptText -match '(?s)\[xml\]\$xaml\s*=\s*@[''"]\r?\n(.*?)\r?\n[''"]@') {
     [xml]$parsedXaml = $Matches[1]
     $wpfWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $parsedXaml))
-    foreach ($ctrlName in @("BtnAutoCapture","BtnWhatsNew","BtnSettings","BtnHeaderUpdate","PanelSettingsOverlay","TabGeneral","TabAppearance","TabApplication","TabShortcuts","TabNotifications","CmbSetTheme","CmbSetFontSize","ChkSetGuided","ChkSetTopmost","BtnSetThemeAuto","ChkSetPreventSleep","ChkSetKeepTray","ChkSetAutoUpdate","BtnSetCheckUpd","BtnSetInstallNow","BtnSetCleanUpd","PanelShortcutRows","ChkSetWorkNotify","ChkSetWorkSound","SldSetVolume","BtnSetTestSound","BtnClearText","BtnLoadPdf","CmbOcrEngine","BtnSetupVision","PanelUpdateBanner","ChkBoostInk","ChkIncludeHeaders","ChkScanQr","BtnFloatingPill","BtnFmtNormal","BtnFmtMarkdown","BtnFmtTable","BtnFmtLatex","BtnToggleAdvOpts","PanelAdvOptions","PanelOutputActions","BtnToggleCompare","BtnCopyExcel","BtnSaveCsv","BtnSaveMd","LblNextStep","BtnSaveQueuePng","BtnSaveQueuePdf","PanelQueuePreview","PbOcrProgress")) {
+    foreach ($ctrlName in @("BtnAutoCapture","BtnPickWindow","CmbCaptureGoal","CmbImageFormat","BtnSaveImagesNow","BtnSaveQueueJpg","BtnSaveTextPdf","BadgeLiveStream","TxtHeaderPillLabel","BtnWhatsNew","BtnSettings","BtnHeaderUpdate","PanelSettingsOverlay","TabGeneral","TabAppearance","TabApplication","TabShortcuts","TabNotifications","CmbSetTheme","CmbSetFontSize","ChkSetGuided","ChkSetTopmost","BtnSetThemeAuto","ChkSetPreventSleep","ChkSetKeepTray","ChkSetAutoUpdate","BtnSetCheckUpd","BtnSetInstallNow","BtnSetCleanUpd","PanelShortcutRows","ChkSetWorkNotify","ChkSetWorkSound","SldSetVolume","BtnSetTestSound","BtnClearText","BtnLoadPdf","CmbOcrEngine","BtnSetupVision","PanelUpdateBanner","ChkBoostInk","ChkIncludeHeaders","ChkScanQr","BtnFloatingPill","BtnFmtNormal","BtnFmtMarkdown","BtnFmtTable","BtnFmtLatex","BtnToggleAdvOpts","PanelAdvOptions","PanelOutputActions","BtnToggleCompare","BtnCopyExcel","BtnSaveCsv","BtnSaveMd","LblNextStep","BtnSaveQueuePng","BtnSaveQueuePdf","PanelQueuePreview","PbOcrProgress")) {
         if (-not $wpfWin.FindName($ctrlName)) {
             $wpfWin.Close()
             throw "Missing expected WPF control: $ctrlName"
@@ -32,6 +33,7 @@ if ($scriptText -match '(?s)\[xml\]\$xaml\s*=\s*@[''"]\r?\n(.*?)\r?\n[''"]@') {
 
 # 1c. Load core OCR module before testing WPF helper dialogs
 . $ocrCorePath
+. $ocrToolsPath
 
 if ($scriptText -match '(?s)(function Show-FormattedDialog \{.*?\r?\n\})') {
     Invoke-Expression $Matches[1]
@@ -491,7 +493,7 @@ if ($guiText -match '(?s)(function Get-FloatingPillXaml \{.*?\r?\n\})') {
     Invoke-Expression $Matches[1]
     [xml]$pillXml = Get-FloatingPillXaml
     $pillWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $pillXml))
-    foreach ($pCtrl in @("PillDragGrip","LblPillArea","BtnPillArea","BtnPillSnap","BtnPillOcr","BtnPillMin","BtnPillOpen","BtnPillClose")) {
+    foreach ($pCtrl in @("PillDragGrip","LblPillArea","BtnPillArea","BtnPillSnap","BtnPillSaveImgs","BtnPillOcr","BtnPillMin","BtnPillOpen","BtnPillClose")) {
         if (-not $pillWin.FindName($pCtrl)) {
             $pillWin.Close()
             throw "Floating Capture Pill missing control: $pCtrl"
@@ -503,6 +505,50 @@ if ($guiText -match '(?s)(function Get-FloatingPillXaml \{.*?\r?\n\})') {
 }
 if ($guiText -notmatch 'MinWidth="660"' -or $guiText -notmatch '<WrapPanel x:Name="PanelOutputActions"' -or $guiText -notmatch 'MainWorkspaceScroll' -or $guiText -match 'MaxHeight="395"' -or $guiText -notmatch 'BtnHeaderPill' -or $guiText -notmatch 'BringIntoView') {
     throw "MultiPageOCR.ps1 responsive workspace / Floating Pill header / Options BringIntoView check failed."
+}
+
+# 27. Verify v1.10.4 Multi-Key Failover, Smart Hardware Routing, JPG/PNG Export & Text-to-PDF Writer
+. (Join-Path $rootDir "vision-ocr.ps1")
+$parsedKeys = @(Split-VisionApiKeys -RawKeys "keyA, keyB`nkeyC;keyA")
+if ($parsedKeys.Count -ne 3 -or $parsedKeys[0] -ne "keyA" -or $parsedKeys[2] -ne "keyC") {
+    throw "Split-VisionApiKeys failed to deduplicate/split keys: $($parsedKeys -join ',')"
+}
+if (-not (Test-IsVisionRetryableKeyError -Message "HTTP 429 RESOURCE_EXHAUSTED quota exceeded")) {
+    throw "Test-IsVisionRetryableKeyError failed to match 429 quota error."
+}
+$routeClean = Test-ShouldEscalateToAiVision -LocalText "The quick brown fox jumps over the lazy dog across three clean lines." -MathFormat "unicode" -TranslateTo "Off" -HasAiVisionConfigured $true
+if ($routeClean.Escalate) {
+    throw "Smart Auto escalated clean printed English unnecessarily."
+}
+$routeTranslate = Test-ShouldEscalateToAiVision -LocalText "Hello world" -MathFormat "unicode" -TranslateTo "Hindi" -HasAiVisionConfigured $true
+if (-not $routeTranslate.Escalate) {
+    throw "Smart Auto failed to escalate when translation was requested."
+}
+
+$tmpTestDir = Join-Path ([System.IO.Path]::GetTempPath()) ("mlpocr-v1104-" + [guid]::NewGuid().ToString("N"))
+try {
+    $sampleBmp = New-Object System.Drawing.Bitmap(120, 80)
+    $sg = [System.Drawing.Graphics]::FromImage($sampleBmp)
+    $sg.Clear([System.Drawing.Color]::White)
+    $sg.DrawString("Test Export", (New-Object System.Drawing.Font("Arial", 12)), [System.Drawing.Brushes]::Black, 10, 20)
+    $sg.Dispose()
+
+    $jpgPaths = @(Export-BitmapsToImages -Items @(@{ Label = "Sample Slide"; Bitmap = $sampleBmp }) -TargetDir $tmpTestDir -Format "jpg")
+    if ($jpgPaths.Count -ne 1 -or -not (Test-Path $jpgPaths[0]) -or -not $jpgPaths[0].EndsWith(".jpg")) {
+        throw "Export-BitmapsToImages JPG export failed."
+    }
+    $textPdfPath = Join-Path $tmpTestDir "edited-text.pdf"
+    Export-EditedTextToPdf -Text "===== Page 1 =====`nEdited user paragraph with clean wrapping.`n`nLine 2 after edit." -OutputPath $textPdfPath -Title "Test Doc"
+    if (-not (Test-Path $textPdfPath) -or (Get-Item $textPdfPath).Length -lt 250) {
+        throw "Export-EditedTextToPdf failed to write valid PDF."
+    }
+    $pdfHeaderBytes = [System.IO.File]::ReadAllBytes($textPdfPath)
+    if ([System.Text.Encoding]::ASCII.GetString($pdfHeaderBytes, 0, 5) -ne "%PDF-") {
+        throw "Exported text PDF lacks %PDF- header."
+    }
+    $sampleBmp.Dispose()
+} finally {
+    if (Test-Path $tmpTestDir) { Remove-Item $tmpTestDir -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 Set-PreventSleepState -Enabled $false

@@ -9,8 +9,10 @@ import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
+import android.text.TextPaint
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
@@ -53,6 +55,16 @@ enum class OfflineScriptMode {
   LATIN,
   DEVANAGARI
 }
+
+enum class ImageSaveFormat(val ext: String, val mimeType: String, val label: String) {
+  PNG("png", "image/png", "PNG"),
+  JPG("jpg", "image/jpeg", "JPG")
+}
+
+data class SmartRouteDecision(
+  val escalate: Boolean,
+  val reason: String
+)
 
 data class NormalizedRegion(
   val left: Float,
@@ -229,12 +241,79 @@ object OcrEngineCore {
 
   fun upscaleForOcr(bitmap: Bitmap, scale: Float = 2f, maxDim: Int = 3600): Bitmap {
     val maxCurr = max(bitmap.width, bitmap.height)
-    if (maxCurr <= 0 || maxCurr >= maxDim) return bitmap
-    val effectiveScale = min(scale, maxDim.toFloat() / maxCurr.toFloat())
+    if (maxCurr <= 0 || maxCurr >= 1700 || maxCurr >= maxDim) return bitmap
+    val targetScale = if (maxCurr >= 1150) min(scale, 1.5f) else scale
+    val effectiveScale = min(targetScale, maxDim.toFloat() / maxCurr.toFloat())
     if (effectiveScale <= 1.05f) return bitmap
     val newW = max(1, (bitmap.width * effectiveScale).toInt())
     val newH = max(1, (bitmap.height * effectiveScale).toInt())
     return Bitmap.createScaledBitmap(bitmap, newW, newH, true)
+  }
+
+  fun hasVisualInkFast(bitmap: Bitmap): Boolean {
+    if (bitmap.isRecycled) return false
+    val w = max(1, bitmap.width)
+    val h = max(1, bitmap.height)
+    val stepX = max(1, w / 18)
+    val stepY = max(1, h / 18)
+    var minLum = 255
+    var maxLum = 0
+    var y = stepY / 2
+    while (y < h) {
+      var x = stepX / 2
+      while (x < w) {
+        val p = bitmap.getPixel(x, y)
+        val lum = (299 * Color.red(p) + 587 * Color.green(p) + 114 * Color.blue(p)) / 1000
+        if (lum < minLum) minLum = lum
+        if (lum > maxLum) maxLum = lum
+        x += stepX
+      }
+      y += stepY
+    }
+    return (maxLum - minLum) >= 28
+  }
+
+  fun shouldEscalateToAiVision(
+    localText: String,
+    bitmap: Bitmap?,
+    mathFormat: MathFormat,
+    translateTo: String,
+    hasAiVisionConfigured: Boolean
+  ): SmartRouteDecision {
+    if (!hasAiVisionConfigured) return SmartRouteDecision(false, "Local hardware only")
+    if (translateTo.isNotBlank() && !translateTo.equals("Off", ignoreCase = true)) {
+      return SmartRouteDecision(true, "Translation requested ($translateTo)")
+    }
+    if (mathFormat == MathFormat.LATEX || mathFormat == MathFormat.TABLE) {
+      return SmartRouteDecision(true, "Structured ${mathFormat.name.lowercase()} output")
+    }
+    val trimmed = localText.trim()
+    if (trimmed.length < 12) {
+      val hasInk = if (bitmap != null) hasVisualInkFast(bitmap) else true
+      return if (hasInk) {
+        SmartRouteDecision(true, "Low local text density (likely handwriting/diagram)")
+      } else {
+        SmartRouteDecision(false, "Blank frame")
+      }
+    }
+    if (looksLikeMathOrMatrix(trimmed)) {
+      return SmartRouteDecision(true, "Math or matrix notation detected")
+    }
+    val tokens = trimmed.split(Regex("""\s+""")).filter { it.isNotEmpty() }
+    if (tokens.size >= 6) {
+      val singleCharCount = tokens.count { t ->
+        t.length == 1 && !t.all { it.isDigit() || it in "aAI.,;:?!" }
+      }
+      val garbledCount = tokens.count { t ->
+        t.any { ch ->
+          !ch.isLetterOrDigit() && ch !in ".,;:!?()-/+*=%@#$&_⎡⎢⎣⎤⎥⎦±√×÷²³₀₁₂₃'\""
+        }
+      }
+      if (singleCharCount.toFloat() / tokens.size > 0.42f || garbledCount.toFloat() / tokens.size > 0.25f) {
+        return SmartRouteDecision(true, "Handwritten or noisy layout detected")
+      }
+    }
+    return SmartRouteDecision(false, "Clean printed text (Hardware OCR)")
   }
 
   fun isDarkBackgroundLuminance(bitmap: Bitmap): Boolean {
@@ -525,6 +604,14 @@ object OcrEngineCore {
     }
 
   suspend fun savePagesAsPngToGallery(context: Context, pages: List<CapturedPage>): Int =
+    savePagesAsImagesToGallery(context, pages, ImageSaveFormat.PNG)
+
+  suspend fun savePagesAsImagesToGallery(
+    context: Context,
+    pages: List<CapturedPage>,
+    format: ImageSaveFormat = ImageSaveFormat.PNG,
+    jpegQuality: Int = 92
+  ): Int =
     withContext(Dispatchers.IO) {
       if (pages.isEmpty()) return@withContext 0
       val stamp = System.currentTimeMillis() / 1000L
@@ -532,20 +619,33 @@ object OcrEngineCore {
       pages.forEachIndexed { idx, page ->
         if (page.bitmap.isRecycled) return@forEachIndexed
         val safeBase = page.label.replace(Regex("""[^a-zA-Z0-9_-]"""), "_").trim('_').ifEmpty { "capture" }.take(36)
-        val fileName = "MLPocr_${stamp}_${String.format("%02d", idx + 1)}_$safeBase.png"
+        val fileName = "MLPocr_${stamp}_${String.format("%02d", idx + 1)}_$safeBase.${format.ext}"
+        val writeToStream: (OutputStream) -> Unit = { os ->
+          if (format == ImageSaveFormat.JPG) {
+            val flat = Bitmap.createBitmap(page.bitmap.width, page.bitmap.height, Bitmap.Config.ARGB_8888)
+            try {
+              val c = Canvas(flat)
+              c.drawColor(Color.WHITE)
+              c.drawBitmap(page.bitmap, 0f, 0f, null)
+              flat.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(50, 100), os)
+            } finally {
+              flat.recycle()
+            }
+          } else {
+            page.bitmap.compress(Bitmap.CompressFormat.PNG, 100, os)
+          }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
           val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
-            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.MIME_TYPE, format.mimeType)
             put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/MLPocr")
             put(MediaStore.Images.Media.IS_PENDING, 1)
           }
           val resolver = context.contentResolver
           val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@forEachIndexed
           try {
-            resolver.openOutputStream(uri)?.use { os ->
-              page.bitmap.compress(Bitmap.CompressFormat.PNG, 100, os)
-            }
+            resolver.openOutputStream(uri)?.use(writeToStream)
             values.clear()
             values.put(MediaStore.Images.Media.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
@@ -557,15 +657,106 @@ object OcrEngineCore {
           val baseDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: context.filesDir
           val outDir = File(baseDir, "MLPocr").apply { mkdirs() }
           runCatching {
-            FileOutputStream(File(outDir, fileName)).use { os ->
-              page.bitmap.compress(Bitmap.CompressFormat.PNG, 100, os)
-            }
+            FileOutputStream(File(outDir, fileName)).use(writeToStream)
             savedCount++
           }
         }
       }
       savedCount
     }
+
+  suspend fun saveEditedTextToPdf(
+    text: String,
+    outputStream: OutputStream,
+    title: String = "MLPocr Exported Text"
+  ): Boolean = withContext(Dispatchers.IO) {
+    if (text.isBlank()) return@withContext false
+    val pageW = 595
+    val pageH = 842
+    val marginX = 46f
+    val usableW = pageW - (marginX * 2f)
+    val topY = 76f
+    val bottomMargin = 48f
+    val lineH = 15.5f
+
+    val bodyPaint = TextPaint().apply {
+      color = Color.rgb(18, 24, 38)
+      textSize = 10.5f
+      isAntiAlias = true
+      typeface = Typeface.SANS_SERIF
+    }
+    val headingPaint = TextPaint(bodyPaint).apply {
+      textSize = 11.5f
+      typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+    }
+    val headerPaint = TextPaint().apply {
+      color = Color.rgb(96, 108, 128)
+      textSize = 8.5f
+      isAntiAlias = true
+      typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+    }
+    val rulePaint = Paint().apply {
+      color = Color.rgb(218, 226, 236)
+      strokeWidth = 0.8f
+    }
+
+    val wrapped = mutableListOf<Pair<String, Boolean>>()
+    val rawLines = text.replace("\r\n", "\n").replace('\r', '\n').split('\n')
+    for (raw in rawLines) {
+      val trimmedEnd = raw.trimEnd()
+      if (trimmedEnd.isBlank()) {
+        wrapped.add("" to false)
+        continue
+      }
+      var isHeading = (trimmedEnd.startsWith("=====") && trimmedEnd.endsWith("=====")) || trimmedEnd.startsWith("# ")
+      val activePaint = if (isHeading) headingPaint else bodyPaint
+      var rest = trimmedEnd
+      while (rest.isNotEmpty()) {
+        val count = activePaint.breakText(rest, true, usableW, null).coerceAtLeast(1)
+        if (count >= rest.length) {
+          wrapped.add(rest to isHeading)
+          break
+        }
+        val spaceSplit = rest.lastIndexOf(' ', count - 1)
+        val cut = if (spaceSplit > 12) spaceSplit else count
+        wrapped.add(rest.substring(0, cut).trimEnd() to isHeading)
+        rest = rest.substring(cut).trimStart()
+        isHeading = false
+      }
+    }
+
+    val linesPerPage = max(16, ((pageH - topY - bottomMargin) / lineH).toInt())
+    val totalPages = max(1, (wrapped.size + linesPerPage - 1) / linesPerPage)
+    val doc = PdfDocument()
+    try {
+      for (p in 0 until totalPages) {
+        val info = PdfDocument.PageInfo.Builder(pageW, pageH, p + 1).create()
+        val page = doc.startPage(info)
+        val canvas = page.canvas
+        canvas.drawColor(Color.WHITE)
+        canvas.drawText(title, marginX, 34f, headerPaint)
+        val pNum = "Page ${p + 1} of $totalPages"
+        canvas.drawText(pNum, pageW - marginX - headerPaint.measureText(pNum), 34f, headerPaint)
+        canvas.drawLine(marginX, 42f, pageW - marginX, 42f, rulePaint)
+
+        var y = topY
+        val start = p * linesPerPage
+        val end = min(wrapped.size, start + linesPerPage)
+        for (i in start until end) {
+          val (lineText, heading) = wrapped[i]
+          if (lineText.isNotEmpty()) {
+            canvas.drawText(lineText, marginX, y, if (heading) headingPaint else bodyPaint)
+          }
+          y += lineH
+        }
+        doc.finishPage(page)
+      }
+      doc.writeTo(outputStream)
+      true
+    } finally {
+      doc.close()
+    }
+  }
 
   suspend fun savePagesToPdf(
     pages: List<CapturedPage>,

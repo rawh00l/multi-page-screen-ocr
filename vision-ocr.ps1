@@ -1,6 +1,28 @@
-﻿$script:_CachedVisionKey = ""
-$script:_CachedVisionModel = ""
-$script:_CachedVisionModelsList = @()
+﻿$script:_CachedVisionModelsByKey = @{}
+$script:_CachedVisionModelByKey = @{}
+$script:_PreferredVisionKeyIndex = 0
+$script:LastVisionKeyUsedIndex = 0
+$script:LastVisionKeyCount = 0
+
+function Split-VisionApiKeys {
+    param([string]$RawKeys)
+    if ([string]::IsNullOrWhiteSpace($RawKeys)) { return @() }
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
+    $list = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($part in ($RawKeys -split '[\r\n,;]+')) {
+        $k = $part.Trim()
+        if (-not [string]::IsNullOrWhiteSpace($k) -and $seen.Add($k)) {
+            $list.Add($k)
+        }
+    }
+    return [string[]]$list.ToArray()
+}
+
+function Test-IsVisionRetryableKeyError {
+    param([string]$Message)
+    if ([string]::IsNullOrWhiteSpace($Message)) { return $false }
+    return ($Message -match '(?i)(429|403|401|RESOURCE_EXHAUSTED|quota|rate[\s_-]*limit|too many requests|API_KEY_INVALID|API key not valid|API key expired|PERMISSION_DENIED|suspended|billing|exceeded)')
+}
 
 function Get-GeminiVisionUrl {
     param(
@@ -61,31 +83,34 @@ function Get-RankedGeminiModels {
 function Resolve-GeminiCandidateModels {
     param([Parameter(Mandatory)][string]$ApiKey)
     $trimmed = $ApiKey.Trim()
-    if ($script:_CachedVisionKey -eq $trimmed -and $script:_CachedVisionModelsList.Count -gt 0) {
-        $list = New-Object System.Collections.Generic.List[string]
-        if (-not [string]::IsNullOrWhiteSpace($script:_CachedVisionModel)) {
-            $list.Add($script:_CachedVisionModel)
+    if ($script:_CachedVisionModelsByKey.ContainsKey($trimmed)) {
+        $cachedList = @($script:_CachedVisionModelsByKey[$trimmed])
+        if ($cachedList.Count -gt 0) {
+            $list = New-Object System.Collections.Generic.List[string]
+            $bestModel = if ($script:_CachedVisionModelByKey.ContainsKey($trimmed)) { [string]$script:_CachedVisionModelByKey[$trimmed] } else { "" }
+            if (-not [string]::IsNullOrWhiteSpace($bestModel)) {
+                $list.Add($bestModel)
+            }
+            foreach ($m in $cachedList) {
+                if (-not $list.Contains($m)) { $list.Add($m) }
+            }
+            return ,([string[]]$list.ToArray())
         }
-        foreach ($m in $script:_CachedVisionModelsList) {
-            if (-not $list.Contains($m)) { $list.Add($m) }
-        }
-        return ,([string[]]$list.ToArray())
     }
 
     $discovered = @()
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $listUrl = "https://generativelanguage.googleapis.com/v1beta/models?key=$([Uri]::EscapeDataString($trimmed))"
-        $resp = Invoke-RestMethod -Uri $listUrl -Method Get -TimeoutSec 10
+        $resp = Invoke-RestMethod -Uri $listUrl -Method Get -TimeoutSec 8
         if ($resp -and $resp.models) {
             $discovered = @($resp.models | Where-Object { $_.supportedGenerationMethods -contains "generateContent" } | ForEach-Object { [string]$_.name })
         }
     } catch {}
 
     $ranked = Get-RankedGeminiModels -AvailableModelIds $discovered
-    $script:_CachedVisionKey = $trimmed
-    $script:_CachedVisionModelsList = $ranked
-    $script:_CachedVisionModel = ""
+    $script:_CachedVisionModelsByKey[$trimmed] = $ranked
+    $script:_CachedVisionModelByKey[$trimmed] = ""
     return ,([string[]]$ranked)
 }
 
@@ -263,15 +288,18 @@ function Invoke-VisionOcrOnBitmap {
         [Parameter(Mandatory)][System.Drawing.Bitmap]$Bitmap,
         [string]$Provider = "Gemini",
         [string]$ApiKey = "",
+        [string[]]$ApiKeys = @(),
+        [int]$StartKeyIndex = -1,
         [string]$CustomEndpoint = "http://localhost:11434/v1/chat/completions",
         [string]$CustomModel = "llama3.2-vision",
         [string]$MathFormat = "unicode",
         [string]$SourceLanguage = "Auto",
-        [string]$TranslateTo = "Off"
+        [string]$TranslateTo = "Off",
+        [int]$MaxImageSide = 1600
     )
     $w = $Bitmap.Width
     $h = $Bitmap.Height
-    $maxSide = 2048
+    $maxSide = [Math]::Max(800, $MaxImageSide)
     $scale = if ([Math]::Max($w, $h) -gt $maxSide) { $maxSide / [double][Math]::Max($w, $h) } else { 1.0 }
     $tw = [Math]::Max(1, [int]($w * $scale))
     $th = [Math]::Max(1, [int]($h * $scale))
@@ -290,7 +318,18 @@ function Invoke-VisionOcrOnBitmap {
 
     $ms = New-Object System.IO.MemoryStream
     try {
-        $target.Save($ms, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+        $jpgCodec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' } | Select-Object -First 1
+        if ($jpgCodec) {
+            $encParams = New-Object System.Drawing.Imaging.EncoderParameters(1)
+            $encParams.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, 88L)
+            try {
+                $target.Save($ms, $jpgCodec, $encParams)
+            } finally {
+                $encParams.Dispose()
+            }
+        } else {
+            $target.Save($ms, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+        }
         $b64 = [Convert]::ToBase64String($ms.ToArray())
     } finally {
         $ms.Dispose()
@@ -300,8 +339,21 @@ function Invoke-VisionOcrOnBitmap {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $prompt = Get-VisionOcrPrompt -MathFormat $MathFormat -SourceLanguage $SourceLanguage -TranslateTo $TranslateTo
 
+    $keyPool = New-Object 'System.Collections.Generic.List[string]'
+    if ($ApiKeys -and $ApiKeys.Count -gt 0) {
+        foreach ($item in $ApiKeys) {
+            foreach ($k in (Split-VisionApiKeys -RawKeys $item)) {
+                if (-not $keyPool.Contains($k)) { $keyPool.Add($k) }
+            }
+        }
+    }
+    foreach ($k in (Split-VisionApiKeys -RawKeys $ApiKey)) {
+        if (-not $keyPool.Contains($k)) { $keyPool.Add($k) }
+    }
+    $script:LastVisionKeyCount = $keyPool.Count
+
     if ($Provider -eq "Gemini") {
-        if ([string]::IsNullOrWhiteSpace($ApiKey)) {
+        if ($keyPool.Count -eq 0) {
             throw "Enter your free Google AI Studio or Vertex Express Gemini API key first."
         }
         $body = @{
@@ -317,44 +369,67 @@ function Invoke-VisionOcrOnBitmap {
             }
         } | ConvertTo-Json -Depth 8 -Compress
 
-        $models = Resolve-GeminiCandidateModels -ApiKey $ApiKey
-        $lastErr = $null
-        $triedVertex = $false
-        foreach ($m in $models) {
-            $url = Get-GeminiVisionUrl -ApiKey $ApiKey -Model $m
-            try {
-                $resp = Invoke-RestMethod -Uri $url -Method Post -ContentType "application/json" -Body $body -TimeoutSec 28
-                $script:_CachedVisionModel = $m
-                $rawText = Get-GeminiResponseText -Resp $resp
-                if ($MathFormat -eq "markdown") { return (Convert-TextToMarkdownNote -Text $rawText) }
-                if ($MathFormat -ne "latex") { return (Convert-LatexMathToUnicode -Text $rawText) }
-                return $rawText
-            } catch {
-                $lastErr = Read-HttpErrorMessage -Exception $_.Exception
-                if ($m -eq $script:_CachedVisionModel) { $script:_CachedVisionModel = "" }
-            }
-        }
-        if ($ApiKey.Trim().StartsWith("AQ.") -and -not $triedVertex) {
-            foreach ($vm in @("gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash")) {
+        $startIdx = if ($StartKeyIndex -ge 0) { $StartKeyIndex % $keyPool.Count } else { $script:_PreferredVisionKeyIndex % $keyPool.Count }
+        $lastErr = ""
+        $lastModelsTried = @()
+
+        for ($offset = 0; $offset -lt $keyPool.Count; $offset++) {
+            $kIdx = ($startIdx + $offset) % $keyPool.Count
+            $currentKey = $keyPool[$kIdx]
+            $models = Resolve-GeminiCandidateModels -ApiKey $currentKey
+            $lastModelsTried = $models
+            $keyBlocked = $false
+
+            foreach ($m in $models) {
+                $url = Get-GeminiVisionUrl -ApiKey $currentKey -Model $m
                 try {
-                    $vUrl = Get-GeminiVisionUrl -ApiKey $ApiKey -Model $vm -UseVertexExpress
-                    $resp = Invoke-RestMethod -Uri $vUrl -Method Post -ContentType "application/json" -Body $body -TimeoutSec 28
+                    $resp = Invoke-RestMethod -Uri $url -Method Post -ContentType "application/json" -Body $body -TimeoutSec 28
+                    $script:_CachedVisionModelByKey[$currentKey] = $m
+                    $script:_PreferredVisionKeyIndex = $kIdx
+                    $script:LastVisionKeyUsedIndex = $kIdx
                     $rawText = Get-GeminiResponseText -Resp $resp
                     if ($MathFormat -eq "markdown") { return (Convert-TextToMarkdownNote -Text $rawText) }
                     if ($MathFormat -ne "latex") { return (Convert-LatexMathToUnicode -Text $rawText) }
                     return $rawText
                 } catch {
                     $lastErr = Read-HttpErrorMessage -Exception $_.Exception
+                    if ($script:_CachedVisionModelByKey.ContainsKey($currentKey) -and $m -eq $script:_CachedVisionModelByKey[$currentKey]) {
+                        $script:_CachedVisionModelByKey[$currentKey] = ""
+                    }
+                    # If this key hit rate limit/quota or auth rejection and we have other keys, fail over immediately to next key!
+                    if (($keyPool.Count - $offset) -gt 1 -and (Test-IsVisionRetryableKeyError -Message $lastErr)) {
+                        $keyBlocked = $true
+                        break
+                    }
+                }
+            }
+
+            if (-not $keyBlocked -and $currentKey.Trim().StartsWith("AQ.")) {
+                foreach ($vm in @("gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash")) {
+                    try {
+                        $vUrl = Get-GeminiVisionUrl -ApiKey $currentKey -Model $vm -UseVertexExpress
+                        $resp = Invoke-RestMethod -Uri $vUrl -Method Post -ContentType "application/json" -Body $body -TimeoutSec 28
+                        $script:_PreferredVisionKeyIndex = $kIdx
+                        $script:LastVisionKeyUsedIndex = $kIdx
+                        $rawText = Get-GeminiResponseText -Resp $resp
+                        if ($MathFormat -eq "markdown") { return (Convert-TextToMarkdownNote -Text $rawText) }
+                        if ($MathFormat -ne "latex") { return (Convert-LatexMathToUnicode -Text $rawText) }
+                        return $rawText
+                    } catch {
+                        $lastErr = Read-HttpErrorMessage -Exception $_.Exception
+                        if (($keyPool.Count - $offset) -gt 1 -and (Test-IsVisionRetryableKeyError -Message $lastErr)) {
+                            break
+                        }
+                    }
                 }
             }
         }
-        throw "Gemini API failed across live models ($($models -join ', ')): $lastErr"
+        $keySummary = if ($keyPool.Count -gt 1) { "$($keyPool.Count) API keys + failover " } else { "" }
+        throw "Gemini API failed across ${keySummary}models ($($lastModelsTried -join ', ')): $lastErr"
     }
 
     $ep = if ([string]::IsNullOrWhiteSpace($CustomEndpoint)) { "http://localhost:11434/v1/chat/completions" } else { $CustomEndpoint.Trim() }
     $mdl = if ([string]::IsNullOrWhiteSpace($CustomModel)) { "llama3.2-vision" } else { $CustomModel.Trim() }
-    $headers = @{ "Content-Type" = "application/json" }
-    if (-not [string]::IsNullOrWhiteSpace($ApiKey)) { $headers["Authorization"] = "Bearer $($ApiKey.Trim())" }
     $body = @{
         model = $mdl
         messages = @(@{
@@ -365,13 +440,30 @@ function Invoke-VisionOcrOnBitmap {
             )
         })
     } | ConvertTo-Json -Depth 8 -Compress
-    try {
-        $resp = Invoke-RestMethod -Uri $ep -Method Post -Headers $headers -Body $body -TimeoutSec 60
-        $rawText = ([string]$resp.choices[0].message.content).Trim()
-        if ($MathFormat -eq "markdown") { return (Convert-TextToMarkdownNote -Text $rawText) }
-        if ($MathFormat -ne "latex") { return (Convert-LatexMathToUnicode -Text $rawText) }
-        return $rawText
-    } catch {
-        throw "Vision API failed: $(Read-HttpErrorMessage -Exception $_.Exception)"
+
+    $attempts = if ($keyPool.Count -gt 0) { $keyPool.Count } else { 1 }
+    $startIdx = if ($keyPool.Count -gt 0) { (if ($StartKeyIndex -ge 0) { $StartKeyIndex } else { $script:_PreferredVisionKeyIndex }) % $keyPool.Count } else { 0 }
+    $lastCustomErr = ""
+    for ($offset = 0; $offset -lt $attempts; $offset++) {
+        $headers = @{ "Content-Type" = "application/json" }
+        $kIdx = if ($keyPool.Count -gt 0) { ($startIdx + $offset) % $keyPool.Count } else { 0 }
+        if ($keyPool.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($keyPool[$kIdx])) {
+            $headers["Authorization"] = "Bearer $($keyPool[$kIdx].Trim())"
+        }
+        try {
+            $resp = Invoke-RestMethod -Uri $ep -Method Post -Headers $headers -Body $body -TimeoutSec 60
+            $script:LastVisionKeyUsedIndex = $kIdx
+            if ($keyPool.Count -gt 0) { $script:_PreferredVisionKeyIndex = $kIdx }
+            $rawText = ([string]$resp.choices[0].message.content).Trim()
+            if ($MathFormat -eq "markdown") { return (Convert-TextToMarkdownNote -Text $rawText) }
+            if ($MathFormat -ne "latex") { return (Convert-LatexMathToUnicode -Text $rawText) }
+            return $rawText
+        } catch {
+            $lastCustomErr = Read-HttpErrorMessage -Exception $_.Exception
+            if (($attempts - $offset) -le 1 -or -not (Test-IsVisionRetryableKeyError -Message $lastCustomErr)) {
+                throw "Vision API failed: $lastCustomErr"
+            }
+        }
     }
+    throw "Vision API failed: $lastCustomErr"
 }

@@ -10,7 +10,15 @@ import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.max
+
+data class VisionOcrResult(
+  val text: String,
+  val keyUsedIndex: Int,
+  val keyCount: Int
+)
 
 enum class VisionProvider(val label: String) {
   GEMINI("Google Gemini (Auto-Latest Live Model)"),
@@ -138,12 +146,26 @@ object VisionOcrEngine {
     return s.trim()
   }
 
-  @Volatile
-  private var cachedKey: String = ""
-  @Volatile
-  private var cachedWorkingModel: String = ""
-  @Volatile
-  private var cachedModelList: List<String> = emptyList()
+  private val cachedWorkingModelByKey = ConcurrentHashMap<String, String>()
+  private val cachedModelListByKey = ConcurrentHashMap<String, List<String>>()
+  private val preferredKeyIndex = AtomicInteger(0)
+
+  fun splitApiKeys(rawKeys: String): List<String> {
+    if (rawKeys.isBlank()) return emptyList()
+    val seen = LinkedHashSet<String>()
+    for (part in rawKeys.split(Regex("""[\r\n,;]+"""))) {
+      val trimmed = part.trim()
+      if (trimmed.isNotEmpty()) seen.add(trimmed)
+    }
+    return seen.toList()
+  }
+
+  fun isRetryableKeyError(message: String?): Boolean {
+    val m = message.orEmpty()
+    if (m.isBlank()) return false
+    return Regex("""(429|403|401|RESOURCE_EXHAUSTED|quota|rate[\s_-]*limit|too many requests|API_KEY_INVALID|API key not valid|API key expired|PERMISSION_DENIED|suspended|billing|exceeded)""", RegexOption.IGNORE_CASE)
+      .containsMatchIn(m)
+  }
 
   private val excludedModelRegex =
     Regex("(-tts|-image|nano-banana|lyria|robotics|computer-use|deep-research|transcribe|antigravity|embedding|aqa|imagen|veo)")
@@ -192,10 +214,12 @@ object VisionOcrEngine {
   }
 
   private fun resolveGeminiCandidates(key: String): List<String> {
-    if (cachedKey == key && cachedModelList.isNotEmpty()) {
+    val existing = cachedModelListByKey[key]
+    if (!existing.isNullOrEmpty()) {
+      val working = cachedWorkingModelByKey[key].orEmpty()
       return buildList {
-        if (cachedWorkingModel.isNotEmpty()) add(cachedWorkingModel)
-        cachedModelList.forEach { if (it !in this) add(it) }
+        if (working.isNotEmpty()) add(working)
+        existing.forEach { if (it !in this) add(it) }
       }
     }
     val discovered = mutableListOf<String>()
@@ -203,8 +227,8 @@ object VisionOcrEngine {
       val url = "https://generativelanguage.googleapis.com/v1beta/models?key=${URLEncoder.encode(key, "UTF-8")}"
       val conn = (URL(url).openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
-        connectTimeout = 10_000
-        readTimeout = 10_000
+        connectTimeout = 8_000
+        readTimeout = 8_000
       }
       try {
         if (conn.responseCode in 200..299) {
@@ -225,13 +249,11 @@ object VisionOcrEngine {
       }
     }
     val ranked = rankGeminiModels(discovered)
-    cachedKey = key
-    cachedModelList = ranked
-    cachedWorkingModel = ""
+    cachedModelListByKey[key] = ranked
     return ranked
   }
 
-  private fun bitmapToJpegBase64(bitmap: Bitmap, maxSide: Int = 2048): String {
+  private fun bitmapToJpegBase64(bitmap: Bitmap, maxSide: Int = 1600): String {
     val maxDim = max(bitmap.width, bitmap.height)
     val scaled = if (maxDim > maxSide) {
       val scale = maxSide.toFloat() / maxDim.toFloat()
@@ -246,7 +268,7 @@ object VisionOcrEngine {
     }
     return try {
       val baos = ByteArrayOutputStream()
-      scaled.compress(Bitmap.CompressFormat.JPEG, 92, baos)
+      scaled.compress(Bitmap.CompressFormat.JPEG, 88, baos)
       Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
     } finally {
       if (scaled !== bitmap) scaled.recycle()
@@ -278,14 +300,32 @@ object VisionOcrEngine {
     customModel: String,
     mathFormat: MathFormat = MathFormat.UNICODE,
     translateTo: String = "Off"
-  ): String = withContext(Dispatchers.IO) {
+  ): String = recognizeBitmapVisionDetailed(
+    bitmap = bitmap,
+    provider = provider,
+    apiKey = apiKey,
+    customEndpoint = customEndpoint,
+    customModel = customModel,
+    mathFormat = mathFormat,
+    translateTo = translateTo
+  ).text
+
+  suspend fun recognizeBitmapVisionDetailed(
+    bitmap: Bitmap,
+    provider: VisionProvider,
+    apiKey: String,
+    customEndpoint: String,
+    customModel: String,
+    mathFormat: MathFormat = MathFormat.UNICODE,
+    translateTo: String = "Off"
+  ): VisionOcrResult = withContext(Dispatchers.IO) {
     val b64 = bitmapToJpegBase64(bitmap)
     val prompt = buildOcrPrompt(mathFormat, translateTo)
+    val keyPool = splitApiKeys(apiKey)
+
     when (provider) {
       VisionProvider.GEMINI -> {
-        val key = apiKey.trim()
-        if (key.isEmpty()) throw IllegalStateException("Enter your free Google AI Studio or Vertex Express Gemini key first.")
-        val encoded = URLEncoder.encode(key, "UTF-8")
+        if (keyPool.isEmpty()) throw IllegalStateException("Enter your free Google AI Studio or Vertex Express Gemini key first.")
         val payload = JSONObject()
           .put(
             "contents",
@@ -311,40 +351,61 @@ object VisionOcrEngine {
               .put("temperature", 0.1)
               .put("maxOutputTokens", 8192)
           )
-        val models = resolveGeminiCandidates(key)
+        val payloadJson = payload.toString()
+        val startIdx = (preferredKeyIndex.get().coerceAtLeast(0)) % keyPool.size
         var lastError: Throwable? = null
-        var raw = ""
-        for (modelId in models) {
-          val ep = "https://generativelanguage.googleapis.com/v1beta/models/$modelId:generateContent?key=$encoded"
-          val attempt = runCatching { postJson(ep, payload.toString(), null) }
-          if (attempt.isSuccess) {
-            raw = attempt.getOrThrow()
-            cachedWorkingModel = modelId
-            lastError = null
-            break
-          }
-          if (modelId == cachedWorkingModel) cachedWorkingModel = ""
-          lastError = attempt.exceptionOrNull()
-        }
-        if (lastError != null && key.startsWith("AQ.")) {
-          for (vm in listOf("gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash")) {
-            val vEp = "https://aiplatform.googleapis.com/v1/publishers/google/models/$vm:generateContent?key=$encoded"
-            val attempt = runCatching { postJson(vEp, payload.toString(), null) }
+
+        for (offset in keyPool.indices) {
+          val kIdx = (startIdx + offset) % keyPool.size
+          val currentKey = keyPool[kIdx]
+          val encoded = URLEncoder.encode(currentKey, "UTF-8")
+          val models = resolveGeminiCandidates(currentKey)
+          var keyBlocked = false
+
+          for (modelId in models) {
+            val ep = "https://generativelanguage.googleapis.com/v1beta/models/$modelId:generateContent?key=$encoded"
+            val attempt = runCatching { postJson(ep, payloadJson, null) }
             if (attempt.isSuccess) {
-              raw = attempt.getOrThrow()
-              lastError = null
+              cachedWorkingModelByKey[currentKey] = modelId
+              preferredKeyIndex.set(kIdx)
+              val rawText = extractGeminiResponseText(attempt.getOrThrow())
+              val formatted = when (mathFormat) {
+                MathFormat.LATEX -> rawText
+                MathFormat.MARKDOWN -> OcrEngineCore.formatAsMarkdownNote(rawText)
+                else -> convertLatexMathToUnicode(rawText)
+              }
+              return@withContext VisionOcrResult(formatted, kIdx, keyPool.size)
+            }
+            if (modelId == cachedWorkingModelByKey[currentKey]) cachedWorkingModelByKey.remove(currentKey)
+            lastError = attempt.exceptionOrNull()
+            if ((keyPool.size - offset) > 1 && isRetryableKeyError(lastError?.message)) {
+              keyBlocked = true
               break
             }
-            lastError = attempt.exceptionOrNull()
+          }
+
+          if (!keyBlocked && currentKey.startsWith("AQ.")) {
+            for (vm in listOf("gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash")) {
+              val vEp = "https://aiplatform.googleapis.com/v1/publishers/google/models/$vm:generateContent?key=$encoded"
+              val attempt = runCatching { postJson(vEp, payloadJson, null) }
+              if (attempt.isSuccess) {
+                preferredKeyIndex.set(kIdx)
+                val rawText = extractGeminiResponseText(attempt.getOrThrow())
+                val formatted = when (mathFormat) {
+                  MathFormat.LATEX -> rawText
+                  MathFormat.MARKDOWN -> OcrEngineCore.formatAsMarkdownNote(rawText)
+                  else -> convertLatexMathToUnicode(rawText)
+                }
+                return@withContext VisionOcrResult(formatted, kIdx, keyPool.size)
+              }
+              lastError = attempt.exceptionOrNull()
+              if ((keyPool.size - offset) > 1 && isRetryableKeyError(lastError?.message)) {
+                break
+              }
+            }
           }
         }
-        if (lastError != null) throw lastError
-        val rawText = extractGeminiResponseText(raw)
-        when (mathFormat) {
-          MathFormat.LATEX -> rawText
-          MathFormat.MARKDOWN -> OcrEngineCore.formatAsMarkdownNote(rawText)
-          else -> convertLatexMathToUnicode(rawText)
-        }
+        throw (lastError ?: IllegalStateException("All ${keyPool.size} Gemini API key(s) failed."))
       }
 
       VisionProvider.CUSTOM -> {
@@ -369,19 +430,35 @@ object VisionOcrEngine {
                 )
             )
           )
-        val bearer = apiKey.trim().takeIf { it.isNotEmpty() }
-        val raw = postJson(endpoint, payload.toString(), bearer)
-        val root = JSONObject(raw)
-        val msgText = root.getJSONArray("choices")
-          .getJSONObject(0)
-          .getJSONObject("message")
-          .optString("content", "")
-          .trim()
-        when (mathFormat) {
-          MathFormat.LATEX -> msgText
-          MathFormat.MARKDOWN -> OcrEngineCore.formatAsMarkdownNote(msgText)
-          else -> convertLatexMathToUnicode(msgText)
+        val payloadJson = payload.toString()
+        val attempts = max(1, keyPool.size)
+        val startIdx = if (keyPool.isNotEmpty()) (preferredKeyIndex.get().coerceAtLeast(0)) % keyPool.size else 0
+        var lastError: Throwable? = null
+        for (offset in 0 until attempts) {
+          val kIdx = if (keyPool.isNotEmpty()) (startIdx + offset) % keyPool.size else 0
+          val bearer = keyPool.getOrNull(kIdx)?.takeIf { it.isNotBlank() }
+          val attempt = runCatching { postJson(endpoint, payloadJson, bearer) }
+          if (attempt.isSuccess) {
+            if (keyPool.isNotEmpty()) preferredKeyIndex.set(kIdx)
+            val root = JSONObject(attempt.getOrThrow())
+            val msgText = root.getJSONArray("choices")
+              .getJSONObject(0)
+              .getJSONObject("message")
+              .optString("content", "")
+              .trim()
+            val formatted = when (mathFormat) {
+              MathFormat.LATEX -> msgText
+              MathFormat.MARKDOWN -> OcrEngineCore.formatAsMarkdownNote(msgText)
+              else -> convertLatexMathToUnicode(msgText)
+            }
+            return@withContext VisionOcrResult(formatted, kIdx, keyPool.size)
+          }
+          lastError = attempt.exceptionOrNull()
+          if ((attempts - offset) <= 1 || !isRetryableKeyError(lastError?.message)) {
+            throw (lastError ?: IllegalStateException("Custom Vision API failed."))
+          }
         }
+        throw (lastError ?: IllegalStateException("Custom Vision API failed."))
       }
     }
   }

@@ -154,4 +154,42 @@ class OcrEngineCoreTest {
     assertTrue(OcrEngineCore.looksLikeMathOrMatrix(brokenMatrix))
     assertFalse(OcrEngineCore.looksLikeMathOrMatrix("1. Multi page OCR test\n2. Second line output"))
   }
+
+  @Test
+  fun splitApiKeys_deduplicatesAndHandlesDelimiters() {
+    val parsed = VisionOcrEngine.splitApiKeys("keyA, keyB\nkeyC;keyA\n  ")
+    assertEquals(listOf("keyA", "keyB", "keyC"), parsed)
+    assertTrue(VisionOcrEngine.isRetryableKeyError("HTTP 429: RESOURCE_EXHAUSTED quota exceeded"))
+    assertFalse(VisionOcrEngine.isRetryableKeyError("Bad image bytes"))
+  }
+
+  @Test
+  fun shouldEscalateToAiVision_keepsCleanPrintLocalAndEscalatesComplexContent() {
+    val clean = OcrEngineCore.shouldEscalateToAiVision(
+      localText = "The quick brown fox jumps over the lazy dog across multiple clean printed lines.",
+      bitmap = null,
+      mathFormat = MathFormat.UNICODE,
+      translateTo = "Off",
+      hasAiVisionConfigured = true
+    )
+    assertFalse(clean.escalate)
+
+    val translated = OcrEngineCore.shouldEscalateToAiVision(
+      localText = "Hello world",
+      bitmap = null,
+      mathFormat = MathFormat.UNICODE,
+      translateTo = "Hindi",
+      hasAiVisionConfigured = true
+    )
+    assertTrue(translated.escalate)
+
+    val noAiKey = OcrEngineCore.shouldEscalateToAiVision(
+      localText = "x",
+      bitmap = null,
+      mathFormat = MathFormat.LATEX,
+      translateTo = "Hindi",
+      hasAiVisionConfigured = false
+    )
+    assertFalse(noAiKey.escalate)
+  }
 }

@@ -9,6 +9,7 @@ if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
 
 copy /Y "%~dp0MultiPageOCR.ps1" "%INSTALL_DIR%\" >nul
 copy /Y "%~dp0ocr-core.ps1" "%INSTALL_DIR%\" >nul
+if exist "%~dp0ocr-tools.ps1" copy /Y "%~dp0ocr-tools.ps1" "%INSTALL_DIR%\" >nul
 if exist "%~dp0vision-ocr.ps1" copy /Y "%~dp0vision-ocr.ps1" "%INSTALL_DIR%\" >nul
 if exist "%~dp0lib\zxing.dll" (
     if not exist "%INSTALL_DIR%\lib" mkdir "%INSTALL_DIR%\lib"

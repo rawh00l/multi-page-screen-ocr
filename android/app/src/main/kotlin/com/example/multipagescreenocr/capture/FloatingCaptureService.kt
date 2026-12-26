@@ -46,6 +46,7 @@ import android.widget.Toast
 import com.example.multipagescreenocr.MainActivity
 import com.example.multipagescreenocr.data.CaptureRepository
 import com.example.multipagescreenocr.ocr.CapturedPage
+import com.example.multipagescreenocr.ocr.ImageSaveFormat
 import com.example.multipagescreenocr.ocr.NormalizedRegion
 import com.example.multipagescreenocr.ocr.OcrEngineCore
 import kotlin.math.max
@@ -61,6 +62,8 @@ class FloatingCaptureService : Service() {
     const val EXTRA_INTERVAL_MS = "interval_ms"
     const val EXTRA_MAX_PAGES = "max_pages"
     const val EXTRA_OPEN_AREA_PICKER = "open_area_picker"
+    const val EXTRA_IMAGES_ONLY = "images_only"
+    const val EXTRA_IMAGE_FORMAT = "image_format"
     private const val CHANNEL_ID = "multipage_ocr_capture"
     private const val NOTIF_ID = 1042
   }
@@ -72,6 +75,7 @@ class FloatingCaptureService : Service() {
   private var floatingView: View? = null
   private var areaOverlayView: View? = null
   private var btnDone: Button? = null
+  private var btnSaveImg: Button? = null
   private var btnAuto: Button? = null
   private var btnArea: Button? = null
 
@@ -95,6 +99,8 @@ class FloatingCaptureService : Service() {
   private var autoIntervalMs = 2000L
   private var maxAutoPages = 15
   private var autoCapturedCount = 0
+  private var imagesOnlyMode = false
+  private var preferredSaveFormat = ImageSaveFormat.PNG
   private var lastSig: String? = null
   private var snapCount = 0
 
@@ -122,6 +128,7 @@ class FloatingCaptureService : Service() {
     areaOverlayView?.let { runCatching { windowManager?.removeView(it) } }
     areaOverlayView = null
     btnDone = null
+    btnSaveImg = null
     btnAuto = null
     btnArea = null
     runCatching { virtualDisplay?.release() }
@@ -145,6 +152,9 @@ class FloatingCaptureService : Service() {
     autoIntervalMs = intent?.getLongExtra(EXTRA_INTERVAL_MS, 2000L) ?: 2000L
     maxAutoPages = (intent?.getIntExtra(EXTRA_MAX_PAGES, 15) ?: 15).coerceIn(1, 100)
     val openAreaImmediately = intent?.getBooleanExtra(EXTRA_OPEN_AREA_PICKER, false) ?: false
+    imagesOnlyMode = intent?.getBooleanExtra(EXTRA_IMAGES_ONLY, false) ?: false
+    val fmtName = intent?.getStringExtra(EXTRA_IMAGE_FORMAT) ?: "PNG"
+    preferredSaveFormat = runCatching { ImageSaveFormat.valueOf(fmtName) }.getOrDefault(ImageSaveFormat.PNG)
 
     if (resultCode != Activity.RESULT_OK || data == null) {
       stopSelf()
@@ -362,14 +372,14 @@ class FloatingCaptureService : Service() {
     }
 
     val dragHandle = TextView(this).apply {
-      text = "⋮⋮ "
+      text = "⋮"
       setTextColor(Color.parseColor("#94A3B8"))
       textSize = 15f
       setPadding(dp(4), dp(4), dp(4), dp(4))
     }
 
     btnArea = Button(this).apply {
-      text = if (CaptureRepository.selectedRegion.value != null) "Area ✓" else "Area"
+      text = if (CaptureRepository.selectedRegion.value != null) "Area*" else "Area"
       textSize = 11.5f
       minWidth = 0
       minimumWidth = 0
@@ -380,12 +390,12 @@ class FloatingCaptureService : Service() {
         setColor(Color.parseColor("#334155"))
         cornerRadius = dp(16).toFloat()
       }
-      setPadding(dp(10), dp(5), dp(10), dp(5))
+      setPadding(dp(9), dp(5), dp(9), dp(5))
       setOnClickListener { showRegionPickerOverlay() }
     }
 
     val btnSnap = Button(this).apply {
-      text = "Snap"
+      text = "+ Snap"
       textSize = 11.5f
       minWidth = 0
       minimumWidth = 0
@@ -393,11 +403,28 @@ class FloatingCaptureService : Service() {
       minimumHeight = 0
       setTextColor(Color.WHITE)
       background = GradientDrawable().apply {
-        setColor(Color.parseColor("#0078D4"))
+        setColor(Color.parseColor("#0067C0"))
         cornerRadius = dp(16).toFloat()
       }
-      setPadding(dp(11), dp(5), dp(11), dp(5))
+      setPadding(dp(10), dp(5), dp(10), dp(5))
       setOnClickListener { captureCurrentScreen() }
+    }
+
+    btnSaveImg = Button(this).apply {
+      val c = CaptureRepository.pages.value.size
+      text = if (c > 0) "${preferredSaveFormat.label} ($c)" else preferredSaveFormat.label
+      textSize = 11.5f
+      minWidth = 0
+      minimumWidth = 0
+      minHeight = 0
+      minimumHeight = 0
+      setTextColor(Color.WHITE)
+      background = GradientDrawable().apply {
+        setColor(Color.parseColor("#1D4ED8"))
+        cornerRadius = dp(16).toFloat()
+      }
+      setPadding(dp(9), dp(5), dp(9), dp(5))
+      setOnClickListener { finishAndSaveImages() }
     }
 
     val secLabel = if (autoIntervalMs % 1000L == 0L) "${autoIntervalMs / 1000L}s" else "${autoIntervalMs / 1000.0}s"
@@ -413,7 +440,7 @@ class FloatingCaptureService : Service() {
         setColor(Color.parseColor("#0F766E"))
         cornerRadius = dp(16).toFloat()
       }
-      setPadding(dp(10), dp(5), dp(10), dp(5))
+      setPadding(dp(9), dp(5), dp(9), dp(5))
       setOnClickListener { toggleAutoCapture() }
     }
 
@@ -429,31 +456,32 @@ class FloatingCaptureService : Service() {
         setColor(Color.parseColor("#16A34A"))
         cornerRadius = dp(16).toFloat()
       }
-      setPadding(dp(11), dp(5), dp(11), dp(5))
+      setPadding(dp(10), dp(5), dp(10), dp(5))
       setOnClickListener { finishAndRunOcr() }
     }
 
     val btnClose = Button(this).apply {
-      text = "✕"
-      textSize = 12f
+      text = "×"
+      textSize = 14f
       minWidth = 0
       minimumWidth = 0
       minHeight = 0
       minimumHeight = 0
       setTextColor(Color.parseColor("#FCA5A5"))
       setBackgroundColor(Color.TRANSPARENT)
-      setPadding(dp(8), dp(5), dp(8), dp(5))
+      setPadding(dp(7), dp(4), dp(7), dp(4))
       setOnClickListener { stopSelf() }
     }
 
     val spaceLp = LinearLayout.LayoutParams(
       LinearLayout.LayoutParams.WRAP_CONTENT,
       LinearLayout.LayoutParams.WRAP_CONTENT
-    ).apply { marginStart = dp(5) }
+    ).apply { marginStart = dp(4) }
 
     container.addView(dragHandle)
     container.addView(btnArea)
     container.addView(btnSnap, spaceLp)
+    container.addView(btnSaveImg, spaceLp)
     container.addView(btnAuto, spaceLp)
     container.addView(btnDone, spaceLp)
     container.addView(btnClose)
@@ -727,7 +755,9 @@ class FloatingCaptureService : Service() {
           lastSig = sig
           snapCount += 1
           CaptureRepository.addPage(CapturedPage("Screen $snapCount", cropped))
-          btnDone?.text = "OCR (${CaptureRepository.pages.value.size})"
+          val total = CaptureRepository.pages.value.size
+          btnDone?.text = "OCR ($total)"
+          btnSaveImg?.text = "${preferredSaveFormat.label} ($total)"
           vibrateSnap()
           added = true
         }
@@ -797,13 +827,36 @@ class FloatingCaptureService : Service() {
     pendingFrameAction = null
     handler.removeCallbacksAndMessages(null)
     if (CaptureRepository.pages.value.isEmpty()) {
-      // Allow 1-tap instant screen capture + OCR even if user skipped pressing 'Snap' first
       captureCurrentScreen(silentIfDuplicate = false) {
-        launchMainAndRunOcr()
+        if (imagesOnlyMode) launchMainAndSaveImages() else launchMainAndRunOcr()
       }
       return
     }
-    launchMainAndRunOcr()
+    if (imagesOnlyMode) launchMainAndSaveImages() else launchMainAndRunOcr()
+  }
+
+  private fun finishAndSaveImages() {
+    autoRunning = false
+    pendingFrameAction = null
+    handler.removeCallbacksAndMessages(null)
+    if (CaptureRepository.pages.value.isEmpty()) {
+      captureCurrentScreen(silentIfDuplicate = false) {
+        launchMainAndSaveImages()
+      }
+      return
+    }
+    launchMainAndSaveImages()
+  }
+
+  private fun launchMainAndSaveImages() {
+    projectionStopped = true
+    teardownProjectionAndViews()
+    CaptureRepository.requestSaveImagesFromOverlay(preferredSaveFormat)
+    val launch = Intent(this, MainActivity::class.java).apply {
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+    }
+    startActivity(launch)
+    stopSelf()
   }
 
   private fun launchMainAndRunOcr() {

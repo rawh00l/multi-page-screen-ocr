@@ -394,10 +394,14 @@ function Invoke-OcrDetailedOnBitmap {
     $createdScaled = $null
     $appliedScale = 1.0
     if ($Upscale2x) {
-        $createdScaled = Scale-BitmapForOcr -Bitmap $workBmp -Scale 2.0
-        if ($createdScaled) {
-            $targetBmp = $createdScaled
-            $appliedScale = 2.0
+        $maxSideNow = [Math]::Max($workBmp.Width, $workBmp.Height)
+        $scaleFactor = if ($maxSideNow -ge 1700) { 1.0 } elseif ($maxSideNow -ge 1150) { 1.5 } else { 2.0 }
+        if ($scaleFactor -gt 1.05) {
+            $createdScaled = Scale-BitmapForOcr -Bitmap $workBmp -Scale $scaleFactor
+            if ($createdScaled) {
+                $targetBmp = $createdScaled
+                $appliedScale = $scaleFactor
+            }
         }
     }
 

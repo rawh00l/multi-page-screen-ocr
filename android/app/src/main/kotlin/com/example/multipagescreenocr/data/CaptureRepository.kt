@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import com.example.multipagescreenocr.ocr.CapturedPage
+import com.example.multipagescreenocr.ocr.ImageSaveFormat
 import com.example.multipagescreenocr.ocr.NormalizedRegion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,6 +18,9 @@ object CaptureRepository {
 
   private val _triggerBatchOcr = MutableStateFlow(false)
   val triggerBatchOcr: StateFlow<Boolean> = _triggerBatchOcr.asStateFlow()
+
+  private val _triggerSaveImagesOnly = MutableStateFlow<ImageSaveFormat?>(null)
+  val triggerSaveImagesOnly: StateFlow<ImageSaveFormat?> = _triggerSaveImagesOnly.asStateFlow()
 
   private val _selectedRegion = MutableStateFlow<NormalizedRegion?>(null)
   val selectedRegion: StateFlow<NormalizedRegion?> = _selectedRegion.asStateFlow()
@@ -66,5 +70,13 @@ object CaptureRepository {
 
   fun consumeBatchOcrTrigger() {
     _triggerBatchOcr.value = false
+  }
+
+  fun requestSaveImagesFromOverlay(format: ImageSaveFormat) {
+    _triggerSaveImagesOnly.value = format
+  }
+
+  fun consumeSaveImagesTrigger() {
+    _triggerSaveImagesOnly.value = null
   }
 }

@@ -2,6 +2,15 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.10.4] - 2026-12-26
+### Added & Improved (Windows + Android — Hardware-First Smart Routing, Multi-Key Failover, Streaming & Fluent Overhaul)
+- **Multi-Key AI Failover (`vision-ocr.ps1`, `VisionOcrEngine.kt`):** Added multi-line API key storage (`Split-VisionApiKeys` / `splitApiKeys`) with automatic rotation across keys when `429` / quota / auth errors occur mid-batch.
+- **Hardware-First Intelligent Auto-Detection (`ocr-tools.ps1`, `OcrEngineCore.kt`):** New **`Smart Auto`** default engine executes local OS OCR (`Windows.Media.Ocr` / ML Kit + QR scanner) first and escalates only complex handwriting, math, tables, or translations to AI Vision (`Test-ShouldEscalateToAiVision` / `shouldEscalateToAiVision`), saving API limits and cutting local latency.
+- **Direct Image Capture Mode (Skip OCR) (`MultiPageOCR.ps1`, `FloatingCaptureService.kt`, `MainScreen.kt`):** Capture or auto-capture straight into **JPG** or **PNG** (`Save Images Only`) from the main toolbar or Floating Pill without running text extraction.
+- **Live Page-by-Page Streaming Output + Built-in Text-to-PDF Export:** Pages stream immediately into the editable text output as each page completes, with direct **`Save Text PDF`** (`MlpTextPdfWriter.WriteTextPdf` / `OcrEngineCore.saveEditedTextToPdf`) compilation of edited text into A4 PDFs.
+- **PC Webpage / Document Viewport Calibration:** Added **`Snap Window Viewport...`** (`Get-OpenAppWindows`, `Get-WindowCaptureRegion`) + safe focus activation in Auto-Capture so browser & PDF viewports capture cleanly without clipped margins.
+- **Fluent / Apple Clean UI Redesign (Zero Emojis):** Replaced emoji glyphs with vector icons and refined card/surface hierarchy on both Windows Desktop and Android Compose.
+
 ## [1.10.3] - 2026-12-23
 ### Fixed & Improved
 - **Non-Clipping Workspace & `Options ▴` Expansion (`MultiPageOCR.ps1`):**

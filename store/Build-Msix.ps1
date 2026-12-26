@@ -79,6 +79,7 @@ try {
     Copy-Item (Join-Path $rootDir "MLPocr.exe") $stageDir -Force
     Copy-Item (Join-Path $rootDir "MultiPageOCR.ps1") $stageDir -Force
     Copy-Item (Join-Path $rootDir "ocr-core.ps1") $stageDir -Force
+    Copy-Item (Join-Path $rootDir "ocr-tools.ps1") $stageDir -Force
     Copy-Item (Join-Path $rootDir "vision-ocr.ps1") $stageDir -Force
     Copy-Item (Join-Path $rootDir "app-icon.ico") $stageDir -Force
     Copy-Item (Join-Path $rootDir "LICENSE") $stageDir -Force
