@@ -18,7 +18,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.10.5"
+$script:AppVersion = "1.10.6"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:LastSnapshots = New-Object System.Collections.Generic.List[hashtable]
 $script:CompareIdx = 0
@@ -28,7 +28,7 @@ $script:TargetWindowTitle = ""
 $script:PendingUpdateRelease = $null
 $script:StagedUpdate = $null
 $script:UpdateDownloadInProgress = $false
-$script:UpdateStatusText = "Up to date (v1.10.5)"
+$script:UpdateStatusText = "Up to date (v1.10.6)"
 $script:TrayIcon = $null
 $script:FloatingPillWindow = $null
 $script:FloatingPillControls = @{}
@@ -407,7 +407,7 @@ function Select-ScreenRegion {
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock Text="MLPocr" Foreground="{DynamicResource TextPrimary}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
               <Border Background="{DynamicResource BadgeBg}" CornerRadius="6" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="v1.10.5" Foreground="{DynamicResource BadgeFg}" FontSize="11" FontWeight="SemiBold"/>
+                <TextBlock Text="v1.10.6" Foreground="{DynamicResource BadgeFg}" FontSize="11" FontWeight="SemiBold"/>
               </Border>
             </StackPanel>
             <TextBlock Text="Hardware-First Screen, PDF &amp; Multi-Key AI Vision" Foreground="{DynamicResource TextMuted}" FontSize="11.5" Margin="0,1,0,0"/>
@@ -609,6 +609,7 @@ function Select-ScreenRegion {
             <CheckBox x:Name="ChkBoostInk" Content="Boost faded ink" IsChecked="False" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
             <CheckBox x:Name="ChkIncludeHeaders" Content="Include page labels" IsChecked="False" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
             <CheckBox x:Name="ChkStripWatermarks" Content="Strip headers (3+)" IsChecked="True" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
+            <CheckBox x:Name="ChkIncludeFigures" Content="Include diagram crops (images)" IsChecked="False" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center" ToolTip="Only when checked: auto-crops non-text diagrams/figures/circuits into the Rich View editor and embeds them directly in Save Text PDF"/>
             <CheckBox x:Name="ChkScanQr" Content="Scan QR / Barcodes" IsChecked="True" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
             <CheckBox x:Name="ChkSavePngs" Content="Auto-save captures" IsChecked="False" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
             <CheckBox x:Name="ChkAutoResetQueue" Content="Auto-reset queue" IsChecked="True" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
@@ -639,7 +640,14 @@ function Select-ScreenRegion {
             <Border Background="{DynamicResource BadgeBg}" CornerRadius="8" Padding="10,3" Margin="0,2,8,2" VerticalAlignment="Center">
               <TextBlock x:Name="LblNextStep" Text="Step 1: Select Area, Snap, or load Images/PDF" Foreground="{DynamicResource BadgeFg}" FontWeight="SemiBold" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
             </Border>
-            <Button x:Name="BtnToggleCompare" Content="Compare Photo" Style="{StaticResource BtnBase}" Padding="10,3" FontSize="11.5" Margin="0,2,0,2" Visibility="Collapsed"/>
+            <Button x:Name="BtnToggleCompare" Content="Compare Photo" Style="{StaticResource BtnBase}" Padding="10,3" FontSize="11.5" Margin="0,2,6,2" Visibility="Collapsed"/>
+            <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="12" Padding="2" Margin="0,2,6,2">
+              <StackPanel Orientation="Horizontal">
+                <Button x:Name="BtnEditorPlain" Content="Text" Style="{StaticResource BtnPrimary}" Padding="10,2" FontSize="11" Margin="1"/>
+                <Button x:Name="BtnEditorRich" Content="Rich View (Images)" Style="{StaticResource BtnBase}" BorderThickness="0" Padding="10,2" FontSize="11" Margin="1" ToolTip="Preview &amp; inspect inline cropped diagrams right where they appeared in the document"/>
+              </StackPanel>
+            </Border>
+            <Button x:Name="BtnInsertImage" Content="+ Image..." Style="{StaticResource BtnBase}" Padding="10,3" FontSize="11" Margin="0,2,0,2" ToolTip="Manually insert an image/diagram inline at the end of the editor (exports straight into Save Text PDF)"/>
           </WrapPanel>
         </DockPanel>
         <Grid Grid.Row="1">
@@ -663,10 +671,16 @@ function Select-ScreenRegion {
               <Image x:Name="ImgComparePreview" Grid.Row="1" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
             </Grid>
           </Border>
-          <TextBox x:Name="TxtOut" Grid.Column="1" MinHeight="185" MaxHeight="460" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                   HorizontalScrollBarVisibility="Auto" FontFamily="Consolas, Cascadia Mono, Segoe UI" FontSize="13.5" Padding="12"
-                   Background="{DynamicResource InputBg}" Foreground="{DynamicResource TextPrimary}"
-                   BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1"/>
+          <Grid Grid.Column="1">
+            <TextBox x:Name="TxtOut" MinHeight="185" MaxHeight="460" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                     HorizontalScrollBarVisibility="Auto" FontFamily="Consolas, Cascadia Mono, Segoe UI" FontSize="13.5" Padding="12"
+                     Background="{DynamicResource InputBg}" Foreground="{DynamicResource TextPrimary}"
+                     BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1"/>
+            <RichTextBox x:Name="RtbRichOut" Visibility="Collapsed" IsReadOnly="True" MinHeight="185" MaxHeight="460"
+                         VerticalScrollBarVisibility="Auto" FontFamily="Segoe UI" FontSize="13.5" Padding="12"
+                         Background="{DynamicResource InputBg}" Foreground="{DynamicResource TextPrimary}"
+                         BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1"/>
+          </Grid>
         </Grid>
       </Grid>
     </Border>
@@ -1108,6 +1122,7 @@ $LblQueue         = $window.FindName("LblQueue")
 $BtnRunQueue      = $window.FindName("BtnRunQueue")
 $BtnClearQueue    = $window.FindName("BtnClearQueue")
 $ChkStripWatermarks = $window.FindName("ChkStripWatermarks")
+$ChkIncludeFigures = $window.FindName("ChkIncludeFigures")
 $ChkScanQr        = $window.FindName("ChkScanQr")
 $ChkSavePngs      = $window.FindName("ChkSavePngs")
 $ChkAutoResetQueue = $window.FindName("ChkAutoResetQueue")
@@ -1123,6 +1138,10 @@ $BtnComparePrev   = $window.FindName("BtnComparePrev")
 $BtnCompareNext   = $window.FindName("BtnCompareNext")
 $ImgComparePreview = $window.FindName("ImgComparePreview")
 $TxtOut           = $window.FindName("TxtOut")
+$RtbRichOut       = $window.FindName("RtbRichOut")
+$BtnEditorPlain   = $window.FindName("BtnEditorPlain")
+$BtnEditorRich    = $window.FindName("BtnEditorRich")
+$BtnInsertImage   = $window.FindName("BtnInsertImage")
 $PbOcrProgress    = $window.FindName("PbOcrProgress")
 $LblStatus        = $window.FindName("LblStatus")
 $PanelOutputActions = $window.FindName("PanelOutputActions")
@@ -1676,6 +1695,15 @@ function Show-FloatingCapturePill {
         $script:FloatingPillWindow = $pill
         $script:FloatingPillEnabled = $true
         Save-AppSettings
+        $pill.Add_SourceInitialized({
+            param($s, $e)
+            try {
+                $ph = (New-Object System.Windows.Interop.WindowInteropHelper($s)).Handle
+                if ($ph -ne [IntPtr]::Zero -and ([System.Management.Automation.PSTypeName]'MlpPillCaptureGuard').Type) {
+                    $script:PillCaptureExcluded = [MlpPillCaptureGuard]::ExcludeFromCapture($ph)
+                }
+            } catch {}
+        })
         $pill.Show()
         $pill.Topmost = $true
         $null = $pill.Activate()
@@ -2079,10 +2107,12 @@ function Update-WindowsAppShortcuts {
                 $s.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File $q$psMain$q"
             }
             $s.WorkingDirectory = $TargetDir
-            $s.IconLocation = if (Test-Path $ico) { $ico } elseif (Test-Path $exe) { "$exe,0" } else { "shell32.dll,22" }
+            $darkIco = Join-Path $TargetDir "app-icon-dark.ico"
+            $s.IconLocation = if (Test-Path $darkIco) { "$darkIco,0" } elseif (Test-Path $exe) { "$exe,0" } elseif (Test-Path $ico) { "$ico,0" } else { "shell32.dll,22" }
             $s.Description = "MLPocr - Multi-Page Screen, PDF & Handwriting OCR"
             $s.Save()
         }
+        try { Start-Process -FilePath "ie4uinit.exe" -ArgumentList "-show" -WindowStyle Hidden -ErrorAction SilentlyContinue } catch {}
         $regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MultiPageScreenOCR"
         $cleanVer = $Version.TrimStart("v", "V")
         $uninstExe = Join-Path $TargetDir "Uninstall.exe"
@@ -2092,7 +2122,7 @@ function Update-WindowsAppShortcuts {
             Set-ItemProperty -Path $regPath -Name "Publisher" -Value "Rahul Patel (rahool.me)" -ErrorAction SilentlyContinue
             Set-ItemProperty -Path $regPath -Name "InstallLocation" -Value $TargetDir -ErrorAction SilentlyContinue
             Set-ItemProperty -Path $regPath -Name "URLInfoAbout" -Value "https://rahool.me" -ErrorAction SilentlyContinue
-            Set-ItemProperty -Path $regPath -Name "DisplayIcon" -Value $(if (Test-Path $ico) { $ico } else { $exe }) -ErrorAction SilentlyContinue
+            Set-ItemProperty -Path $regPath -Name "DisplayIcon" -Value $(if (Test-Path (Join-Path $TargetDir "app-icon-dark.ico")) { Join-Path $TargetDir "app-icon-dark.ico" } elseif (Test-Path $ico) { $ico } else { $exe }) -ErrorAction SilentlyContinue
             if (Test-Path $uninstExe) {
                 Set-ItemProperty -Path $regPath -Name "UninstallString" -Value "`"$uninstExe`" --uninstall" -ErrorAction SilentlyContinue
                 Set-ItemProperty -Path $regPath -Name "QuietUninstallString" -Value "`"$uninstExe`" --uninstall --silent" -ErrorAction SilentlyContinue
@@ -2540,6 +2570,95 @@ function Set-ClipboardSafe {
     return $false
 }
 
+function Render-RichOutputFromTxtOut {
+    if (-not $RtbRichOut -or -not $TxtOut) { return }
+    try {
+        $doc = New-Object System.Windows.Documents.FlowDocument
+        $doc.PagePadding = New-Object System.Windows.Thickness(4)
+        $doc.FontFamily = New-Object System.Windows.Media.FontFamily("Segoe UI")
+        $doc.FontSize = [double]$script:EditorFontSize
+        $raw = [string]$TxtOut.Text
+        $lines = $raw -split "\r?\n"
+        $figRegex = [regex]'^\[\[FIGURE:([^|\]]+)(?:\|([^\]]*))?\]\]$'
+        foreach ($line in $lines) {
+            $t = $line.Trim()
+            $fm = $figRegex.Match($t)
+            if ($fm.Success) {
+                $imgPath = $fm.Groups[1].Value.Trim()
+                $caption = if ($fm.Groups[2].Success) { $fm.Groups[2].Value.Trim() } else { "" }
+                if (Test-Path $imgPath) {
+                    try {
+                        [byte[]]$ib = [System.IO.File]::ReadAllBytes($imgPath)
+                        $ms = New-Object System.IO.MemoryStream(, $ib)
+                        $bi = New-Object System.Windows.Media.Imaging.BitmapImage
+                        $bi.BeginInit()
+                        $bi.CacheOption = [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+                        $bi.StreamSource = $ms
+                        $bi.EndInit()
+                        $bi.Freeze()
+                        $ms.Dispose()
+                        $imgEl = New-Object System.Windows.Controls.Image
+                        $imgEl.Source = $bi
+                        $imgEl.MaxWidth = 520
+                        $imgEl.MaxHeight = 290
+                        $imgEl.Stretch = [System.Windows.Media.Stretch]::Uniform
+                        $border = New-Object System.Windows.Controls.Border
+                        $border.BorderBrush = $window.Resources["BorderBrushCol"]
+                        $border.BorderThickness = New-Object System.Windows.Thickness(1)
+                        $border.CornerRadius = New-Object System.Windows.CornerRadius(6)
+                        $border.Padding = New-Object System.Windows.Thickness(4)
+                        $border.Background = [System.Windows.Media.Brushes]::White
+                        $border.Child = $imgEl
+                        $pImg = New-Object System.Windows.Documents.Paragraph
+                        $pImg.Margin = New-Object System.Windows.Thickness(0, 6, 0, 2)
+                        $pImg.Inlines.Add((New-Object System.Windows.Documents.InlineUIContainer($border)))
+                        $doc.Blocks.Add($pImg)
+                        if ($caption) {
+                            $pCap = New-Object System.Windows.Documents.Paragraph((New-Object System.Windows.Documents.Run($caption)))
+                            $pCap.FontSize = 11
+                            $pCap.Margin = New-Object System.Windows.Thickness(2, 0, 0, 8)
+                            $pCap.Foreground = $window.Resources["TextMuted"]
+                            $doc.Blocks.Add($pCap)
+                        }
+                        continue
+                    } catch {}
+                }
+            }
+            $p = New-Object System.Windows.Documents.Paragraph
+            $p.Margin = New-Object System.Windows.Thickness(0, 1, 0, 2)
+            $p.Foreground = $window.Resources["TextPrimary"]
+            if ($t.StartsWith("=====") -and $t.EndsWith("=====")) {
+                $run = New-Object System.Windows.Documents.Run($line)
+                $run.FontWeight = [System.Windows.FontWeights]::Bold
+                $run.Foreground = $window.Resources["TextHeading"]
+                $p.Inlines.Add($run)
+            } else {
+                $p.Inlines.Add((New-Object System.Windows.Documents.Run($line)))
+            }
+            $doc.Blocks.Add($p)
+        }
+        $RtbRichOut.Document = $doc
+    } catch {}
+}
+
+function Set-OutputEditorView {
+    param([ValidateSet("Plain","Rich")][string]$View = "Plain")
+    if (-not $TxtOut -or -not $RtbRichOut) { return }
+    if ($View -eq "Rich") {
+        Render-RichOutputFromTxtOut
+        $TxtOut.Visibility = [System.Windows.Visibility]::Collapsed
+        $RtbRichOut.Visibility = [System.Windows.Visibility]::Visible
+        if ($BtnEditorRich) { $BtnEditorRich.Style = $window.Resources["BtnPrimary"] }
+        if ($BtnEditorPlain) { $BtnEditorPlain.Style = $window.Resources["BtnBase"]; $BtnEditorPlain.BorderThickness = New-Object System.Windows.Thickness(0) }
+    } else {
+        $RtbRichOut.Visibility = [System.Windows.Visibility]::Collapsed
+        $TxtOut.Visibility = [System.Windows.Visibility]::Visible
+        if ($BtnEditorPlain) { $BtnEditorPlain.Style = $window.Resources["BtnPrimary"] }
+        if ($BtnEditorRich) { $BtnEditorRich.Style = $window.Resources["BtnBase"]; $BtnEditorRich.BorderThickness = New-Object System.Windows.Thickness(0) }
+    }
+}
+
+$script:IncludeFiguresCount = 0
 function Run-OcrOnQueue {
     if ($script:Queue.Count -eq 0) {
         [System.Windows.MessageBox]::Show($window, "Nothing is in the queue yet.`n`nAdd a screenshot or document using '+ Snap Area', '+ Paste Image', '+ Images...', or '+ PDF File...' first.", "Queue Empty", "OK", "Information") | Out-Null
@@ -2602,7 +2721,14 @@ function Run-OcrOnQueue {
 
         $localHandledCount = 0
         $aiHandledCount = 0
+        $proofreadCount = 0
+        $croppedFigCount = 0
         $saveFmt = if ($script:SavedImageFormat -eq "jpg") { "jpg" } else { "png" }
+        $wantFigures = [bool]($ChkIncludeFigures -and $ChkIncludeFigures.IsChecked)
+        $figOutDir = if ($wantFigures) {
+            if ($sessionDir) { Join-Path $sessionDir "figures" } else { Join-Path $script:CapturesRoot ("figures-" + (Get-Date -Format "yyyyMMdd-HHmmss")) }
+        } else { "" }
+        $noisyLocalIndices = New-Object System.Collections.Generic.List[int]
 
         for ($i = 0; $i -lt $total; $i++) {
             $item = $script:Queue[$i]
@@ -2614,6 +2740,7 @@ function Run-OcrOnQueue {
             }
 
             $text = ""
+            $pageWords = @()
             if ($engIdx -eq 2 -or $explicitVision) {
                 $prefix = "Streaming AI Vision ($($i + 1)/$total): $($item.Label)"
                 Set-ExtractingProgressState -Active:$true -Indeterminate:$true -Status "$prefix..."
@@ -2621,20 +2748,54 @@ function Run-OcrOnQueue {
                 $aiHandledCount++
             } else {
                 Set-ExtractingProgressState -Active:$true -Indeterminate:($total -eq 1) -Percent:$pct -Status "Hardware OCR ($($i + 1)/$total): $($item.Label)..."
-                $text = Invoke-OcrOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
+                $ocrDetail = Invoke-OcrDetailedOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$boost
+                $text = [string]$ocrDetail.Text
+                $pageWords = @($ocrDetail.Words)
+
+                # Zero-API retry with watermark whitening when initial local OCR looks noisy
+                $noiseNow = Measure-OcrNoiseScore -Text $text
+                if (-not $boost -and $noiseNow -ge 0.07) {
+                    Set-ExtractingProgressState -Active:$true -Indeterminate:($total -eq 1) -Percent:$pct -Status "Cleaning watermark ($($i + 1)/$total)..."
+                    $retryDetail = Invoke-OcrDetailedOnBitmap -Bitmap $item.Bitmap -OcrEngine $script:OcrEngine -Upscale2x $true -BoostInk:$true
+                    $retryNoise = Measure-OcrNoiseScore -Text ([string]$retryDetail.Text)
+                    if ($retryDetail.Text -and ($retryNoise -le $noiseNow -or $text.Length -lt 20)) {
+                        $text = [string]$retryDetail.Text
+                        $pageWords = @($retryDetail.Words)
+                        $noiseNow = $retryNoise
+                    }
+                }
+
                 $escalated = $false
-                if ($engIdx -eq 0) {
-                    $route = Test-ShouldEscalateToAiVision -LocalText $text -Bitmap $item.Bitmap -MathFormat $mathFormat -TranslateTo $script:SavedTranslateTo -HasAiVisionConfigured $hasAiCfg
-                    if ($route.Escalate) {
-                        $prefix = "Smart Route -> AI ($($i + 1)/$total, $($route.Reason))"
-                        Set-ExtractingProgressState -Active:$true -Indeterminate:$true -Status "$prefix..."
-                        $text = Invoke-VisionAsyncWithProgress -Bitmap $item.Bitmap -Provider $script:VisionProvider -ApiKey $script:VisionApiKey -ApiKeys $keyList -CustomEndpoint $script:VisionEndpoint -CustomModel $script:VisionModel -MathFormat $mathFormat -SourceLanguage $script:SavedOcrLanguage -TranslateTo $script:SavedTranslateTo -StatusPrefix $prefix
-                        $escalated = $true
-                        $aiHandledCount++
+                if ($engIdx -eq 0 -and $hasAiCfg) {
+                    $needsImageVision = ($script:SavedTranslateTo -ne "Off") -or ($mathFormat -eq "latex") -or ($mathFormat -eq "table") -or ($text.Trim().Length -lt 12)
+                    if ($needsImageVision) {
+                        $route = Test-ShouldEscalateToAiVision -LocalText $text -Bitmap $item.Bitmap -MathFormat $mathFormat -TranslateTo $script:SavedTranslateTo -HasAiVisionConfigured $hasAiCfg
+                        if ($route.Escalate) {
+                            $prefix = "Smart Route -> AI Vision ($($i + 1)/$total, $($route.Reason))"
+                            Set-ExtractingProgressState -Active:$true -Indeterminate:$true -Status "$prefix..."
+                            $text = Invoke-VisionAsyncWithProgress -Bitmap $item.Bitmap -Provider $script:VisionProvider -ApiKey $script:VisionApiKey -ApiKeys $keyList -CustomEndpoint $script:VisionEndpoint -CustomModel $script:VisionModel -MathFormat $mathFormat -SourceLanguage $script:SavedOcrLanguage -TranslateTo $script:SavedTranslateTo -StatusPrefix $prefix
+                            $escalated = $true
+                            $aiHandledCount++
+                        }
+                    } elseif ($noiseNow -ge 0.08 -or (Test-LikelyMathOrMatrixContent -Text $text)) {
+                        # Queue for batched text-only AI proofread (up to 6 pages per single API request — minimal RPD usage!)
+                        $noisyLocalIndices.Add($i)
                     }
                 }
                 if (-not $escalated) { $localHandledCount++ }
                 Set-ExtractingProgressState -Active:$true -Indeterminate:$false -Percent:([Math]::Round((($i + 1) / [double]$total) * 100))
+            }
+
+            # Deduplicate overlapping bottom/top lines from Auto-Capture scroll drift
+            if ($rawPages.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($text)) {
+                $text = Remove-ConsecutivePageTextOverlap -PrevText ([string]$rawPages[$rawPages.Count - 1]) -CurrText $text
+            }
+
+            # Inline figure cropping ONLY when user explicitly checked 'Include diagram crops (images)'
+            if ($wantFigures -and $figOutDir -and $item.Bitmap) {
+                $figRes = Invoke-AutoCropFiguresFromPage -Bitmap $item.Bitmap -Words $pageWords -OutputDir $figOutDir -PageNumber ($i + 1) -RawText $text
+                $text = [string]$figRes.Text
+                $croppedFigCount += @($figRes.FigurePaths).Count
             }
 
             if ($ChkScanQr -and $ChkScanQr.IsChecked) {
@@ -2665,6 +2826,36 @@ function Run-OcrOnQueue {
             Pump-UI
         }
 
+        # Staged batched AI text-only proofread (fixes OCR typos across up to 6 pages per SINGLE API request!)
+        if ($engIdx -eq 0 -and $hasAiCfg -and $noisyLocalIndices.Count -gt 0) {
+            for ($bStart = 0; $bStart -lt $noisyLocalIndices.Count; $bStart += 6) {
+                $bEnd = [Math]::Min($noisyLocalIndices.Count - 1, $bStart + 5)
+                $batchIdxs = @($noisyLocalIndices[$bStart..$bEnd])
+                $batchTexts = @($batchIdxs | ForEach-Object { [string]$rawPages[$_] })
+                Set-ExtractingProgressState -Active:$true -Indeterminate:$true -Status "AI Proofreading $($batchIdxs.Count) noisy page(s) in 1 text-only call..."
+                $fixedBatch = Invoke-VisionTextProofread -PageTexts $batchTexts -Provider $script:VisionProvider -ApiKey $script:VisionApiKey -ApiKeys $keyList -CustomEndpoint $script:VisionEndpoint -CustomModel $script:VisionModel
+                for ($bi = 0; $bi -lt $batchIdxs.Count; $bi++) {
+                    $rawPages[$batchIdxs[$bi]] = [string]$fixedBatch[$bi]
+                }
+                $proofreadCount++
+            }
+            $sbAfter = New-Object System.Text.StringBuilder
+            for ($k = 0; $k -lt $rawPages.Count; $k++) {
+                [string]$body = [string]$rawPages[$k]
+                if ($includeHdrs) {
+                    $null = $sbAfter.AppendLine("===== $($script:Queue[$k].Label) =====")
+                    if ([string]::IsNullOrWhiteSpace($body)) { $null = $sbAfter.AppendLine("[No text detected]") } else { $null = $sbAfter.AppendLine($body) }
+                    $null = $sbAfter.AppendLine("")
+                } elseif (-not [string]::IsNullOrWhiteSpace($body)) {
+                    $null = $sbAfter.AppendLine($body.Trim())
+                    if ($k -lt ($rawPages.Count - 1)) { $null = $sbAfter.AppendLine("") }
+                }
+            }
+            $afterTxt = $sbAfter.ToString().Trim()
+            $TxtOut.Text = if ($appendBase) { $appendBase + [Environment]::NewLine + [Environment]::NewLine + $afterTxt } else { $afterTxt }
+            Update-OutputStats
+        }
+
         if ($ChkStripWatermarks.IsChecked -and $rawPages.Count -ge 3) {
             $cleanedPages = Remove-RepeatedWatermarks -PageTexts ([string[]]$rawPages.ToArray()) -MinPageOccurrences 3
             $sb = New-Object System.Text.StringBuilder
@@ -2688,8 +2879,13 @@ function Run-OcrOnQueue {
             $copied = Set-ClipboardSafe -Text $TxtOut.Text
             $extra = if ($sessionDir) { " Captures saved ($($saveFmt.ToUpperInvariant()))." } else { "" }
             $clipNote = if ($copied) { "copied to Clipboard." } else { "ready in editor." }
-            $routeSummary = if ($engIdx -eq 0) { " [Local Fast: $localHandledCount, AI Vision: $aiHandledCount]" } else { "" }
-            $LblStatus.Text = "Done! $total page(s) streamed & $clipNote$routeSummary$extra"
+            $routeSummary = if ($engIdx -eq 0) {
+                $prNote = if ($proofreadCount -gt 0) { ", Proofread calls: $proofreadCount" } else { "" }
+                " [Local Fast: $localHandledCount, AI Vision: $aiHandledCount$prNote]"
+            } else { "" }
+            $figNote = if ($croppedFigCount -gt 0) { " • $croppedFigCount diagram(s) embedded" } else { "" }
+            $LblStatus.Text = "Done! $total page(s) streamed & $clipNote$routeSummary$figNote$extra"
+            if ($croppedFigCount -gt 0) { Set-OutputEditorView -View "Rich" } elseif ($RtbRichOut -and $RtbRichOut.Visibility -eq [System.Windows.Visibility]::Visible) { Render-RichOutputFromTxtOut }
             if ($engIdx -eq 1 -and (Test-LikelyMathOrMatrixContent -Text $TxtOut.Text)) {
                 Set-ExtractingProgressState -Active:$false
                 $mathAction = Show-MathDetectedPrompt
@@ -2739,6 +2935,27 @@ $ChkAutoDetectEnd.Add_Unchecked({
 })
 
 $TxtOut.Add_TextChanged({ Update-OutputStats; Update-GuidedHighlight })
+if ($BtnEditorPlain) { $BtnEditorPlain.Add_Click({ Set-OutputEditorView -View "Plain" }) }
+if ($BtnEditorRich)  { $BtnEditorRich.Add_Click({ Set-OutputEditorView -View "Rich" }) }
+if ($BtnInsertImage) {
+    $BtnInsertImage.Add_Click({
+        $fd = New-Object System.Windows.Forms.OpenFileDialog
+        $fd.Filter = "Images (*.png;*.jpg;*.jpeg;*.bmp;*.webp)|*.png;*.jpg;*.jpeg;*.bmp;*.webp"
+        $fd.Title = "Insert Diagram / Figure Inline"
+        if ($fd.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+            $cap = [System.IO.Path]::GetFileNameWithoutExtension($fd.FileName)
+            $marker = "[[FIGURE:$($fd.FileName)|$cap]]"
+            if ([string]::IsNullOrWhiteSpace($TxtOut.Text)) {
+                $TxtOut.Text = $marker
+            } else {
+                $TxtOut.Text = $TxtOut.Text.TrimEnd() + [Environment]::NewLine + $marker + [Environment]::NewLine
+            }
+            Update-OutputStats
+            Set-OutputEditorView -View "Rich"
+            $LblStatus.Text = "Inserted diagram '$cap' inline. Click 'Save Text PDF...' to export with image embedded."
+        }
+    })
+}
 
 $BtnRegion.Add_Click({
     $window.WindowState = "Minimized"
@@ -2827,6 +3044,11 @@ $BtnAutoCapture.Add_Click({
 
     Clear-QueueInternal
 
+    $pillWasVisible = $false
+    if ($script:FloatingPillWindow -and $script:FloatingPillWindow.IsVisible) {
+        $pillWasVisible = $true
+        $script:FloatingPillWindow.Visibility = [System.Windows.Visibility]::Collapsed
+    }
     $window.WindowState = "Minimized"
     Start-Sleep -Seconds 3
 
@@ -2848,25 +3070,44 @@ $BtnAutoCapture.Add_Click({
     $cx = $rect.X + [int]($rect.Width / 2)
     $cy = $rect.Y + [int]($rect.Height / 2)
     $prevSig = $null
-    for ($p = 1; $p -le $pages; $p++) {
-        $bmp = Capture-ScreenRegion -Rect $rect
-        $sig = Get-BitmapSignature -Bitmap $bmp
-        if ($ChkDuplicateStop.IsChecked -and $prevSig -and ($sig -eq $prevSig)) {
-            $bmp.Dispose()
-            break
-        }
-        $prevSig = $sig
-        $script:Queue.Add(@{ Label = "Page $p"; Bitmap = $bmp })
-
-        if ($p -lt $pages) {
-            switch ($mode) {
-                0 { [System.Windows.Forms.SendKeys]::SendWait("{PGDN}") }
-                1 { [System.Windows.Forms.SendKeys]::SendWait("{RIGHT}") }
-                2 { [System.Windows.Forms.SendKeys]::SendWait("{DOWN}") }
-                3 { [System.Windows.Forms.SendKeys]::SendWait(" ") }
-                4 { [NativeInput]::ScrollDown($cx, $cy, 8) }
+    $prevBmp = $null
+    try {
+        for ($p = 1; $p -le $pages; $p++) {
+            $bmp = Capture-ScreenRegion -Rect $rect
+            $sig = Get-BitmapSignature -Bitmap $bmp
+            if ($ChkDuplicateStop.IsChecked -and $prevSig -and ($sig -eq $prevSig)) {
+                $bmp.Dispose()
+                break
             }
-            Start-Sleep -Milliseconds $delayMs
+            $prevSig = $sig
+
+            $storeBmp = $bmp
+            if ($prevBmp -and $mode -ne 1) {
+                # Trim overlapping top strip when scrolling vertically (fixes Page Down drift duplicates!)
+                try {
+                    $ovPx = Get-VerticalImageOverlapPx -PreviousBitmap $prevBmp -CurrentBitmap $bmp
+                    if ($ovPx -gt 24 -and $ovPx -lt ($bmp.Height * 0.58)) {
+                        $storeBmp = Crop-BitmapTopPx -Bitmap $bmp -CropTopPx $ovPx
+                    }
+                } catch {}
+            }
+            $prevBmp = $bmp
+            $script:Queue.Add(@{ Label = "Page $p"; Bitmap = $storeBmp })
+
+            if ($p -lt $pages) {
+                switch ($mode) {
+                    0 { [System.Windows.Forms.SendKeys]::SendWait("{PGDN}") }
+                    1 { [System.Windows.Forms.SendKeys]::SendWait("{RIGHT}") }
+                    2 { [System.Windows.Forms.SendKeys]::SendWait("{DOWN}") }
+                    3 { [System.Windows.Forms.SendKeys]::SendWait(" ") }
+                    4 { [NativeInput]::ScrollDown($cx, $cy, 8) }
+                }
+                Start-Sleep -Milliseconds $delayMs
+            }
+        }
+    } finally {
+        if ($pillWasVisible -and $script:FloatingPillWindow) {
+            try { $script:FloatingPillWindow.Visibility = [System.Windows.Visibility]::Visible } catch {}
         }
     }
 
@@ -2887,9 +3128,17 @@ $BtnAutoCapture.Add_Click({
 })
 
 $BtnSnapAdd.Add_Click({
+    $pillWasVisible = $false
+    if ($script:FloatingPillWindow -and $script:FloatingPillWindow.IsVisible) {
+        $pillWasVisible = $true
+        $script:FloatingPillWindow.Visibility = [System.Windows.Visibility]::Collapsed
+    }
     $window.WindowState = "Minimized"
     Start-Sleep -Seconds 3
     $bmp = Capture-ScreenRegion -Rect $script:SelectedRegion
+    if ($pillWasVisible -and $script:FloatingPillWindow) {
+        try { $script:FloatingPillWindow.Visibility = [System.Windows.Visibility]::Visible } catch {}
+    }
     $window.WindowState = "Normal"
     $null = $window.Activate()
     $idx = $script:Queue.Count + 1

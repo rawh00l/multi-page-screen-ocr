@@ -592,6 +592,89 @@ try {
     if ($persistSmall) { $persistSmall.Dispose() }
 }
 
+# 29. Verify v1.10.6 watermark cleaner, noise score, overlap crop/dedupe, opt-in figure cropping & rich inline-image PDF
+if ($guiText -notmatch 'x:Name="ChkIncludeFigures"[^>]*IsChecked="False"') {
+    throw "ChkIncludeFigures must be present and default to IsChecked=False (explicit opt-in)."
+}
+if ($guiText -notmatch 'RtbRichOut' -or $guiText -notmatch 'BtnEditorRich' -or $guiText -notmatch 'BtnInsertImage' -or $guiText -notmatch 'ExcludeFromCapture' -or $guiText -notmatch 'ie4uinit\.exe') {
+    throw "MultiPageOCR.ps1 missing Rich View / Pill capture exclusion / Desktop icon cache refresh."
+}
+if (-not (Get-Command Invoke-VisionTextProofread -ErrorAction SilentlyContinue)) {
+    throw "Invoke-VisionTextProofread missing from vision-ocr.ps1."
+}
+$noisySample = "1. Md&l Lis-I with Lis-II equdion of pa±ola Ct•ooæ the corred asswer bdow RüN iUTOk1ALS"
+$noiseVal = Measure-OcrNoiseScore -Text $noisySample
+if ($noiseVal -lt 0.25) {
+    throw "Measure-OcrNoiseScore failed to flag heavily garbled exam sample (got $noiseVal)."
+}
+$cleanSample = "1. Match List-I with List-II. Choose the correct answer from the options given below."
+if ((Measure-OcrNoiseScore -Text $cleanSample) -gt 0.05) {
+    throw "Measure-OcrNoiseScore falsely flagged clean printed English."
+}
+$dedupedText = Remove-ConsecutivePageTextOverlap -PrevText "5. A bag contains 3 Red balls.`na 35/68 b. 7/38 c. 14/37 d. 34/43" -CurrText "a 35/68 b. 7/38 c. 14/37 d. 34/43`n6. Match List-I with List-II"
+if ($dedupedText -match "35/68" -or $dedupedText -notmatch "6\. Match List-I") {
+    throw "Remove-ConsecutivePageTextOverlap failed to trim duplicate line: $dedupedText"
+}
+
+$tmpV1106 = Join-Path ([System.IO.Path]::GetTempPath()) ("mlpocr-v1106-" + [guid]::NewGuid().ToString("N"))
+try {
+    New-Item -ItemType Directory -Path $tmpV1106 -Force | Out-Null
+    # Test watermark whitening
+    $wmBmp = New-Object System.Drawing.Bitmap(120, 60)
+    $wg = [System.Drawing.Graphics]::FromImage($wmBmp)
+    $wg.Clear([System.Drawing.Color]::FromArgb(218, 218, 218))
+    $wg.FillRectangle([System.Drawing.Brushes]::Black, 10, 10, 20, 20)
+    $wg.Dispose()
+    $cleanBmp = ConvertTo-CleanOcrBitmap -Bitmap $wmBmp
+    if ($cleanBmp.GetPixel(100, 30).R -lt 250 -or $cleanBmp.GetPixel(15, 15).R -gt 10) {
+        throw "ConvertTo-CleanOcrBitmap did not whiten watermark / preserve black ink."
+    }
+    $cleanBmp.Dispose(); $wmBmp.Dispose()
+
+    # Test vertical overlap detection & crop
+    $fullCanvas = New-Object System.Drawing.Bitmap(240, 420)
+    $fg = [System.Drawing.Graphics]::FromImage($fullCanvas)
+    $fg.Clear([System.Drawing.Color]::White)
+    $fnt = New-Object System.Drawing.Font("Arial", 14, [System.Drawing.FontStyle]::Bold)
+    for ($ln = 0; $ln -lt 12; $ln++) {
+        $fg.DrawString("Question line #$ln unique text $ln", $fnt, [System.Drawing.Brushes]::Black, 12, ($ln * 34 + 6))
+    }
+    $fnt.Dispose(); $fg.Dispose()
+    $p1Bmp = $fullCanvas.Clone((New-Object System.Drawing.Rectangle(0, 0, 240, 260)), $fullCanvas.PixelFormat)
+    $p2Bmp = $fullCanvas.Clone((New-Object System.Drawing.Rectangle(0, 160, 240, 260)), $fullCanvas.PixelFormat)
+    $ovPx = Get-VerticalImageOverlapPx -PreviousBitmap $p1Bmp -CurrentBitmap $p2Bmp
+    if ([Math]::Abs($ovPx - 100) -gt 4) {
+        throw "Get-VerticalImageOverlapPx expected ~100px overlap, got $ovPx"
+    }
+    $croppedP2 = Crop-BitmapTopPx -Bitmap $p2Bmp -CropTopPx $ovPx
+    if ($croppedP2.Height -ne (260 - $ovPx)) {
+        throw "Crop-BitmapTopPx returned unexpected height: $($croppedP2.Height)"
+    }
+    $croppedP2.Dispose(); $p1Bmp.Dispose(); $p2Bmp.Dispose(); $fullCanvas.Dispose()
+
+    # Test non-text figure detection & inline-image PDF embedding
+    $diagBmp = New-Object System.Drawing.Bitmap(360, 280)
+    $dg = [System.Drawing.Graphics]::FromImage($diagBmp)
+    $dg.Clear([System.Drawing.Color]::White)
+    $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::Black, 3)
+    $dg.DrawPolygon($pen, @([System.Drawing.Point]::new(80, 220), [System.Drawing.Point]::new(180, 60), [System.Drawing.Point]::new(280, 220)))
+    $dg.DrawLine($pen, 130, 140, 230, 140)
+    $pen.Dispose(); $dg.Dispose()
+    $figRes = Invoke-AutoCropFiguresFromPage -Bitmap $diagBmp -Words @() -OutputDir $tmpV1106 -PageNumber 1 -RawText "Q7. Find number of triangles.`na. 36 b. 44"
+    $diagBmp.Dispose()
+    if ($figRes.FigurePaths.Count -lt 1 -or $figRes.Text -notmatch '\[\[FIGURE:') {
+        throw "Invoke-AutoCropFiguresFromPage failed to crop drawn triangle diagram."
+    }
+    $richPdf = Join-Path $tmpV1106 "rich-with-figure.pdf"
+    Export-EditedTextToPdf -Text $figRes.Text -OutputPath $richPdf -Title "Rich Diagram Test"
+    $pdfAscii = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($richPdf))
+    if ($pdfAscii -notmatch '/Subtype /Image' -or $pdfAscii -notmatch '/DCTDecode') {
+        throw "Export-EditedTextToPdf did not embed inline JPEG figure XObject."
+    }
+} finally {
+    if (Test-Path $tmpV1106) { Remove-Item $tmpV1106 -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
 Set-PreventSleepState -Enabled $false
 
 Write-Output "ALL MULTI-PAGE OCR TESTS PASSED"

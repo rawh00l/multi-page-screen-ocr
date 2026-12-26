@@ -2,6 +2,15 @@
 
 All notable changes to **Multi-Page Screen & Image OCR Extractor** (Windows & Android) are documented here. All releases remain archived on [GitHub Releases](https://github.com/rawh00l/multi-page-screen-ocr/releases).
 
+## [1.10.6] - 2026-12-26
+### Added & Fixed (Windows PC — Real Exam PDF Upgrade)
+- **Floating Pill Capture Exclusion (`ocr-tools.ps1`, `MultiPageOCR.ps1`):** Added Win32 `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` + collapse/restore guard during Auto-Capture & Snap so the Floating Pill never appears inside captured screenshots or OCR text.
+- **Auto-Capture Overlap Crop & Line Deduplication:** Added `MlpBitmapTools.FindVerticalOverlapPx` + `Crop-BitmapTopPx` and `Remove-ConsecutivePageTextOverlap` to eliminate duplicated overlapping questions/lines during vertical scroll capture.
+- **Watermark-Cleaning + 2.5× Upscale + Staged Batched AI Proofread (`ocr-tools.ps1`, `ocr-core.ps1`, `vision-ocr.ps1`):** Small PDF captures upscale up to `2.5×` with automatic light-watermark whitening retry (0 API cost). `Smart Auto` now queues noisy pages for **1 batched text-only AI proofread call** (up to 6 pages/request — dramatically lower API usage than per-page image calls).
+- **Opt-In Inline Diagram Cropping & Rich View + Inline-Image PDF Export:** Added OFF-by-default **`Include diagram crops (images)`** checkbox (`ChkIncludeFigures`). Only when manually checked, non-text diagrams/circuits/K-maps are auto-cropped into **`Rich View (Images)`** inline inside the text flow (plus manual **`+ Image...`** insert) and embedded directly inside **`Save Text PDF...`**.
+- **No More False-Positive `UPC_E` Barcodes:** Restricted automatic document barcode scanning to 2D formats (`QR_CODE`, `DATA_MATRIX`, `AZTEC`, `PDF_417`).
+- **Desktop Shortcut Icon Cache Refresh:** Updated `Update-WindowsAppShortcuts` to use `app-icon-dark.ico,0` + `ie4uinit.exe -show` so Desktop shortcuts immediately show the new Fluent Layers icon.
+
 ## [1.10.5] - 2026-12-26
 ### Fixed & Improved
 - **Theme-Adaptive Fluent Layers Branding Icon (Windows + Android):** New Microsoft Fluent 3D **Fluent Layers** icon suite (`app-icon.ico`, `app-icon-dark.ico`, `app-icon-light.ico`, Store PNGs, Android day/night adaptive icon + Android 13+ Material You monochrome layer + in-app header brand mark). Windows dynamically swaps the taskbar, titlebar, Alt-Tab, and system tray icons whenever the app or Windows `Auto` theme switches between Light and Dark.

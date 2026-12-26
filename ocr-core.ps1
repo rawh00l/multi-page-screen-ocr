@@ -387,7 +387,11 @@ function Invoke-OcrDetailedOnBitmap {
     $boostedBmp = $null
     $workBmp = $Bitmap
     if ($BoostInk) {
-        $boostedBmp = Enhance-BitmapInk -Bitmap $Bitmap
+        if (Get-Command ConvertTo-CleanOcrBitmap -ErrorAction SilentlyContinue) {
+            $boostedBmp = ConvertTo-CleanOcrBitmap -Bitmap $Bitmap
+        } else {
+            $boostedBmp = Enhance-BitmapInk -Bitmap $Bitmap
+        }
         $workBmp = $boostedBmp
     }
     $targetBmp = $workBmp
@@ -395,12 +399,17 @@ function Invoke-OcrDetailedOnBitmap {
     $appliedScale = 1.0
     if ($Upscale2x) {
         $maxSideNow = [Math]::Max($workBmp.Width, $workBmp.Height)
-        $scaleFactor = if ($maxSideNow -ge 1700) { 1.0 } elseif ($maxSideNow -ge 1150) { 1.5 } else { 2.0 }
+        $scaleFactor = if ($maxSideNow -ge 2000) { 1.0 } elseif ($maxSideNow -ge 1400) { 1.5 } elseif ($maxSideNow -ge 1150) { 2.0 } else { 2.5 }
         if ($scaleFactor -gt 1.05) {
-            $createdScaled = Scale-BitmapForOcr -Bitmap $workBmp -Scale $scaleFactor
-            if ($createdScaled) {
-                $targetBmp = $createdScaled
-                $appliedScale = $scaleFactor
+            if (($workBmp.Width * $scaleFactor) -gt 3800 -or ($workBmp.Height * $scaleFactor) -gt 3800) {
+                $scaleFactor = [Math]::Min(3800.0 / [Math]::Max(1, $workBmp.Width), 3800.0 / [Math]::Max(1, $workBmp.Height))
+            }
+            if ($scaleFactor -gt 1.05) {
+                $createdScaled = Scale-BitmapForOcr -Bitmap $workBmp -Scale $scaleFactor
+                if ($createdScaled) {
+                    $targetBmp = $createdScaled
+                    $appliedScale = $scaleFactor
+                }
             }
         }
     }
@@ -534,6 +543,12 @@ function Invoke-BarcodeScanOnBitmap {
         $reader = New-Object ZXing.BarcodeReader
         $reader.AutoRotate = $true
         $reader.Options.TryHarder = $true
+        # Restrict automatic document barcode detection to 2D formats to avoid false UPC_E hits on dense exam text/lines
+        $fmtList = New-Object 'System.Collections.Generic.List[ZXing.BarcodeFormat]'
+        foreach ($bfName in @("QR_CODE", "DATA_MATRIX", "AZTEC", "PDF_417")) {
+            try { $fmtList.Add([ZXing.BarcodeFormat]::$bfName) } catch {}
+        }
+        if ($fmtList.Count -gt 0) { $reader.Options.PossibleFormats = $fmtList }
         $results = $reader.DecodeMultiple($flat)
         if (-not $results -or $results.Count -eq 0) {
             $single = $reader.Decode($flat)

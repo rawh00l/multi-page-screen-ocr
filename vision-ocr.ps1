@@ -467,3 +467,101 @@ function Invoke-VisionOcrOnBitmap {
     }
     throw "Vision API failed: $lastCustomErr"
 }
+
+function Invoke-VisionTextProofread {
+    param(
+        [Parameter(Mandatory)][string[]]$PageTexts,
+        [string]$Provider = "Gemini",
+        [string]$ApiKey = "",
+        [string[]]$ApiKeys = @(),
+        [string]$CustomEndpoint = "",
+        [string]$CustomModel = ""
+    )
+    if (-not $PageTexts -or $PageTexts.Count -eq 0) { return ,([string[]]@()) }
+    $keyPool = New-Object 'System.Collections.Generic.List[string]'
+    if ($ApiKeys -and $ApiKeys.Count -gt 0) {
+        foreach ($item in $ApiKeys) {
+            foreach ($k in (Split-VisionApiKeys -RawKeys $item)) {
+                if (-not $keyPool.Contains($k)) { $keyPool.Add($k) }
+            }
+        }
+    }
+    foreach ($k in (Split-VisionApiKeys -RawKeys $ApiKey)) {
+        if (-not $keyPool.Contains($k)) { $keyPool.Add($k) }
+    }
+    if ($Provider -eq "Gemini" -and $keyPool.Count -eq 0) {
+        return ,([string[]]$PageTexts)
+    }
+
+    $sbIn = New-Object System.Text.StringBuilder
+    for ($i = 0; $i -lt $PageTexts.Count; $i++) {
+        $null = $sbIn.AppendLine("<<<PAGE_$($i + 1)>>>")
+        $null = $sbIn.AppendLine([string]$PageTexts[$i])
+        $null = $sbIn.AppendLine("<<<END_PAGE_$($i + 1)>>>")
+    }
+    $proofPrompt = "Fix obvious OCR typos, garbled symbols, broken word spacing, and remove stray diagonal watermark text fragments in the pages below. Preserve every question number, option label, math formula, and any [[FIGURE:...]] marker verbatim. Do NOT add commentary or answers. Return strictly the same <<<PAGE_n>>> ... <<<END_PAGE_n>>> blocks:`n`n" + $sbIn.ToString()
+
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $rawOut = ""
+    if ($Provider -eq "Gemini") {
+        $body = @{
+            contents = @(@{ parts = @( @{ text = $proofPrompt } ) })
+            generationConfig = @{ temperature = 0.05; maxOutputTokens = 8192 }
+        } | ConvertTo-Json -Depth 6 -Compress
+        $startIdx = $script:_PreferredVisionKeyIndex % $keyPool.Count
+        $lastErr = ""
+        $ok = $false
+        for ($offset = 0; $offset -lt $keyPool.Count; $offset++) {
+            $kIdx = ($startIdx + $offset) % $keyPool.Count
+            $currentKey = $keyPool[$kIdx]
+            $models = Resolve-GeminiCandidateModels -ApiKey $currentKey
+            foreach ($m in $models) {
+                $url = Get-GeminiVisionUrl -ApiKey $currentKey -Model $m
+                try {
+                    $resp = Invoke-RestMethod -Uri $url -Method Post -ContentType "application/json" -Body $body -TimeoutSec 30
+                    $script:_CachedVisionModelByKey[$currentKey] = $m
+                    $script:_PreferredVisionKeyIndex = $kIdx
+                    $script:LastVisionKeyUsedIndex = $kIdx
+                    $rawOut = Get-GeminiResponseText -Resp $resp
+                    $ok = $true
+                    break
+                } catch {
+                    $lastErr = Read-HttpErrorMessage -Exception $_.Exception
+                    if (($keyPool.Count - $offset) -gt 1 -and (Test-IsVisionRetryableKeyError -Message $lastErr)) { break }
+                }
+            }
+            if ($ok) { break }
+        }
+        if (-not $ok) { return ,([string[]]$PageTexts) }
+    } else {
+        $ep = if ([string]::IsNullOrWhiteSpace($CustomEndpoint)) { "http://localhost:11434/v1/chat/completions" } else { $CustomEndpoint.Trim() }
+        $mdl = if ([string]::IsNullOrWhiteSpace($CustomModel)) { "llama3.2-vision" } else { $CustomModel.Trim() }
+        $body = @{
+            model = $mdl
+            messages = @(@{ role = "user"; content = $proofPrompt })
+        } | ConvertTo-Json -Depth 6 -Compress
+        $headers = @{ "Content-Type" = "application/json" }
+        if ($keyPool.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($keyPool[0])) {
+            $headers["Authorization"] = "Bearer $($keyPool[0].Trim())"
+        }
+        try {
+            $resp = Invoke-RestMethod -Uri $ep -Method Post -Headers $headers -Body $body -TimeoutSec 45
+            $rawOut = ([string]$resp.choices[0].message.content).Trim()
+        } catch {
+            return ,([string[]]$PageTexts)
+        }
+    }
+
+    if ([string]::IsNullOrWhiteSpace($rawOut)) { return ,([string[]]$PageTexts) }
+    $outArr = New-Object string[] $PageTexts.Count
+    for ($i = 0; $i -lt $PageTexts.Count; $i++) {
+        $pat = "(?s)<<<PAGE_$($i + 1)>>>\s*(.*?)\s*<<<END_PAGE_$($i + 1)>>>"
+        $mm = [regex]::Match($rawOut, $pat)
+        if ($mm.Success -and -not [string]::IsNullOrWhiteSpace($mm.Groups[1].Value)) {
+            $outArr[$i] = $mm.Groups[1].Value.Trim()
+        } else {
+            $outArr[$i] = [string]$PageTexts[$i]
+        }
+    }
+    return ,$outArr
+}
