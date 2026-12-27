@@ -1700,7 +1700,6 @@ html[data-theme="light"] .auth-input {
   background: var(--glass-subtle);
   color: var(--text);
   font-weight: 700;
-  white-space: nowrap;
 }
 .article-meta {
   display: flex;
