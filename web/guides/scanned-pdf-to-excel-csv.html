@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Extracting Tables from Scanned Exam PDFs, Marksheets &amp; Invoices to Excel / CSV — MLPocr Guides | rahool.me</title>
+  <meta name="description" content="Stop retyping columns manually: learn how to convert photographed price lists, marksheets, bank statements, and exam tables cleanly into Excel or Google Sheets." />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <link rel="canonical" href="https://rahool.me/guides/scanned-pdf-to-excel-csv" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <meta name="google-adsense-account" content="ca-pub-8466864843013706" />
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8466864843013706" crossorigin="anonymous"></script>
+  <meta property="og:title" content="Extracting Tables from Scanned Exam PDFs, Marksheets &amp; Invoices to Excel / CSV — MLPocr Guides | rahool.me" />
+  <meta property="og:description" content="Stop retyping columns manually: learn how to convert photographed price lists, marksheets, bank statements, and exam tables cleanly into Excel or Google Sheets." />
+  <meta property="og:image" content="https://rahool.me/assets/img/hero-ocr.jpg" />
+  <meta property="og:url" content="https://rahool.me/guides/scanned-pdf-to-excel-csv" />
+  <meta property="og:type" content="article" />
+  <script src="/assets/js/theme-init.js?v=1.10.6"></script>
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.10.6" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "MLPocr",
+          "item": "https://rahool.me/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Guides",
+          "item": "https://rahool.me/guides/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Extracting Tables from Scanned Exam PDFs, Marksheets & Invoices to Excel / CSV",
+          "item": "https://rahool.me/guides/scanned-pdf-to-excel-csv"
+        }
+      ]
+    },
+    {
+      "@type": "Article",
+      "headline": "Extracting Tables from Scanned Exam PDFs, Marksheets & Invoices to Excel / CSV",
+      "description": "Stop retyping columns manually: learn how to convert photographed price lists, marksheets, bank statements, and exam tables cleanly into Excel or Google Sheets.",
+      "datePublished": "2026-12-27",
+      "dateModified": "2026-12-27",
+      "author": {
+        "@type": "Person",
+        "name": "Rahul Patel",
+        "url": "https://rahool.me/about"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "MLPocr (rahool.me)",
+        "url": "https://rahool.me/"
+      },
+      "mainEntityOfPage": "https://rahool.me/guides/scanned-pdf-to-excel-csv",
+      "image": "https://rahool.me/assets/img/hero-ocr.jpg"
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <img src="/assets/favicon.svg" alt="MLPocr Logo" width="26" height="26" />
+        <span>MLPocr</span>
+        <span class="brand-divider">|</span>
+        <span class="brand-domain">rahool.me</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="/">OCR Studio</a>
+        <a href="/privacy-tools">Privacy Tools</a>
+        <a href="/searchable-pdf">Searchable PDF</a>
+        <a href="/guides/" class="active">Guides</a>
+        <a href="/#downloads">Apps</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container page-section">
+    <article class="card prose">
+      <nav class="article-breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a> <span>/</span> <a href="/guides/">Guides</a> <span>/</span> <span>Tables &amp; CSV</span>
+      </nav>
+      <span class="guide-tag" style="margin-bottom: 10px;">Tables &amp; CSV</span>
+      <h1>Extracting Tables from Scanned Exam PDFs, Marksheets &amp; Invoices to Excel / CSV</h1>
+      <div class="article-meta">
+        <span>By <strong>Rahul Patel</strong></span>
+        <span>Updated 2026-12-27</span>
+        <span>6 min read</span>
+        <span>Covers Web, Windows &amp; Android v1.10.6</span>
+      </div>
+      <p>Copying a printed table with plain-text OCR almost always fails in the same frustrating way: instead of rows and columns, every cell gets dumped onto a single wrapped paragraph. Whether you are digitizing a university marksheet, a vendor invoice, an attendance roster, or a <em>Match List-I with List-II</em> exam question, structuring output as <strong>TSV (Tab-Separated Values)</strong> or <strong>CSV</strong> lets you paste straight into Excel or Google Sheets in seconds.</p>
+
+<h2>Why Plain Text Breaks Tables</h2>
+<p>Plain text has no native column grid. When a table has three short values in row 1 and a wrapped two-line description in column 2, line-by-line OCR joins unrelated words together. Table Mode instructs the extractor to detect horizontal row baselines and vertical column boundaries, inserting consistent delimiters so spreadsheets map every cell cleanly.</p>
+
+<h2>Choosing the Right Export Format</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Format</th>
+      <th>Best For</th>
+      <th>How to Use It</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Copy for Excel (TSV)</strong></td>
+      <td>Instant paste into Microsoft Excel, LibreOffice Calc, or Google Sheets</td>
+      <td>Click <strong>Copy Excel</strong>, select cell <code>A1</code> in your sheet, and press <code>Ctrl+V</code>. Tabs automatically split columns.</td>
+    </tr>
+    <tr>
+      <td><strong>Save .csv (UTF-8 BOM)</strong></td>
+      <td>Large multi-page tables, Python/pandas scripts, or archiving</td>
+      <td>Download <code>.csv</code> and open directly in Excel. UTF-8 BOM ensures currency symbols (<code>₹</code>, <code>€</code>) and accented names do not garble.</td>
+    </tr>
+    <tr>
+      <td><strong>Markdown Table (<code>.md</code>)</strong></td>
+      <td>Notion, Obsidian, GitHub READMEs, and clean study notes</td>
+      <td>Use pipe-delimited rows (<code>| Col A | Col B |</code>) so tables render neatly inside Markdown editors.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Step-by-Step Workflow for Clean Table Extraction</h2>
+<ol>
+  <li><strong>Keep the table flat and horizontal:</strong> A rotated or warped receipt turns rows slanted, causing left-side values to jump into the wrong row on the right. Deskew or re-shoot straight overhead first.</li>
+  <li><strong>Switch Output Format to Table (Excel/CSV):</strong> In the <a href="/">MLPocr OCR Studio</a> or Windows/Android app, pick <strong>Table (CSV)</strong> before extracting so headers and empty cells stay aligned.</li>
+  <li><strong>Process one dense table per image when possible:</strong> If a page contains two side-by-side small tables, cropping them separately prevents columns from merging across the middle gutter.</li>
+  <li><strong>Review numbers before calculating totals:</strong> Always run a quick <code>=SUM(...)</code> sanity check against the printed grand total on invoices and marksheets.</li>
+</ol>
+
+<h2>Handling Common Table Edge Cases</h2>
+<h3>Merged Header Cells</h3>
+<p>Spreadsheets do not allow raw CSV files to store merged cells. Expect the main heading to occupy the leftmost cell while adjacent cells remain blank—you can re-merge inside Excel after verifying column alignment.</p>
+<h3>Multi-Line Descriptions Inside One Cell</h3>
+<p>If an invoice description wraps across three lines while quantity and price sit on the top line only, check whether blank rows appear underneath in your spreadsheet. Deleting stray blank rows or concatenating the description text restores crisp 1-row-per-item records.</p>
+<h3>Exam "Match List-I with List-II" Tables</h3>
+<p>Competitive exam PDFs frequently pair column <code>(A)–(D)</code> with roman numerals <code>(i)–(iv)</code> inside bordered grids. Extracting in Table Mode keeps left and right prompts clearly separated instead of fusing <code>(A) Seek Time</code> directly into <code>(ii) Time taken...</code>.</p>
+
+<div class="callout-note">
+  <strong>Privacy Note for Bank Statements &amp; Salary Slips</strong>
+  <p>Sensitive financial tables should stay on your own device whenever possible. Run <strong>Standard (Offline Print &amp; PDF)</strong> first, or use the <a href="/privacy-tools">Photo Redactor</a> to black out account numbers and PAN/ID digits before using any cloud AI Vision engine.</p>
+</div>
+
+<h2>After Importing Into Excel or Google Sheets</h2>
+<ul>
+  <li><strong>Strip trailing spaces:</strong> Use <code>=TRIM(A2)</code> if copied text numbers refuse to sum cleanly.</li>
+  <li><strong>Fix text-formatted numbers:</strong> Currency symbols like <code>Rs.</code> or commas inside quoted values may load as text. Use Find &amp; Replace (<code>Ctrl+H</code>) or <em>Data → Text to Columns</em> to convert cleanly to numeric format.</li>
+  <li><strong>Keep original scans linked:</strong> Store your PDF/PNG alongside the exported CSV so you can always audit disputed line items months later.</li>
+</ul>
+      <div style="margin-top: 24px; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--border); background: var(--glass-subtle); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;">
+        <div>
+          <strong style="color: var(--text);">Ready to try this workflow?</strong>
+          <div style="font-size: 0.86rem; color: var(--text-secondary);">Free to use in browser memory — zero forced signups.</div>
+        </div>
+        <a class="btn btn-primary btn-sm" href="/pdf-text-extractor">Open PDF Text Extractor &rarr;</a>
+      </div>
+      <nav class="article-nav" aria-label="Adjacent Guides">
+        <a href="/guides/handwritten-math-to-latex"><span>&larr; Previous Guide</span>How to Convert Handwritten Math Notes &amp; Matrices to Unicode and LaTeX</a><a href="/guides/hindi-devanagari-ocr-tips"><span>Next Guide &rarr;</span>Accurate OCR for Hindi (Devanagari), Tamil, Bengali &amp; Mixed-Script Documents</a>
+      </nav>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div><strong>MLPocr • rahool.me</strong></div>
+      <div class="footer-links">
+        <a href="/">Home</a>
+        <a href="/privacy-tools">Privacy Tools</a>
+        <a href="/searchable-pdf">Searchable PDF</a>
+        <a href="/guides/">Guides</a>
+        <a href="/about">About</a>
+        <a href="/contact">Contact</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms</a>
+        <a href="https://rawh00l.github.io/cuet-pg-cbt-simulator/" target="_blank" rel="noopener">More Apps: CUET CBT ↗</a>
+      </div>
+    </div>
+  </footer>
+  <script src="/assets/js/site.js?v=1.10.6" defer></script>
+</body>
+</html>

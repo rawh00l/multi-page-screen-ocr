@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>How to Convert Handwritten Math Notes &amp; Matrices to Unicode and LaTeX — MLPocr Guides | rahool.me</title>
+  <meta name="description" content="Practical tips for photographing handwritten equations, integrals, fractions, and matrices and converting them accurately into clean Unicode or LaTeX." />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <link rel="canonical" href="https://rahool.me/guides/handwritten-math-to-latex" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <meta name="google-adsense-account" content="ca-pub-8466864843013706" />
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8466864843013706" crossorigin="anonymous"></script>
+  <meta property="og:title" content="How to Convert Handwritten Math Notes &amp; Matrices to Unicode and LaTeX — MLPocr Guides | rahool.me" />
+  <meta property="og:description" content="Practical tips for photographing handwritten equations, integrals, fractions, and matrices and converting them accurately into clean Unicode or LaTeX." />
+  <meta property="og:image" content="https://rahool.me/assets/img/hero-ocr.jpg" />
+  <meta property="og:url" content="https://rahool.me/guides/handwritten-math-to-latex" />
+  <meta property="og:type" content="article" />
+  <script src="/assets/js/theme-init.js?v=1.10.6"></script>
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.10.6" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "MLPocr",
+          "item": "https://rahool.me/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Guides",
+          "item": "https://rahool.me/guides/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "How to Convert Handwritten Math Notes & Matrices to Unicode and LaTeX",
+          "item": "https://rahool.me/guides/handwritten-math-to-latex"
+        }
+      ]
+    },
+    {
+      "@type": "Article",
+      "headline": "How to Convert Handwritten Math Notes & Matrices to Unicode and LaTeX",
+      "description": "Practical tips for photographing handwritten equations, integrals, fractions, and matrices and converting them accurately into clean Unicode or LaTeX.",
+      "datePublished": "2026-12-27",
+      "dateModified": "2026-12-27",
+      "author": {
+        "@type": "Person",
+        "name": "Rahul Patel",
+        "url": "https://rahool.me/about"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "MLPocr (rahool.me)",
+        "url": "https://rahool.me/"
+      },
+      "mainEntityOfPage": "https://rahool.me/guides/handwritten-math-to-latex",
+      "image": "https://rahool.me/assets/img/hero-ocr.jpg"
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <img src="/assets/favicon.svg" alt="MLPocr Logo" width="26" height="26" />
+        <span>MLPocr</span>
+        <span class="brand-divider">|</span>
+        <span class="brand-domain">rahool.me</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="/">OCR Studio</a>
+        <a href="/privacy-tools">Privacy Tools</a>
+        <a href="/searchable-pdf">Searchable PDF</a>
+        <a href="/guides/" class="active">Guides</a>
+        <a href="/#downloads">Apps</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container page-section">
+    <article class="card prose">
+      <nav class="article-breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a> <span>/</span> <a href="/guides/">Guides</a> <span>/</span> <span>Math &amp; Handwriting</span>
+      </nav>
+      <span class="guide-tag" style="margin-bottom: 10px;">Math &amp; Handwriting</span>
+      <h1>How to Convert Handwritten Math Notes &amp; Matrices to Unicode and LaTeX</h1>
+      <div class="article-meta">
+        <span>By <strong>Rahul Patel</strong></span>
+        <span>Updated 2026-12-27</span>
+        <span>6 min read</span>
+        <span>Covers Web, Windows &amp; Android v1.10.6</span>
+      </div>
+      <p>Standard optical character recognition engines were designed around clean newspaper and textbook typefaces. The moment you point a classical engine at handwritten calculus, subscripts, stacked fractions, or bracketed matrices, it flattens two-dimensional math into broken one-line ASCII strings like <code>x~2 + 6 =0</code> or drops integral limits entirely. This guide explains how to capture, preprocess, and convert handwritten math notes into usable Unicode or LaTeX with far fewer manual fixes.</p>
+
+<h2>Why Classical OCR Struggles With Equations</h2>
+<p>Printed text flows left-to-right on a single baseline. Mathematical notation does not: exponents sit half a line higher, matrix rows stack vertically inside tall delimiters, and Greek letters such as <code>&theta;</code>, <code>&lambda;</code>, and <code>&Sigma;</code> look almost identical to handwritten Latin letters when viewed without context. Vision-language OCR engines solve this by reading the whole expression at once—recognizing that a curved line beside <code>dx</code> is an integral sign, not a tilted capital letter <code>S</code> or <code>J</code>.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Notation Element</th>
+      <th>Typical Classical OCR Mistake</th>
+      <th>Unicode Output (Docs / Notes)</th>
+      <th>LaTeX Output (Overleaf / Notion)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Quadratic power</td>
+      <td><code>x~2 - 5x + 6 =0</code></td>
+      <td><code>x² - 5x + 6 = 0</code></td>
+      <td><code>x^2 - 5x + 6 = 0</code></td>
+    </tr>
+    <tr>
+      <td>Square root fraction</td>
+      <td><code>v3 / 2</code> or <code>r3/2</code></td>
+      <td><code>√3 / 2</code></td>
+      <td><code>\frac{\sqrt{3}}{2}</code></td>
+    </tr>
+    <tr>
+      <td>Definite integral</td>
+      <td><code>J 0 1 2x dx</code></td>
+      <td><code>∫₀¹ 2x dx</code></td>
+      <td><code>\int_{0}^{1} 2x \, dx</code></td>
+    </tr>
+    <tr>
+      <td>2×2 matrix</td>
+      <td><code>1 2 3 4</code> (merged line)</td>
+      <td>Row-aligned Unicode brackets</td>
+      <td><code>\begin{bmatrix} 1 &amp; 2 \\ 3 &amp; 4 \end{bmatrix}</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Step 1: Shoot Clean, Shadow-Free Photos</h2>
+<p>Before touching any OCR engine, lighting and angle decide most of your final accuracy:</p>
+<ol>
+  <li><strong>Stand directly overhead:</strong> Hold your phone parallel to the notebook page. A 30-degree tilt shrinks top matrix rows and twists straight fraction bars.</li>
+  <li><strong>Kill diagonal phone shadows:</strong> Step slightly to the side of the ceiling bulb or move near window daylight. Even soft shadows turn blue ballpoint ink almost the same brightness as grey paper.</li>
+  <li><strong>Crop tightly around the worked problems:</strong> Leaving a wooden desk, spiral binding, or adjacent page margins in frame adds clutter that distracts layout grouping.</li>
+  <li><strong>Keep multi-line derivations upright:</strong> If a page is rotated sideways, rotate it upright before scanning so superscripts and denominators stay aligned.</li>
+</ol>
+
+<h2>Step 2: Choose Unicode vs. LaTeX Output</h2>
+<p>Picking the right output format saves you cleanup time later:</p>
+<ul>
+  <li><strong>Choose Visual Unicode</strong> when pasting directly into WhatsApp, Google Docs, Word, Notepad, or study flashcards. Symbols like <code>±</code>, <code>√</code>, <code>×</code>, <code>≤</code>, <code>∑</code>, and <code>x²</code> render cleanly without needing a math parser.</li>
+  <li><strong>Choose LaTeX Math</strong> when pasting into Overleaf, Obsidian (<code>$$...$$</code>), Notion math blocks, Jupyter Notebooks, or Markdown documents that compile equations cleanly.</li>
+</ul>
+
+<h2>Step 3: Separate Diagrams From Typed Equations</h2>
+<p>No text-only format can faithfully reproduce hand-drawn free-body diagrams, Karnaugh maps (K-maps), logic gate circuits, or geometry triangle puzzles. On desktop in <strong>MLPocr v1.10.6</strong>, enable the optional <strong>Include diagram crops (images)</strong> checkbox inside <em>More Options</em> when scanning exam PDFs or notebooks that mix equations with figures. Non-text diagrams stay cropped inline in the Rich View editor and export straight into the generated A4 PDF inside their exact question slots.</p>
+
+<div class="callout-note">
+  <strong>Always Verify Signs &amp; Subscripts Before Submitting</strong>
+  <p>Even strong AI Vision models can occasionally mistake a rushed minus sign for a stray ruled notebook line, or read a messy <code>1</code> as <code>7</code>. Always double-check final negative signs, exponents, and matrix dimensions against the original image—use the side-by-side <strong>Compare Photo</strong> panel on MLPocr Web, Windows, or Android.</p>
+</div>
+
+<h2>Troubleshooting Difficult Pages</h2>
+<ul>
+  <li><strong>Ruled notebook lines interfering with fraction bars:</strong> Enable <em>Boost faded ink</em> so dark pen strokes gain contrast against lighter blue or grey notebook lines.</li>
+  <li><strong>Faint pencil derivations:</strong> Pencil graphite reflects light under bright flash. Turn flash off and shoot under diffuse daylight, or lightly increase image contrast before running OCR.</li>
+  <li><strong>Mixed prose and formulas:</strong> Switch to <a href="/handwriting-to-text">AI Vision Handwriting Mode</a> so explanatory English/Hindi sentences and inline formulas stay in exact reading order.</li>
+</ul>
+
+<h2>When Local OCR Is Still Enough</h2>
+<p>If your page contains only printed linear text (for example, exam instructions or answer explanations with no integrals or fractions), keep processing on local offline OCR to stay fast, completely private, and preserve your daily AI Vision scans strictly for dense equation sheets and cursive pages. For a complete comparison, read <a href="/guides/offline-ocr-vs-ai-vision">Offline Local OCR vs. AI Vision</a>.</p>
+      <div style="margin-top: 24px; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--border); background: var(--glass-subtle); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;">
+        <div>
+          <strong style="color: var(--text);">Ready to try this workflow?</strong>
+          <div style="font-size: 0.86rem; color: var(--text-secondary);">Free to use in browser memory — zero forced signups.</div>
+        </div>
+        <a class="btn btn-primary btn-sm" href="/handwriting-to-text">Open Handwriting to Text Converter &rarr;</a>
+      </div>
+      <nav class="article-nav" aria-label="Adjacent Guides">
+        <a href="/guides/scanned-pdf-to-excel-csv"><span>Next Guide &rarr;</span>Extracting Tables from Scanned Exam PDFs, Marksheets &amp; Invoices to Excel / CSV</a>
+      </nav>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div><strong>MLPocr • rahool.me</strong></div>
+      <div class="footer-links">
+        <a href="/">Home</a>
+        <a href="/privacy-tools">Privacy Tools</a>
+        <a href="/searchable-pdf">Searchable PDF</a>
+        <a href="/guides/">Guides</a>
+        <a href="/about">About</a>
+        <a href="/contact">Contact</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms</a>
+        <a href="https://rawh00l.github.io/cuet-pg-cbt-simulator/" target="_blank" rel="noopener">More Apps: CUET CBT ↗</a>
+      </div>
+    </div>
+  </footer>
+  <script src="/assets/js/site.js?v=1.10.6" defer></script>
+</body>
+</html>

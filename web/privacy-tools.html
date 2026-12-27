@@ -18,8 +18,8 @@
   <meta property="og:image" content="https://rahool.me/assets/img/hero-ocr.jpg" />
   <meta property="og:url" content="https://rahool.me/privacy-tools" />
   <meta property="og:type" content="website" />
-  <script src="/assets/js/theme-init.js?v=1.10.3"></script>
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.10.4" />
+  <script src="/assets/js/theme-init.js?v=1.10.6"></script>
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.10.6" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -78,7 +78,7 @@
         <a href="/">OCR Studio</a>
         <a href="/privacy-tools" class="active">Privacy Tools</a>
         <a href="/searchable-pdf">Searchable PDF</a>
-        <a href="/guide">Guides</a>
+        <a href="/guides/">Guides</a>
         <a href="/#downloads">Apps</a>
       </nav>
     </div>
@@ -180,6 +180,80 @@
         </div>
       </div>
     </section>
+
+    <!-- Rich Educational Reference Section -->
+    <article class="card prose" style="max-width: none;">
+      <h2>Why Client-Side Redaction &amp; Metadata Cleaning Matters</h2>
+      <p>
+        Before sending a photo of an ID card, rent agreement, bank statement, exam admit card, or signed form over WhatsApp, email, or a web portal, two quiet privacy leaks catch most people off guard: <strong>reversible visual hiding</strong> (like translucent highlighter bars or weak blurs) and <strong>invisible metadata</strong> embedded inside image and PDF files.
+      </p>
+      <p>
+        Unlike cloud-based converters that require uploading your sensitive originals to an unknown server just to black out a phone number, all three tools on this page run strictly inside your browser's RAM. When you draw a redaction box and click download, the browser redraws flat raw pixels onto a new PNG canvas — permanently erasing the underlying characters and discarding camera EXIF/GPS tags in the same step.
+      </p>
+
+      <h2>Solid Black Box vs. Blur vs. Pixelate: Which Should You Use?</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Masking Method</th>
+            <th>Safe for ID Numbers &amp; Emails?</th>
+            <th>Safe for Faces / Backgrounds?</th>
+            <th>Why</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Solid Black Box (Recommended)</strong></td>
+            <td>Yes — completely irreversible</td>
+            <td>Yes</td>
+            <td>Replaces original pixel values entirely with flat <code>#000000</code>. Nothing remains to reconstruct or deblur.</td>
+          </tr>
+          <tr>
+            <td><strong>Strong Pixelate Mosaic</strong></td>
+            <td>Only at large block sizes</td>
+            <td>Yes</td>
+            <td>Merges neighboring pixels into uniform squares. Still prefer solid black boxes for Aadhaar, PAN, passport, or card numbers.</td>
+          </tr>
+          <tr>
+            <td><strong>iPhone / Markup Highlighter Pen</strong></td>
+            <td>No — unsafe</td>
+            <td>No</td>
+            <td>Often semi-transparent; simple brightness/contrast sliders in any photo editor can reveal text underneath.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>What Hidden Data Lives Inside Photos and PDFs?</h2>
+      <h3>1. Smartphone Image EXIF &amp; GPS Tags</h3>
+      <p>
+        Original JPEG and HEIC files shot on Android or iPhone frequently store your <strong>exact GPS latitude and longitude</strong> (often accurate to within a few meters), capture date and time, device make/model, lens focal length, and occasionally embedded preview thumbnails. When you strip EXIF on this page, the browser re-encodes the image pixels cleanly without copying any EXIF/XMP/IPTC metadata blocks.
+      </p>
+      <h3>2. PDF Document Properties</h3>
+      <p>
+        Word processors, browsers, and PDF scanners routinely write hidden properties inside every exported file: <code>Title</code>, <code>Author</code> (often your Windows/macOS username or full name), <code>Subject</code>, <code>Keywords</code>, <code>Creator</code> (application name/version), and <code>Producer</code>. Using the PDF Metadata Cleaner wipes those fields in memory via <code>pdf-lib</code> without altering the visible pages or text layout.
+      </p>
+
+      <div class="callout-note">
+        <strong>Practical Tip for Aadhaar, PAN &amp; Admit Cards</strong>
+        <p>
+          Before sharing an ID copy for hotel check-in, rental verification, or online applications, mask the full ID number (or leave only the last 4 digits visible where permitted), add a small text note on a copy explaining the purpose and date, and always export as a fresh flattened PNG. Read our full checklist in <a href="/guides/document-privacy-redaction-guide">Safe Document Sharing: Redacting IDs, Signatures &amp; Metadata</a>.
+        </p>
+      </div>
+
+      <h2>Frequently Asked Questions</h2>
+      <h3>Can someone undo a solid black redaction box exported from here?</h3>
+      <p>
+        No. The exported PNG contains only the flattened composite pixels — there are no hidden layers, vector rectangles, or original image streams underneath.
+      </p>
+      <h3>Does wiping PDF metadata remove text inside the pages?</h3>
+      <p>
+        No. Cleaning metadata removes document-level properties (Author, Title, Subject, Creator, Producer, Creation/Modification timestamps). If a PDF has visible sensitive text on a page, convert that page to an image, redact it with solid black boxes, and rebuild a clean PDF.
+      </p>
+      <h3>Do I need to install software or create an account?</h3>
+      <p>
+        No. Every privacy tool here works immediately in Chrome, Edge, Firefox, or Safari on both desktop and mobile without signing in. For extracting text from already-clean documents, switch to the <a href="/">MLPocr OCR Studio</a> or <a href="/searchable-pdf">Searchable PDF Maker</a>.
+      </p>
+    </article>
   </main>
 
   <footer class="site-footer">
@@ -189,7 +263,7 @@
         <a href="/">Home</a>
         <a href="/privacy-tools">Privacy Tools</a>
         <a href="/searchable-pdf">Searchable PDF</a>
-        <a href="/guide">Guides</a>
+        <a href="/guides/">Guides</a>
         <a href="/about">About</a>
         <a href="/contact">Contact</a>
         <a href="/privacy">Privacy Policy</a>
@@ -200,7 +274,7 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous" defer></script>
-  <script src="/assets/js/site.js?v=1.10.3" defer></script>
+  <script src="/assets/js/site.js?v=1.10.6" defer></script>
   <script src="/assets/js/privacy-tools.js?v=1.9.3" defer></script>
 </body>
 </html>

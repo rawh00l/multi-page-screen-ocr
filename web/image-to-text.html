@@ -19,8 +19,8 @@
   <meta property="og:url" content="https://rahool.me/image-to-text" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
-  <script src="/assets/js/theme-init.js?v=1.10.3"></script>
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.10.4" />
+  <script src="/assets/js/theme-init.js?v=1.10.6"></script>
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.10.6" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -274,6 +274,25 @@
     </div>
   </section>
 
+    <section class="container" style="padding-bottom: 44px;">
+      <article class="card prose" style="max-width: 980px;">
+        <h2>Getting Clean Text From Real-World Photos &amp; Scans</h2>
+        <p>Printed photos often fail not because of the OCR model, but because of tight margins, low screenshot resolution, skewed camera angles, or faint diagonal watermarks behind small serif text. A few quick checks before clicking extract prevent almost every common typo.</p>
+        <ul>
+          <li><strong>Crop out desk backgrounds and dark borders:</strong> Keeping only the paper surface inside frame stops stray shadows or keyboard keys from turning into random punctuation marks.</li>
+          <li><strong>Check contrast on grey or yellow scans:</strong> Enable <em>Boost faded ink</em> when scanning faded thermal receipts, photocopies, or dim textbook margins.</li>
+          <li><strong>Stay local for sensitive documents:</strong> Use <strong>Standard (Offline Print &amp; PDF)</strong> for ID cards, bank receipts, and private contracts so pixels never leave browser memory.</li>
+          <li><strong>Fix minor OCR glitches fast:</strong> Use the <em>Clean</em> button to remove stray double blank lines, and compare suspect digits (<code>0</code> vs <code>O</code>, <code>1</code> vs <code>l</code>) using the original image preview.</li>
+        </ul>
+        <h3>Related In-Depth Guides</h3>
+        <ul>
+          <li><a href="/guides/clean-watermarked-blurry-scans">How to Prepare Watermarked, Shadowed &amp; Blurry Photos for Cleaner OCR</a></li>
+          <li><a href="/guides/fixing-common-ocr-errors">Fixing Common OCR Errors: Broken Exponents, Glued Words &amp; Columns</a></li>
+          <li><a href="/guides/offline-ocr-vs-ai-vision">Offline Local OCR vs. AI Vision: Speed, Privacy &amp; Accuracy Compared</a></li>
+        </ul>
+      </article>
+    </section>
+
   <footer class="site-footer">
     <div class="container footer-grid">
       <div><strong>MLPocr • rahool.me</strong></div>
@@ -282,7 +301,7 @@
         <a href="/handwriting-to-text">Handwriting OCR</a>
         <a href="/pdf-text-extractor">PDF Extractor</a>
         <a href="/screenshot-ocr">Screenshot OCR</a>
-        <a href="/guide">Guides</a>
+        <a href="/guides/">Guides</a>
         <a href="/about">About</a>
         <a href="/contact">Contact</a>
         <a href="/privacy">Privacy</a>
@@ -295,7 +314,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous" defer></script>
   <script src="/assets/js/vendor/jsQR.min.js?v=1.10.0" defer></script>
-  <script src="/assets/js/site.js?v=1.10.3" defer></script>
+  <script src="/assets/js/site.js?v=1.10.6" defer></script>
   <script src="/assets/js/ocr-web.js?v=1.10.0" defer></script>
 </body>
 </html>

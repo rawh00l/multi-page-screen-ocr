@@ -19,8 +19,8 @@
   <meta property="og:url" content="https://rahool.me/screenshot-ocr" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
-  <script src="/assets/js/theme-init.js?v=1.10.3"></script>
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.10.4" />
+  <script src="/assets/js/theme-init.js?v=1.10.6"></script>
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.10.6" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -257,7 +257,7 @@
 
         <h2>Extract Tables to Excel/CSV, Math Formulas &amp; Auto-Capture Lecture Slides</h2>
         <p>
-          Need structured output from screenshots? Choose <strong>Table (Excel/CSV)</strong> to copy tables straight into Google Sheets or Excel, <strong>Markdown (.md)</strong> for Notion and Obsidian notes, or <strong>LaTeX Math</strong> for equations and matrices. For long slide decks or protected browser readers, install <a href="/#downloads">MLPocr v1.10.3 for Windows or Android</a> (or try our <a href="/privacy-tools">client-side Photo Redactor</a>) to auto-capture scrolling pages and export combined PNGs or Searchable PDFs. Working with handwritten photos instead? Open our <a href="/handwriting-to-text">Handwriting to Text Converter</a>.
+          Need structured output from screenshots? Choose <strong>Table (Excel/CSV)</strong> to copy tables straight into Google Sheets or Excel, <strong>Markdown (.md)</strong> for Notion and Obsidian notes, or <strong>LaTeX Math</strong> for equations and matrices. For long slide decks or protected browser readers, install <a href="/#downloads">MLPocr v1.10.6 for Windows or Android</a> (or try our <a href="/privacy-tools">client-side Photo Redactor</a>) to auto-capture scrolling pages and export combined PNGs or Searchable PDFs. Working with handwritten photos instead? Open our <a href="/handwriting-to-text">Handwriting to Text Converter</a>.
         </p>
 
         <h3>Frequently Asked Questions</h3>
@@ -276,6 +276,24 @@
     </div>
   </section>
 
+    <section class="container" style="padding-bottom: 44px;">
+      <article class="card prose" style="max-width: 980px;">
+        <h2>Faster Screenshot &amp; Multi-Slide Capture Workflows</h2>
+        <p>Copying snippets from paused video lectures, non-selectable web portals, code demos, or online slide decks takes only seconds when using direct clipboard paste (<code>Ctrl+V</code>). For larger multi-page documents, switching to dedicated desktop or mobile capture saves hours of manual dragging.</p>
+        <ul>
+          <li><strong>Zoom in before snipping:</strong> At 100% browser zoom, thin fonts can drop to 7–8 px height and confuse <code>rn</code> with <code>m</code>. Increasing zoom slightly to 125–150% produces sharper captures for local OCR.</li>
+          <li><strong>Avoid capturing scrollbars &amp; floating controls:</strong> On Windows <strong>MLPocr v1.10.6</strong>, the Floating Capture Pill is automatically excluded from screenshots via Windows Display Affinity so controls never leak into OCR text.</li>
+          <li><strong>Prevent Page-Down overlap duplicates:</strong> When automating multi-page PDF decks on PC, switch to single-page Fit-to-Page view with <em>Right Arrow</em>, or rely on automatic overlap trimming + line deduplication in desktop Auto-Capture.</li>
+        </ul>
+        <h3>Related In-Depth Guides</h3>
+        <ul>
+          <li><a href="/guides/multi-page-screenshot-ocr">Capturing Multi-Page E-Books &amp; Web Documents Without Clipping or Duplicates</a></li>
+          <li><a href="/guides/fixing-common-ocr-errors">Fixing Common OCR Errors: Broken Exponents, Glued Words &amp; Columns</a></li>
+          <li><a href="/guides/student-study-notes-ocr-workflow">Fast Lecture-Note Digitization Workflow for Students</a></li>
+        </ul>
+      </article>
+    </section>
+
   <footer class="site-footer">
     <div class="container footer-grid">
       <div><strong>MLPocr • rahool.me</strong></div>
@@ -284,7 +302,7 @@
         <a href="/image-to-text">Image to Text</a>
         <a href="/handwriting-to-text">Handwriting OCR</a>
         <a href="/pdf-text-extractor">PDF Extractor</a>
-        <a href="/guide">Guides</a>
+        <a href="/guides/">Guides</a>
         <a href="/about">About</a>
         <a href="/contact">Contact</a>
         <a href="/privacy">Privacy</a>
@@ -297,7 +315,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous" defer></script>
   <script src="/assets/js/vendor/jsQR.min.js?v=1.10.0" defer></script>
-  <script src="/assets/js/site.js?v=1.10.3" defer></script>
+  <script src="/assets/js/site.js?v=1.10.6" defer></script>
   <script src="/assets/js/ocr-web.js?v=1.10.0" defer></script>
 </body>
 </html>

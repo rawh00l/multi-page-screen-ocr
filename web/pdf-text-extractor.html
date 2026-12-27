@@ -19,8 +19,8 @@
   <meta property="og:url" content="https://rahool.me/pdf-text-extractor" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
-  <script src="/assets/js/theme-init.js?v=1.10.3"></script>
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.10.4" />
+  <script src="/assets/js/theme-init.js?v=1.10.6"></script>
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.10.6" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -274,6 +274,25 @@
     </div>
   </section>
 
+    <section class="container" style="padding-bottom: 44px;">
+      <article class="card prose" style="max-width: 980px;">
+        <h2>Working Efficiently With Multi-Page Scanned PDFs</h2>
+        <p>Whether you are pulling text from a 40-page question bank, legacy non-Unicode Hindi circular (such as Kruti Dev PDFs), or scanned vendor invoices, processing locally inside browser memory avoids slow server upload queues and keeps confidential files strictly on your machine.</p>
+        <ul>
+          <li><strong>Check whether the PDF already contains text:</strong> If you can already drag-select text smoothly in Chrome, copy directly. Use OCR whenever selecting text grabs nothing or outputs garbled symbols from broken legacy font encoding.</li>
+          <li><strong>Match format to your goal:</strong> Pick <strong>Normal Text</strong> for prose, <strong>Table (CSV)</strong> for marksheets/invoices/match-the-following exam tables, or <strong>Markdown (.md)</strong> for Obsidian and Notion notes.</li>
+          <li><strong>Strip repeated headers cleanly:</strong> On multi-page chapters, leave <em>Strip headers (3+)</em> enabled to drop running chapter titles and URLs repeated identically on three or more pages.</li>
+          <li><strong>Need visual fidelity plus <code>Ctrl+F</code>?</strong> Use our companion <a href="/searchable-pdf">Searchable PDF Maker</a> to keep original pages untouched while embedding an invisible searchable text layer.</li>
+        </ul>
+        <h3>Related In-Depth Guides</h3>
+        <ul>
+          <li><a href="/guides/scanned-pdf-to-excel-csv">Extracting Tables from Scanned Exam PDFs, Marksheets &amp; Invoices to Excel / CSV</a></li>
+          <li><a href="/guides/searchable-pdf-guide">Searchable PDF (Ctrl+F) vs. Image-Only PDF: How OCR Text Layers Work</a></li>
+          <li><a href="/guides/clean-watermarked-blurry-scans">How to Prepare Watermarked, Shadowed &amp; Blurry Photos for Cleaner OCR</a></li>
+        </ul>
+      </article>
+    </section>
+
   <footer class="site-footer">
     <div class="container footer-grid">
       <div><strong>MLPocr • rahool.me</strong></div>
@@ -282,7 +301,7 @@
         <a href="/image-to-text">Image to Text</a>
         <a href="/handwriting-to-text">Handwriting OCR</a>
         <a href="/screenshot-ocr">Screenshot OCR</a>
-        <a href="/guide">Guides</a>
+        <a href="/guides/">Guides</a>
         <a href="/about">About</a>
         <a href="/contact">Contact</a>
         <a href="/privacy">Privacy</a>
@@ -295,7 +314,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous" defer></script>
   <script src="/assets/js/vendor/jsQR.min.js?v=1.10.0" defer></script>
-  <script src="/assets/js/site.js?v=1.10.3" defer></script>
+  <script src="/assets/js/site.js?v=1.10.6" defer></script>
   <script src="/assets/js/ocr-web.js?v=1.10.0" defer></script>
 </body>
 </html>

@@ -19,8 +19,8 @@
   <meta property="og:url" content="https://rahool.me/searchable-pdf" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
-  <script src="/assets/js/theme-init.js?v=1.10.3"></script>
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.10.4" />
+  <script src="/assets/js/theme-init.js?v=1.10.6"></script>
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.10.6" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -274,6 +274,24 @@
     </div>
   </section>
 
+    <section class="container" style="padding-bottom: 44px;">
+      <article class="card prose" style="max-width: 980px;">
+        <h2>Best Practices for Dual-Layer Searchable PDFs</h2>
+        <p>A searchable PDF places transparent, selectable OCR word coordinates directly behind or over your scanned page photograph. Your original stamps, signatures, tables, and diagrams remain visually identical while gaining instant <code>Ctrl+F</code> search, copy-paste, and screen-reader accessibility across desktop and mobile PDF viewers.</p>
+        <ul>
+          <li><strong>Verify page orientation first:</strong> Rotate sideways or upside-down scans upright before building the PDF so invisible text bounding boxes align cleanly with every word.</li>
+          <li><strong>Select the primary language:</strong> Matching the OCR pack (for example English or Hindi) improves keyword search recall dramatically compared to running default Latin OCR on non-English scans.</li>
+          <li><strong>Clean metadata before public sharing:</strong> After generating your searchable PDF, remove local PC author or software metadata inside <a href="/privacy-tools">Privacy Tools</a> if distributing anonymously.</li>
+        </ul>
+        <h3>Related In-Depth Guides</h3>
+        <ul>
+          <li><a href="/guides/searchable-pdf-guide">Searchable PDF (Ctrl+F) vs. Image-Only PDF: How OCR Text Layers Work</a></li>
+          <li><a href="/guides/document-privacy-redaction-guide">Safe Document Sharing Checklist: Redacting IDs, Signatures &amp; Metadata</a></li>
+          <li><a href="/guides/offline-ocr-vs-ai-vision">Offline Local OCR vs. AI Vision: Speed, Privacy &amp; Accuracy Compared</a></li>
+        </ul>
+      </article>
+    </section>
+
   <footer class="site-footer">
     <div class="container footer-grid">
       <div><strong>MLPocr • rahool.me</strong></div>
@@ -283,7 +301,7 @@
         <a href="/handwriting-to-text">Handwriting OCR</a>
         <a href="/pdf-text-extractor">PDF Extractor</a>
         <a href="/screenshot-ocr">Screenshot OCR</a>
-        <a href="/guide">Guides</a>
+        <a href="/guides/">Guides</a>
         <a href="/about">About</a>
         <a href="/contact">Contact</a>
         <a href="/privacy">Privacy</a>
@@ -296,7 +314,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous" defer></script>
   <script src="/assets/js/vendor/jsQR.min.js?v=1.10.0" defer></script>
-  <script src="/assets/js/site.js?v=1.10.3" defer></script>
+  <script src="/assets/js/site.js?v=1.10.6" defer></script>
   <script src="/assets/js/ocr-web.js?v=1.10.0" defer></script>
 </body>
 </html>

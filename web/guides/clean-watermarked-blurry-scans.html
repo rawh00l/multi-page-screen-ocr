@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>How to Prepare Watermarked, Shadowed &amp; Blurry Photos for Cleaner OCR — MLPocr Guides | rahool.me</title>
+  <meta name="description" content="Practical preprocessing techniques—upscaling, background whitening, cropping, and glare control—that dramatically improve OCR accuracy on real-world exam PDFs and phone scans." />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <link rel="canonical" href="https://rahool.me/guides/clean-watermarked-blurry-scans" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <meta name="google-adsense-account" content="ca-pub-8466864843013706" />
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8466864843013706" crossorigin="anonymous"></script>
+  <meta property="og:title" content="How to Prepare Watermarked, Shadowed &amp; Blurry Photos for Cleaner OCR — MLPocr Guides | rahool.me" />
+  <meta property="og:description" content="Practical preprocessing techniques—upscaling, background whitening, cropping, and glare control—that dramatically improve OCR accuracy on real-world exam PDFs and phone scans." />
+  <meta property="og:image" content="https://rahool.me/assets/img/hero-ocr.jpg" />
+  <meta property="og:url" content="https://rahool.me/guides/clean-watermarked-blurry-scans" />
+  <meta property="og:type" content="article" />
+  <script src="/assets/js/theme-init.js?v=1.10.6"></script>
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.10.6" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "MLPocr",
+          "item": "https://rahool.me/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Guides",
+          "item": "https://rahool.me/guides/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "How to Prepare Watermarked, Shadowed & Blurry Photos for Cleaner OCR",
+          "item": "https://rahool.me/guides/clean-watermarked-blurry-scans"
+        }
+      ]
+    },
+    {
+      "@type": "Article",
+      "headline": "How to Prepare Watermarked, Shadowed & Blurry Photos for Cleaner OCR",
+      "description": "Practical preprocessing techniques\u2014upscaling, background whitening, cropping, and glare control\u2014that dramatically improve OCR accuracy on real-world exam PDFs and phone scans.",
+      "datePublished": "2026-12-27",
+      "dateModified": "2026-12-27",
+      "author": {
+        "@type": "Person",
+        "name": "Rahul Patel",
+        "url": "https://rahool.me/about"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "MLPocr (rahool.me)",
+        "url": "https://rahool.me/"
+      },
+      "mainEntityOfPage": "https://rahool.me/guides/clean-watermarked-blurry-scans",
+      "image": "https://rahool.me/assets/img/hero-ocr.jpg"
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <img src="/assets/favicon.svg" alt="MLPocr Logo" width="26" height="26" />
+        <span>MLPocr</span>
+        <span class="brand-divider">|</span>
+        <span class="brand-domain">rahool.me</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="/">OCR Studio</a>
+        <a href="/privacy-tools">Privacy Tools</a>
+        <a href="/searchable-pdf">Searchable PDF</a>
+        <a href="/guides/" class="active">Guides</a>
+        <a href="/#downloads">Apps</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container page-section">
+    <article class="card prose">
+      <nav class="article-breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a> <span>/</span> <a href="/guides/">Guides</a> <span>/</span> <span>Accuracy Tips</span>
+      </nav>
+      <span class="guide-tag" style="margin-bottom: 10px;">Accuracy Tips</span>
+      <h1>How to Prepare Watermarked, Shadowed &amp; Blurry Photos for Cleaner OCR</h1>
+      <div class="article-meta">
+        <span>By <strong>Rahul Patel</strong></span>
+        <span>Updated 2026-12-27</span>
+        <span>6 min read</span>
+        <span>Covers Web, Windows &amp; Android v1.10.6</span>
+      </div>
+      <p>When OCR outputs messy text like <code>Md&amp;l Lis-I equdion pa±ola Ct•ooæ</code>, the engine itself is rarely the only culprit. Small screenshots, diagonal website watermarks, phone shadows, and heavy JPEG compression destroy fine letter edges before recognition even starts. Fixing the input image takes seconds and often doubles accuracy—even on free offline OCR.</p>
+
+<h2>1. Why Diagonal Watermarks Destroy Local OCR</h2>
+<p>Many free study PDFs stamp huge diagonal grey or light-blue text (e.g. site names or coaching logos) directly behind black question text. Classical OCR segments dark pixels into connected letter blobs; where a faint grey stroke crosses a thin <code>t</code>, <code>h</code>, or <code>c</code>, the algorithm merges them together into weird symbols or splits words right in half.</p>
+<p><strong>The fix — Watermark Whitening:</strong> Light watermarks usually sit at higher brightness values (luminance ~190–235 out of 255), whereas real printed body ink sits far darker (luminance ~0–120). Pushing bright, low-saturation pixels cleanly to pure white (<code>#FFFFFF</code>) while stretching darker strokes toward crisp black erases most diagonal stamps without harming body text.</p>
+
+<h2>2. Upscaling Low-Resolution Screenshots</h2>
+<p>Capturing a full PDF page on a 1080p laptop screen often yields an image only <code>750–900 px</code> wide. At that scale, lowercase letters like <code>e</code>, <code>a</code>, and <code>c</code> may be only 7–9 pixels tall—barely enough pixels to distinguish <code>cl</code> from <code>d</code>, or <code>rn</code> from <code>m</code>. Upscaling the image <strong>2× to 2.5× using Bicubic interpolation</strong> before passing it to OCR gives the recognizer smoother curves and cleaner spacing between narrow characters.</p>
+
+<h2>3. Eliminating Phone Camera Shadows &amp; Yellow Paper Cast</h2>
+<ul>
+  <li><strong>Enable Boost Faded Ink:</strong> Normalizes uneven lighting across curved book pages so a dim left margin reads just as clearly as a bright right margin.</li>
+  <li><strong>Avoid direct camera flash on shiny paper:</strong> Flash creates a blown-out white hotspot in the center of the page that erases words permanently. Move toward diffuse side daylight instead.</li>
+  <li><strong>Use zoom-level clarity instead of heavy digital zoom:</strong> Move the camera slightly closer rather than pinching to 4× digital zoom.</li>
+</ul>
+
+<h2>4. Common Image Artifacts &amp; Quick Fixes</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Problem Seen in Image</th>
+      <th>Symptom in OCR Output</th>
+      <th>Quick Fix</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Small screenshot (&lt; 950 px wide)</td>
+      <td><code>rn</code> read as <code>m</code>, missing punctuation, broken options</td>
+      <td>Zoom in cleanly inside browser (125–150%) or enable 2.5× upscale (automatic in MLPocr v1.10.6)</td>
+    </tr>
+    <tr>
+      <td>Grey diagonal watermark stamp</td>
+      <td>Random capital letters &amp; symbols fused mid-word</td>
+      <td>Enable <em>Boost faded ink</em> / watermark whitening, or switch to AI Vision</td>
+    </tr>
+    <tr>
+      <td>Two-column textbook layout</td>
+      <td>Left column line 1 glued directly to right column line 1</td>
+      <td>Crop one column per capture, or use AI Vision layout parsing</td>
+    </tr>
+    <tr>
+      <td>Dark-mode screenshot (white text on black)</td>
+      <td>Skipped text or empty results on some older engines</td>
+      <td>Light-mode capture works best for offline OCR; AI Vision handles both</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>5. Removing Repeated Running Headers &amp; Footers</h2>
+<p>Multi-page books repeat the same chapter title, website URL, or page number at the top and bottom of every sheet. Keeping <strong>Strip repeated headers/watermarks (3+ pages)</strong> enabled removes lines that appear identically across three or more pages—leaving clean, uninterrupted prose ready for study notes or text-to-speech readers.</p>
+      <div style="margin-top: 24px; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--border); background: var(--glass-subtle); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;">
+        <div>
+          <strong style="color: var(--text);">Ready to try this workflow?</strong>
+          <div style="font-size: 0.86rem; color: var(--text-secondary);">Free to use in browser memory — zero forced signups.</div>
+        </div>
+        <a class="btn btn-primary btn-sm" href="/image-to-text">Open Image to Text Studio &rarr;</a>
+      </div>
+      <nav class="article-nav" aria-label="Adjacent Guides">
+        <a href="/guides/searchable-pdf-guide"><span>&larr; Previous Guide</span>Searchable PDF (Ctrl+F) vs. Image-Only PDF: How Invisible OCR Text Layers Work</a><a href="/guides/multi-page-screenshot-ocr"><span>Next Guide &rarr;</span>Capturing Multi-Page E-Books &amp; Web Documents Without Clipping or Duplicates</a>
+      </nav>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div><strong>MLPocr • rahool.me</strong></div>
+      <div class="footer-links">
+        <a href="/">Home</a>
+        <a href="/privacy-tools">Privacy Tools</a>
+        <a href="/searchable-pdf">Searchable PDF</a>
+        <a href="/guides/">Guides</a>
+        <a href="/about">About</a>
+        <a href="/contact">Contact</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms</a>
+        <a href="https://rawh00l.github.io/cuet-pg-cbt-simulator/" target="_blank" rel="noopener">More Apps: CUET CBT ↗</a>
+      </div>
+    </div>
+  </footer>
+  <script src="/assets/js/site.js?v=1.10.6" defer></script>
+</body>
+</html>
