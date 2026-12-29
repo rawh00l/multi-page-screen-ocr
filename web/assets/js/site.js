@@ -185,21 +185,48 @@
     const linkEl = recEl.querySelector("[data-rec-link]");
 
     if (isAndroid && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.10.3 (ARM64)";
+      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.10.5 (ARM64)";
       subEl.textContent =
-        "Native Searchable PDF export, ML Kit QR & Barcode Scanner, Compare Photo verify, Smart Border Crop, Offline Hindi/Devanagari pack & OCR+Translate.";
+        "Hardware-first ML Kit + multi-key AI failover, theme-adaptive Fluent Layers icons, Searchable PDF, Compare Photo & Hindi/Devanagari pack.";
       linkEl.href = "/api/download?asset=arm64";
       linkEl.setAttribute("data-download-asset", "arm64");
-      linkEl.textContent = "Download APK (v1.10.3)";
+      linkEl.removeAttribute("target");
+      linkEl.textContent = "Download APK (v1.10.5)";
     } else if (isWin && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for your Windows PC — MLPocr v1.10.3 Setup (.exe)";
+      titleEl.textContent = "Recommended for your Windows PC — Get MLPocr on Microsoft Store";
       subEl.textContent =
-        "Upgraded Floating Capture Pill (Header + Global Ctrl+Shift+F + Min button), non-clipping Options workspace, Lock-free Updater & Searchable PDF.";
-      linkEl.href = "/api/download?asset=win";
-      linkEl.setAttribute("data-download-asset", "win");
-      linkEl.textContent = "Download Windows Installer (v1.10.3)";
+        "Official Store install (zero SmartScreen warning, automatic updates). Direct v1.10.6 EXE installer & portable ZIP also available below.";
+      linkEl.href = "https://apps.microsoft.com/detail/9pppq0kt4zn6";
+      linkEl.setAttribute("target", "_blank");
+      linkEl.setAttribute("rel", "noopener");
+      linkEl.removeAttribute("data-download-asset");
+      linkEl.textContent = "Get it from Microsoft Store";
     }
   }
+
+  // Privacy-safe, zero-cookie download & Microsoft Store click counter
+  function trackDownloadClick(target) {
+    if (!target) return;
+    try {
+      const payload = JSON.stringify({ target });
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon("/api/track", new Blob([payload], { type: "application/json" }));
+      } else {
+        fetch("/api/track", { method: "POST", body: payload, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
+      }
+    } catch {}
+  }
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a[href]");
+    if (!a) return;
+    const href = a.getAttribute("href") || "";
+    if (href.includes("apps.microsoft.com/detail/9pppq0kt4zn6")) {
+      trackDownloadClick("store");
+      return;
+    }
+    const dlAsset = a.getAttribute("data-download-asset");
+    if (dlAsset) trackDownloadClick(dlAsset);
+  }, true);
 
   // Optional Account Auth (Minimal Signup/Login, Google Sign-In, App Download Gate & Saved Key Sync)
   const authState = {

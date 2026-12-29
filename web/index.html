@@ -6,7 +6,7 @@
   <title>MLPocr — Free Multi-Page PDF, Image &amp; Handwriting Text Extractor | rahool.me</title>
   <meta
     name="description"
-    content="Free online text extractor for screenshots, multi-page PDFs, images, and cursive handwritten notes. Unlimited client-side OCR + AI Handwriting Vision + Windows &amp; Android apps."
+    content="Free online text extractor for screenshots, multi-page PDFs, images, and cursive handwritten notes. Client-side OCR (up to 50 pages/batch) + AI Handwriting Vision + Windows &amp; Android apps."
   />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <meta name="theme-color" content="#020202" />
@@ -32,9 +32,9 @@
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="MLPocr — Free Image, PDF &amp; Handwriting OCR" />
-  <meta name="twitter:description" content="Unlimited offline browser PDF/image OCR + free daily AI Handwriting Vision + Windows &amp; Android apps." />
+  <meta name="twitter:description" content="Offline browser PDF/image OCR (up to 50/batch) + free daily AI Handwriting Vision + Windows &amp; Android apps." />
   <meta name="twitter:image" content="https://rahool.me/assets/img/hero-ocr.jpg" />
-  <script src="/assets/js/theme-init.js?v=1.10.3"></script>
+  <script src="/assets/js/theme-init.js?v=1.10.7"></script>
   <link rel="stylesheet" href="/assets/css/style.css?v=1.10.7" />
   <script type="application/ld+json">
     {
@@ -48,16 +48,18 @@
           "image": "https://rahool.me/assets/img/hero-ocr.jpg",
           "applicationCategory": "UtilitiesApplication",
           "operatingSystem": "Web, Windows 10, Windows 11, Android 8.0+",
-          "softwareVersion": "1.10.3",
-          "downloadUrl": "https://github.com/rawh00l/multi-page-screen-ocr/releases/latest",
+          "softwareVersion": "1.10.6",
+          "downloadUrl": "https://apps.microsoft.com/detail/9pppq0kt4zn6",
           "isAccessibleForFree": true,
           "featureList": [
-            "No-paywall client-side image to text extraction (Tesseract.js & PDF.js)",
+            "No-paywall client-side image to text extraction (Tesseract.js & PDF.js, up to 50 pages/batch)",
             "Offline batch PDF text extraction & Searchable PDF (invisible Ctrl+F text layer) in browser with zero server upload",
             "Markdown (.md) Notion/Obsidian notes, Table CSV/Excel, and LaTeX/Unicode Math OCR",
             "Instant Ctrl+V clipboard screenshot batch queue",
             "Optional account sign-in (Email or Google) for native installers and encrypted saved Gemini key sync",
-            "Auto-capture scrolling presentation slides and save captures as PNG/PDF"
+            "Auto-capture scrolling presentation slides and save captures as PNG/PDF",
+            "1-Click OCR + Translate and regional script switcher (Hindi, Tamil, Bengali, Arabic, Japanese, English)",
+            "Chrome & Edge Web Clipper extension + Windows Global Quick-Snap hotkey (Ctrl+Shift+O)"
           ],
           "author": {
             "@type": "Person",
@@ -76,9 +78,8 @@
             }
           },
           "sameAs": [
+            "https://apps.microsoft.com/detail/9pppq0kt4zn6",
             "https://github.com/rawh00l/multi-page-screen-ocr",
-            "1-Click OCR + Translate and regional script switcher (Hindi, Tamil, Bengali, Arabic, Japanese, English)",
-            "Chrome & Edge Web Clipper extension + Windows Global Quick-Snap hotkey (Ctrl+Shift+O)",
             "https://github.com/rawh00l/multi-page-screen-ocr/releases/tag/v1.10.6"
           ],
           "offers": {
@@ -95,7 +96,7 @@
             {
               "@type": "HowToStep",
               "name": "Choose OCR Engine",
-              "text": "Pick Standard Print & PDF for unlimited local browser extraction, or AI Vision for cursive handwritten notebook notes."
+              "text": "Pick Standard Print & PDF for local browser extraction (up to 50 pages/batch), or AI Vision for cursive handwritten notebook notes."
             },
             {
               "@type": "HowToStep",
@@ -125,7 +126,7 @@
               "name": "How does the free daily AI Handwriting allowance work?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Visitors receive a daily allowance of free AI Handwriting scans served through a protected edge proxy with zero signup required. Standard Printed and PDF OCR stays unlimited at all times, and you can paste your own Gemini API key inside your open tab anytime."
+                "text": "Visitors receive a daily allowance of free AI Handwriting scans served through a protected edge proxy with zero signup required. Standard Printed and PDF OCR works locally at up to 50 pages per batch with no signup, and you can paste your own Gemini API key inside your open tab anytime."
               }
             },
             {
@@ -254,7 +255,7 @@
 
           <div class="engine-hint-row">
             <span id="engineHintText">
-              Standard runs locally in your browser — unlimited PDF and printed text with zero uploads.
+              Standard runs locally in your browser — up to 50 pages/batch with zero uploads.
             </span>
             <span id="nextStepCue" class="next-step-pill">
               Step 1/3 → Add Images, PDF, or Paste Ctrl+V
@@ -448,11 +449,11 @@
         <div>
           <strong data-rec-title>Recommended for Your Device — MLPocr v1.10.6</strong>
           <div data-rec-sub class="rec-sub">
-            Float an always-on-top Capture Pill on Windows, export Ctrl+F Searchable PDFs offline on Windows &amp; Android, decode QR/Barcodes, or snip Chrome/Edge tabs. Free optional sign-in or 1-click Guest download.
+            Install cleanly from the Microsoft Store on Windows (zero SmartScreen warning), grab the Android APK, or add the Chrome/Edge Web Clipper.
           </div>
         </div>
-        <a data-rec-link href="/api/download?asset=win" data-download-asset="win" class="btn btn-primary">
-          Download v1.10.6
+        <a data-rec-link href="https://apps.microsoft.com/detail/9pppq0kt4zn6" target="_blank" rel="noopener" class="btn btn-primary">
+          Get it from Microsoft Store
         </a>
       </div>
 
@@ -589,7 +590,7 @@ fdb942f07ce8c66809f993aae07ee09e616d3396423fe3f3a7b42d78bbd7d155  WebClipper-Chr
               Load scanned question papers, lecture handouts, or textbook chapters directly from disk. Client-side PDF.js renders sharp 2x pages inside your browser without uploading a single byte.
             </p>
             <ul class="feature-list">
-              <li>Runs unlimited offline WebAssembly recognition after initial load.</li>
+              <li>Runs offline WebAssembly recognition after initial load (up to 50 pages/batch in browser).</li>
               <li>Optional 2x Upscaling sharpens tiny slide labels before extraction.</li>
             </ul>
           </div>
@@ -877,7 +878,7 @@ Android App (ARM64 / ARMv7 / x86_64 APKs):
             <span class="faq-icon">+</span>
           </button>
           <div class="faq-body">
-            Visitors receive a daily allowance of free AI Handwriting scans served securely through our Cloudflare proxy (keeping our server key hidden from abuse). Standard Printed &amp; PDF OCR stays unlimited at all times, and you can switch to your own Google AI Studio key inside your open tab anytime.
+            Visitors receive a daily allowance of free AI Handwriting scans served securely through our Cloudflare proxy (keeping our server key hidden from abuse). Standard Printed &amp; PDF OCR works locally at up to 50 pages/batch with no account required, and you can switch to your own Google AI Studio key inside your open tab anytime.
           </div>
         </div>
 
@@ -1007,7 +1008,7 @@ Android App (ARM64 / ARMv7 / x86_64 APKs):
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous" defer></script>
   <script src="/assets/js/vendor/jsQR.min.js?v=1.10.0" defer></script>
-  <script src="/assets/js/site.js?v=1.10.3" defer></script>
+  <script src="/assets/js/site.js?v=1.10.7" defer></script>
   <script src="/assets/js/ocr-web.js?v=1.10.7" defer></script>
 </body>
 </html>
