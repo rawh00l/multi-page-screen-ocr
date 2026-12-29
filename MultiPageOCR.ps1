@@ -848,10 +848,11 @@ function Select-ScreenRegion {
                   <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
                     <StackPanel>
                       <TextBlock Text="About MLPocr Desktop" FontWeight="Bold" FontSize="13" Margin="0,0,0,6"/>
-                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.10.3 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
+                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.10.6 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
                       <WrapPanel>
                         <Button x:Name="BtnSetAbout" Content="About &amp; Feature Summary" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,4"/>
-                        <Button x:Name="BtnSetReleases" Content="Download &amp; Release History (GitHub)" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,0,4"/>
+                        <Button x:Name="BtnSetReleases" Content="Download &amp; Release History (GitHub)" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,4"/>
+                        <Button x:Name="BtnSetRateStore" Content="Rate MLPocr on Microsoft Store" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,0,4" ToolTip="Enjoying MLPocr? Leave an honest review on the Microsoft Store"/>
                       </WrapPanel>
                     </StackPanel>
                   </Border>
@@ -3491,6 +3492,10 @@ function Show-AboutDialog {
         @{
             Heading = "Key Features"
             Body = "• Instant Offline Print OCR via Microsoft Windows.Media.Ocr + Built-in Windows.Data.Pdf renderer.`n• AI Vision Mode (Google Gemini Auto-Latest / Local Ollama) for cursive handwriting, Hindi/Tamil scripts, tables, Markdown, and LaTeX math.`n• Smart 'Boost faded ink' cleaner + Auto-EXIF orientation fix for phone photos.`n• Categorized Settings, System Tray Mode, Keep Awake, Completion Sound Alerts & Seamless Header Auto-Updater."
+        },
+        @{
+            Heading = "Support & Reviews"
+            Body = "• Website & Guides: https://rahool.me/guides/`n• Support: https://rahool.me/contact  (mlpocr-support@googlegroups.com)`n• Rate on Microsoft Store: https://apps.microsoft.com/detail/9pppq0kt4zn6 (also linked under Settings -> Application)"
         }
     )
 }
@@ -4155,6 +4160,13 @@ function Initialize-SettingsSubPage {
     # --- Tab 3: Application ---
     $window.FindName("BtnSetAbout").Add_Click({ Show-AboutDialog })
     $window.FindName("BtnSetReleases").Add_Click({ Start-Process "https://github.com/rawh00l/multi-page-screen-ocr/blob/main/DOWNLOADS.md" })
+    $btnRateStore = $window.FindName("BtnSetRateStore")
+    if ($btnRateStore) {
+        $btnRateStore.Add_Click({
+            try { Start-Process "ms-windows-store://review/?ProductId=9pppq0kt4zn6" }
+            catch { try { Start-Process "https://apps.microsoft.com/detail/9pppq0kt4zn6" } catch {} }
+        })
+    }
 
     $window.FindName("ChkSetPreventSleep").Add_Click({ param($s,$e) $script:PreventSleep = [bool]$s.IsChecked; Sync-KeepAwakeState; Save-AppSettings })
     $window.FindName("ChkSetKeepTray").Add_Click({ param($s,$e) $script:KeepInTray = [bool]$s.IsChecked; Sync-SystemTrayIcon; Save-AppSettings })
