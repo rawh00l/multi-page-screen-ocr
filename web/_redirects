@@ -1,2 +1,4 @@
 /cuet-pg-cbt-simulator https://rawh00l.github.io/cuet-pg-cbt-simulator/ 301
 /cuet-pg-cbt-simulator/* https://rawh00l.github.io/cuet-pg-cbt-simulator/:splat 301
+/guide /guides/ 301
+/guide/ /guides/ 301

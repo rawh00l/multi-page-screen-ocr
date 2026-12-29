@@ -35,7 +35,7 @@
   <meta name="twitter:description" content="Unlimited offline browser PDF/image OCR + free daily AI Handwriting Vision + Windows &amp; Android apps." />
   <meta name="twitter:image" content="https://rahool.me/assets/img/hero-ocr.jpg" />
   <script src="/assets/js/theme-init.js?v=1.10.3"></script>
-  <link rel="stylesheet" href="/assets/css/style.css?v=1.10.4" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=1.10.7" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -117,7 +117,7 @@
               "name": "Are my uploaded documents or personal API keys stored on rahool.me?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "No. Standard Print and PDF scans run entirely inside your browser tab without touching external servers. Free AI Vision handwriting scans forward payloads ephemerally without storing images or text to disk, and personal Gemini keys live strictly in active browser tab memory."
+                "text": "No. Standard Print and PDF scans run entirely inside your browser tab (up to 50 pages/batch) without touching external servers. Free AI Vision handwriting scans forward payloads ephemerally without storing images or text to disk. Personal Gemini keys stay strictly in active browser tab memory for guests, or AES-GCM encrypted if you optionally sign in for Account Sync."
               }
             },
             {
@@ -171,8 +171,8 @@
           fetchpriority="high"
           decoding="async"
         />
-        <a href="#downloads" class="hero-frame-pill">
-          MLPocr v1.10.6 — Floating PC Pill, Non-Clipping Options &amp; Theme Sync &nbsp;›
+        <a href="https://apps.microsoft.com/detail/9pppq0kt4zn6" target="_blank" rel="noopener" class="hero-frame-pill">
+          MLPocr v1.10.6 &bull; Now on Microsoft Store &nbsp;&rsaquo;
         </a>
       </div>
 
@@ -194,7 +194,8 @@
           </p>
           <div class="hero-cta-row">
             <a href="#workbench" class="btn btn-primary btn-lg">Launch Extractor</a>
-            <a href="#downloads" class="btn btn-lg">Get Native Apps</a>
+            <a href="https://apps.microsoft.com/detail/9pppq0kt4zn6" target="_blank" rel="noopener" class="btn btn-lg">Microsoft Store</a>
+            <a href="#downloads" class="btn btn-lg">All Downloads</a>
           </div>
         </div>
       </div>
@@ -208,7 +209,7 @@
         <div>
           <h2 class="section-display">EXTRACT IN SECONDS</h2>
           <p class="section-sub">
-            Switch seamlessly between unlimited offline browser OCR and AI Handwriting Vision.
+            Switch seamlessly between offline browser OCR (up to 50 pages/batch) and AI Handwriting Vision.
           </p>
         </div>
       </div>
@@ -1007,6 +1008,6 @@ Android App (ARM64 / ARMv7 / x86_64 APKs):
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous" defer></script>
   <script src="/assets/js/vendor/jsQR.min.js?v=1.10.0" defer></script>
   <script src="/assets/js/site.js?v=1.10.3" defer></script>
-  <script src="/assets/js/ocr-web.js?v=1.10.0" defer></script>
+  <script src="/assets/js/ocr-web.js?v=1.10.7" defer></script>
 </body>
 </html>

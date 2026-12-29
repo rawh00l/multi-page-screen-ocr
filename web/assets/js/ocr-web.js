@@ -621,7 +621,7 @@
       elEngineHint.textContent =
         state.engine === "vision"
           ? "AI Vision uploads images over HTTPS to Google Gemini (not stored on disk) for cursive notes, matrices & equations."
-          : "Standard runs locally in your browser — unlimited PDF and printed text with zero uploads.";
+          : "Standard runs locally in your browser — up to 50 pages/batch PDF & printed text with zero uploads.";
     }
     if (elToggleByok) {
       elToggleByok.style.display = state.engine === "vision" ? "inline-flex" : "none";
@@ -943,6 +943,8 @@
   if (elBtnLoadSample) {
     elBtnLoadSample.addEventListener("click", async () => {
       clearAlert();
+      // Handwritten sample reads accurately in AI Vision; switch cleanly for a great first-time demo
+      setEngine("vision", { confirmedCloudUpload: true });
       try {
         const resp = await fetch("/assets/img/sample-handwriting.webp");
         if (!resp.ok) throw new Error("Sample unavailable");
@@ -950,6 +952,7 @@
         const entry = await loadImageFromFile(blob, "sample-handwriting-note.webp");
         state.queue.push(entry);
         updateQueueUi();
+        showFriendlyAlert("Handwritten sample loaded — switched to AI Vision for accurate reading. Click 'Extract & Copy Text'.", "warn");
         return;
       } catch {
         // Fallback canvas if offline without cached asset
@@ -971,6 +974,7 @@
         height: canvas.height,
       });
       updateQueueUi();
+      showFriendlyAlert("Sample note loaded — switched to AI Vision. Click 'Extract & Copy Text'.", "warn");
     });
   }
 
