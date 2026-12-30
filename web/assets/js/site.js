@@ -185,13 +185,13 @@
     const linkEl = recEl.querySelector("[data-rec-link]");
 
     if (isAndroid && titleEl && subEl && linkEl) {
-      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.10.5 (ARM64)";
+      titleEl.textContent = "Recommended for your Android phone — MLPocr v1.10.6 (ARM64)";
       subEl.textContent =
         "Hardware-first ML Kit + multi-key AI failover, theme-adaptive Fluent Layers icons, Searchable PDF, Compare Photo & Hindi/Devanagari pack.";
       linkEl.href = "/api/download?asset=arm64";
       linkEl.setAttribute("data-download-asset", "arm64");
       linkEl.removeAttribute("target");
-      linkEl.textContent = "Download APK (v1.10.5)";
+      linkEl.textContent = "Download APK (v1.10.6)";
     } else if (isWin && titleEl && subEl && linkEl) {
       titleEl.textContent = "Recommended for your Windows PC — Get MLPocr on Microsoft Store";
       subEl.textContent =

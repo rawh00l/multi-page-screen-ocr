@@ -9,7 +9,7 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.10.6 (Latest)** | 2026-12-26 | [MLPocr-Setup.exe](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.6/MLPocr-Setup.exe) ([Lean ZIP](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.6/Multi-Page-Screen-OCR-win.zip)) | 931.5 KB / 802.2 KB | **Exam PDF Upgrade:** Pill capture exclusion (`WDA_EXCLUDEFROMCAPTURE`), scroll overlap crop & line dedupe, `2.5×` watermark whitening, batched text-only AI proofread, opt-in inline diagram crops + Rich View & inline-image PDF, 2D-only barcode scan, and desktop shortcut icon cache refresh. |
+| **v1.10.6 (Latest)** | 2026-12-30 | [MLPocr-Setup.exe](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.6/MLPocr-Setup.exe) ([Lean ZIP](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.6/Multi-Page-Screen-OCR-win.zip)) | 936.5 KB / 807.3 KB | **Fluent Studio Polish:** Unified click/drag-drop/Ctrl+V upload zone, side-by-side **More Options**, in-memory Compare Cache (up to 40 snaps paired with OCR output), theme-adaptive Fluent Layers header icon, dark/light native dropdowns & scrollbars, ink-aware overlap detection, and bullet/top-line OCR fixes. |
 | **v1.10.5** | 2026-12-26 | [MLPocr-Setup.exe](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.5/MLPocr-Setup.exe) ([Lean ZIP](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.5/Multi-Page-Screen-OCR-win.zip)) | 919.5 KB / 790.4 KB | **Theme-Adaptive Fluent Layers Icons, Settings & Taskbar Hotfix:** Added Light/Dark auto-switching Fluent Layers icons (taskbar, tray, titlebar), pinned `WM_SETICON` handles across GC, and fixed `SelectedIndex` / `Text` errors across Settings controls. |
 | **v1.10.4** | 2026-12-26 | [MLPocr-Setup.exe](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.4/MLPocr-Setup.exe) ([Lean ZIP](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.4/Multi-Page-Screen-OCR-win.zip)) | 624 KB / 508 KB | **Smart Auto Routing, Multi-Key Failover, Live Streaming, Viewport Snap, JPG/PNG Save, Text PDF & Fluent UI:** Hardware-first OCR saves API limits, calibrates browser viewports cleanly, streams output live page-by-page, and exports edited text straight to A4 PDF. |
 | **v1.10.3** | 2026-12-23 | [MLPocr-Setup.exe](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.3/MLPocr-Setup.exe) ([Lean ZIP](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.3/Multi-Page-Screen-OCR-win.zip)) | 613.0 KB / 496.8 KB | **Floating Pill + Non-Clipping Options:** Header **`Float Pill`** + global `Ctrl+Shift+F`, top-center Pill + `Min` button, and unified scrollable workspace so **`Options`** never hides behind Extracted Output. |
@@ -54,7 +54,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.10.5 (Latest)** | 2026-12-26 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.5/MultiPageScreenOCR-arm64-v8a.apk) | 11.42 MB | **Crisp Light Theme Contrast & Full-Screen Fluent/iOS Settings:** Fixed greyed-out chip text in Light Theme and upgraded Settings to a full-screen grouped drill-down menu. |
+| **v1.10.6 (Latest)** | 2026-12-30 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.6/MultiPageScreenOCR-arm64-v8a.apk) | 11.75 MB | **Version Sync & Update Loop Fix:** Bumped to `v1.10.6` (`versionCode = 38`) to match GitHub Release `v1.10.6` and stop false update prompts, plus monochrome notification status-bar icon. |
+| **v1.10.5** | 2026-12-26 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.5/MultiPageScreenOCR-arm64-v8a.apk) | 11.42 MB | **Crisp Light Theme Contrast & Full-Screen Fluent/iOS Settings:** Fixed greyed-out chip text in Light Theme and upgraded Settings to a full-screen grouped drill-down menu. |
 | **v1.10.4** | 2026-12-26 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.4/MultiPageScreenOCR-arm64-v8a.apk) | 11.42 MB | **Smart Auto, Multi-Key Failover, Live Streaming, Direct JPG/PNG Save & Text PDF:** Hardware-first ML Kit saves AI quota, streams text page-by-page, exports edited text to A4 PDF, and updates Floating Bubble + Compose UI. |
 | **v1.10.2** | 2026-12-23 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.2/MultiPageScreenOCR-arm64-v8a.apk) | 11.41 MB | **Version Alignment (`v1.10.2`):** Searchable PDF Export, ML Kit QR/Barcode Scanner, Compare Photo, Auto Trim Borders, Offline Hindi/Devanagari Pack. |
 | **v1.10.1** | 2026-12-22 | [MultiPageScreenOCR-arm64-v8a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.1/MultiPageScreenOCR-arm64-v8a.apk) | 11.41 MB | **Version Alignment (`v1.10.1`):** Searchable PDF Export, ML Kit QR/Barcode Scanner, Compare Photo, Auto Trim Borders, Offline Hindi/Devanagari Pack. |
@@ -95,7 +96,8 @@ Choose the package tailored for your device below. **All previous versions (`v1.
 
 | Version | Date | Download | Size | Highlights / Changelog |
 |---|---|---|---|---|
-| **v1.10.5 (Latest)** | 2026-12-26 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.5/MultiPageScreenOCR-armeabi-v7a.apk) | 10.27 MB | **Crisp Light Theme Contrast & Full-Screen Fluent/iOS Settings:** Fixed greyed-out chip text in Light Theme and upgraded Settings to a full-screen grouped drill-down menu. |
+| **v1.10.6 (Latest)** | 2026-12-30 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.6/MultiPageScreenOCR-armeabi-v7a.apk) | 10.60 MB | **Version Sync & Update Loop Fix:** Bumped to `v1.10.6` (`versionCode = 38`) to stop false update prompts, plus monochrome notification icon. |
+| **v1.10.5** | 2026-12-26 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.5/MultiPageScreenOCR-armeabi-v7a.apk) | 10.27 MB | **Crisp Light Theme Contrast & Full-Screen Fluent/iOS Settings:** Fixed greyed-out chip text in Light Theme and upgraded Settings to a full-screen grouped drill-down menu. |
 | **v1.10.4** | 2026-12-26 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.4/MultiPageScreenOCR-armeabi-v7a.apk) | 10.27 MB | **Smart Auto, Multi-Key Failover, Live Streaming, Direct JPG/PNG Save & Text PDF:** Hardware-first ML Kit, streaming editor, A4 Text PDF export & clean Material UI. |
 | **v1.10.2** | 2026-12-23 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.2/MultiPageScreenOCR-armeabi-v7a.apk) | 10.26 MB | **Version Alignment (`v1.10.2`):** Searchable PDF Export, ML Kit QR/Barcode Scanner, Compare Photo, Auto Trim Borders & Offline Devanagari pack. |
 | **v1.10.1** | 2026-12-22 | [MultiPageScreenOCR-armeabi-v7a.apk](https://github.com/rawh00l/multi-page-screen-ocr/releases/download/v1.10.1/MultiPageScreenOCR-armeabi-v7a.apk) | 10.26 MB | **Version Alignment (`v1.10.1`):** Searchable PDF Export, ML Kit QR/Barcode Scanner, Compare Photo, Auto Trim Borders & Offline Devanagari pack. |
@@ -173,12 +175,12 @@ Legacy single-APK builds containing all ABIs (`arm64-v8a`, `armeabi-v7a`, `x86`,
 
 ---
 
-## 6. v1.10.3 SHA-256 Checksums
+## 6. v1.10.6 SHA-256 Checksums
 ```text
-6d885ed46c4d16275482d9791785c06ad1b099125ba44d2d1eea8051d6aa8616  MLPocr-Setup.exe (613.0 KB)
-c2d129629fc4c3aaac21adf8f98597e2bf5769a0cb54f5eb0df6cf0cebd52a4e  Multi-Page-Screen-OCR-win.zip (496.8 KB)
-8aac15a73dcd89abb2b613c8e1031bec48bcc8bc7c697c5bcd4605977dec127c  MultiPageScreenOCR-arm64-v8a.apk (11.41 MB)
-990ce2da6bed69441e0ed195a217269b60605c4a89fa9281746ee22a12117a6f  MultiPageScreenOCR-armeabi-v7a.apk (10.26 MB)
-d43e4a249f2d31e933bb5846026dd364ff37a8f553ee71aa9e2c71a9e6c40247  MultiPageScreenOCR-x86_64.apk (11.80 MB)
-fdb942f07ce8c66809f993aae07ee09e616d3396423fe3f3a7b42d78bbd7d155  WebClipper-Chrome-Edge.zip (81.9 KB)
+b56b0e345dd8070254c37c78c5169d5c8a3da7f09bac60b4eb6f3605a146576f  MLPocr-Setup.exe (936.5 KB)
+31e4af035e8f6c7dc757cbad72bb05b14fe9d5cff7dce52e96e10505ee7535c8  Multi-Page-Screen-OCR-win.zip (807.3 KB)
+b02a4981b7b5351268a7cf7ac5b7a5b705be21bcf316ab2f838fea6bb79873df  MultiPageScreenOCR-arm64-v8a.apk (11.75 MB)
+7bf82a2349269522e2844516847af1639631620b2254634775951a291acd537c  MultiPageScreenOCR-armeabi-v7a.apk (10.60 MB)
+a3b129ec8a1542d55efb59dcacf1414b5c589d9ea96adf85bb92eb3c6455b919  MultiPageScreenOCR-x86_64.apk (12.13 MB)
+62751b3aad55d2305e84b30527014a7d41f6800095747aae6314c169cb03f4a6  WebClipper-Chrome-Edge.zip (81.9 KB)
 ```

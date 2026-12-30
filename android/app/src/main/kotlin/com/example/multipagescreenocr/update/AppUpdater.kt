@@ -135,7 +135,7 @@ object AppUpdater {
     )
 
     val notification = NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
-      .setSmallIcon(R.mipmap.ic_launcher)
+      .setSmallIcon(R.drawable.ic_launcher_monochrome)
       .setContentTitle("MLPocr Update Available (${release.version})")
       .setContentText("Tap to download the latest version for your device.")
       .setStyle(

@@ -126,6 +126,7 @@ public static class MlpBitmapTools {
             int pStart = pH - ov;
             int nonWhiteSamples = 0;
             long errSum = 0;
+            long inkErrSum = 0;
             int strideRow = Math.Max(1, testRows / 24);
             int testedRows = 0;
             for (int r = 0; r < testRows; r += strideRow) {
@@ -134,13 +135,19 @@ public static class MlpBitmapTools {
                 for (int c = 0; c < sampleCols; c++) {
                     int lv1 = pPrev[prOff + c];
                     int lv2 = pCurr[crOff + c];
-                    if (lv1 < 235 || lv2 < 235) nonWhiteSamples++;
-                    errSum += Math.Abs(lv1 - lv2);
+                    int diff = Math.Abs(lv1 - lv2);
+                    if (lv1 < 225 || lv2 < 225) {
+                        nonWhiteSamples++;
+                        inkErrSum += diff;
+                    }
+                    errSum += diff;
                 }
                 testedRows++;
             }
-            // Require meaningful ink pixels in the overlap region so blank margins never false-match
-            if (nonWhiteSamples < Math.Max(18, testedRows * 2)) continue;
+            // Require meaningful ink pixels AND matching ink (prevents false crops on shared light slide gradients)
+            if (nonWhiteSamples < Math.Max(20, testedRows * 2)) continue;
+            double inkAvgErr = inkErrSum / (double)nonWhiteSamples;
+            if (inkAvgErr > 20.0) continue;
             double avgErr = errSum / (double)(testedRows * sampleCols);
             if (avgErr < bestErr) {
                 bestErr = avgErr;
@@ -157,15 +164,26 @@ public static class MlpBitmapTools {
             int testRows = Math.Min(ov, bandRows);
             int pStart = pH - ov;
             long errSum = 0;
+            long inkErrSum = 0;
+            int inkSamples = 0;
             int tested = 0;
             for (int r = 0; r < testRows; r++) {
                 int prOff = (pStart + r) * sampleCols;
                 int crOff = r * sampleCols;
                 for (int c = 0; c < sampleCols; c++) {
-                    errSum += Math.Abs(pPrev[prOff + c] - pCurr[crOff + c]);
+                    int lv1 = pPrev[prOff + c];
+                    int lv2 = pCurr[crOff + c];
+                    int diff = Math.Abs(lv1 - lv2);
+                    if (lv1 < 225 || lv2 < 225) {
+                        inkSamples++;
+                        inkErrSum += diff;
+                    }
+                    errSum += diff;
                 }
                 tested++;
             }
+            if (inkSamples < Math.Max(20, tested * 2)) continue;
+            if ((inkErrSum / (double)inkSamples) > 20.0) continue;
             double avgErr = errSum / (double)(Math.Max(1, tested) * sampleCols);
             if (avgErr < bestErr) {
                 bestErr = avgErr;

@@ -503,7 +503,7 @@ if ($guiText -match '(?s)(function Get-FloatingPillXaml \{.*?\r?\n\})') {
 } else {
     throw "Get-FloatingPillXaml function not found."
 }
-if ($guiText -notmatch 'MinWidth="660"' -or $guiText -notmatch '<WrapPanel x:Name="PanelOutputActions"' -or $guiText -notmatch 'MainWorkspaceScroll' -or $guiText -match 'MaxHeight="395"' -or $guiText -notmatch 'BtnHeaderPill' -or $guiText -notmatch 'BringIntoView') {
+if ($guiText -notmatch 'MinWidth="660"' -or $guiText -notmatch '<WrapPanel x:Name="PanelOutputActions"' -or $guiText -notmatch 'MainWorkspaceScroll' -or $guiText -match 'MaxHeight="395"' -or $guiText -notmatch 'BtnHeaderPill' -or $guiText -notmatch 'PanelAdvOptions" Grid\.Column="1"') {
     throw "MultiPageOCR.ps1 responsive workspace / Floating Pill header / Options BringIntoView check failed."
 }
 

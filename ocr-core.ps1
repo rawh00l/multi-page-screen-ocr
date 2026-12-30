@@ -617,7 +617,22 @@ function Remove-RepeatedWatermarks {
 function Normalize-MathGlitches {
     param([string]$Text)
     if ([string]::IsNullOrEmpty($Text)) { return "" }
-    return ([regex]::Replace($Text, '(^|[\s=(,])\+\-(\s*(?:\d|[a-zA-Z(]))', '$1' + [char]0x00B1 + '$2'))
+    $out = [regex]::Replace($Text, '(^|[\s=(,])\+\-(\s*(?:\d|[a-zA-Z(]))', '$1' + [char]0x00B1 + '$2')
+    # Repair bullet symbols misread as leading apostrophes near real bullet lines
+    if ($out.Contains([char]0x2022)) {
+        $lines = $out -split "\r?\n"
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match "^'\s+\S") {
+                $prevBul = ($i -gt 0 -and $lines[$i - 1].TrimStart().StartsWith([char]0x2022))
+                $nextBul = ($i -lt ($lines.Count - 1) -and $lines[$i + 1].TrimStart().StartsWith([char]0x2022))
+                if ($prevBul -or $nextBul) {
+                    $lines[$i] = [char]0x2022 + $lines[$i].Substring(1)
+                }
+            }
+        }
+        $out = $lines -join [Environment]::NewLine
+    }
+    return $out
 }
 
 function Test-LikelyMathOrMatrixContent {

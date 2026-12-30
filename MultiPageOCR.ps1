@@ -22,6 +22,8 @@ $script:AppVersion = "1.10.6"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:LastSnapshots = New-Object System.Collections.Generic.List[hashtable]
 $script:CompareIdx = 0
+$script:PreferCompareCache = $false
+$script:MaxCompareCache = 40
 $script:SelectedRegion = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $script:TargetWindowHwnd = [IntPtr]::Zero
 $script:TargetWindowTitle = ""
@@ -79,6 +81,7 @@ $script:WorkSoundVolume = 75
 $script:LastUpdateCheckUtc = ""
 $script:LastNotifiedVersion = ""
 $script:LastSeenVersion = ""
+$script:SeenAutoCopyHint = $false
 $script:RegionPickedByUser = $false
 if (Test-Path $script:ConfigPath) {
     try {
@@ -134,6 +137,7 @@ if (Test-Path $script:ConfigPath) {
         if (-not [string]::IsNullOrWhiteSpace($cfg.lastUpdateCheckUtc)) { $script:LastUpdateCheckUtc = [string]$cfg.lastUpdateCheckUtc }
         if (-not [string]::IsNullOrWhiteSpace($cfg.lastNotifiedVersion)) { $script:LastNotifiedVersion = [string]$cfg.lastNotifiedVersion }
         if (-not [string]::IsNullOrWhiteSpace($cfg.lastSeenVersion)) { $script:LastSeenVersion = [string]$cfg.lastSeenVersion }
+        if ($null -ne $cfg.seenAutoCopyHint) { $script:SeenAutoCopyHint = [bool]$cfg.seenAutoCopyHint }
     } catch {}
 }
 
@@ -178,6 +182,7 @@ function Save-AppSettings {
             lastUpdateCheckUtc   = $script:LastUpdateCheckUtc
             lastNotifiedVersion  = $script:LastNotifiedVersion
             lastSeenVersion      = $script:LastSeenVersion
+            seenAutoCopyHint     = $script:SeenAutoCopyHint
         } | ConvertTo-Json | Set-Content -Path $script:ConfigPath -Encoding UTF8
     } catch {}
 }
@@ -290,16 +295,21 @@ function Select-ScreenRegion {
         Background="{DynamicResource AppBg}" Foreground="{DynamicResource TextPrimary}"
         FontFamily="Segoe UI Variable, Segoe UI" UseLayoutRounding="True">
   <Window.Resources>
-    <SolidColorBrush x:Key="AppBg" Color="#F6F8FB"/>
+    <SolidColorBrush x:Key="AppBg" Color="#F3F5F8"/>
     <SolidColorBrush x:Key="CardBg" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="SubBg" Color="#F8FAFC"/>
     <SolidColorBrush x:Key="InputBg" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="BorderBrushCol" Color="#D9E1EC"/>
     <SolidColorBrush x:Key="TextPrimary" Color="#111419"/>
     <SolidColorBrush x:Key="TextHeading" Color="#0067B8"/>
-    <SolidColorBrush x:Key="TextMuted" Color="#526074"/>
+    <SolidColorBrush x:Key="TextMuted" Color="#475569"/>
     <SolidColorBrush x:Key="BadgeBg" Color="#EAF3FC"/>
     <SolidColorBrush x:Key="BadgeFg" Color="#0067B8"/>
+    <SolidColorBrush x:Key="SelectedBg" Color="#E6F2FC"/>
+    <SolidColorBrush x:Key="SelectedBorder" Color="#2B88D8"/>
+    <SolidColorBrush x:Key="SelectedFg" Color="#005A9E"/>
+    <SolidColorBrush x:Key="HoverBg" Color="#EDF2F7"/>
+    <SolidColorBrush x:Key="ScrollThumbBg" Color="#B6C2D2"/>
 
     <Style x:Key="CardStyle" TargetType="Border">
       <Setter Property="Background" Value="{DynamicResource CardBg}"/>
@@ -309,8 +319,8 @@ function Select-ScreenRegion {
       <Setter Property="Padding" Value="18,14"/>
     </Style>
     <Style x:Key="BtnBase" TargetType="Button">
-      <Setter Property="Padding" Value="16,7"/>
-      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Padding" Value="14,6"/>
+      <Setter Property="FontSize" Value="12.5"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="BorderThickness" Value="1"/>
@@ -321,40 +331,50 @@ function Select-ScreenRegion {
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="15" Padding="{TemplateBinding Padding}">
+                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="bd" Property="Opacity" Value="0.88"/>
               </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="bd" Property="BorderBrush" Value="#38BDF8"/>
+                <Setter TargetName="bd" Property="BorderThickness" Value="2"/>
+              </Trigger>
               <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="bd" Property="Opacity" Value="0.42"/>
+                <Setter TargetName="bd" Property="Opacity" Value="0.38"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="BtnSelected" TargetType="Button" BasedOn="{StaticResource BtnBase}">
+      <Setter Property="Background" Value="{DynamicResource SelectedBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource SelectedBorder}"/>
+      <Setter Property="Foreground" Value="{DynamicResource SelectedFg}"/>
+    </Style>
     <Style x:Key="BtnPrimary" TargetType="Button" BasedOn="{StaticResource BtnBase}">
       <Setter Property="Background" Value="#0078D4"/>
-      <Setter Property="BorderBrush" Value="#0067B8"/>
+      <Setter Property="BorderBrush" Value="#2B88D8"/>
       <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Style.Triggers>
+        <Trigger Property="IsEnabled" Value="False">
+          <Setter Property="Background" Value="{DynamicResource SubBg}"/>
+          <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCol}"/>
+          <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        </Trigger>
+      </Style.Triggers>
     </Style>
-    <Style x:Key="BtnSuccess" TargetType="Button" BasedOn="{StaticResource BtnBase}">
-      <Setter Property="Background" Value="#0078D4"/>
-      <Setter Property="BorderBrush" Value="#0585E7"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
+    <Style x:Key="BtnSuccess" TargetType="Button" BasedOn="{StaticResource BtnSelected}">
     </Style>
-    <Style x:Key="BtnTeal" TargetType="Button" BasedOn="{StaticResource BtnBase}">
-      <Setter Property="Background" Value="#0078D4"/>
-      <Setter Property="BorderBrush" Value="#0067B8"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
+    <Style x:Key="BtnTeal" TargetType="Button" BasedOn="{StaticResource BtnPrimary}">
     </Style>
     <Style x:Key="BtnDark" TargetType="Button" BasedOn="{StaticResource BtnBase}">
-      <Setter Property="Background" Value="#0F2D52"/>
-      <Setter Property="BorderBrush" Value="#1E4B85"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Background" Value="{DynamicResource SubBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCol}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
     </Style>
     <Style x:Key="BtnDanger" TargetType="Button" BasedOn="{StaticResource BtnBase}">
       <Setter Property="Background" Value="{DynamicResource SubBg}"/>
@@ -362,23 +382,190 @@ function Select-ScreenRegion {
       <Setter Property="Foreground" Value="#EF4444"/>
     </Style>
     <Style x:Key="BtnNav" TargetType="Button" BasedOn="{StaticResource BtnBase}">
-      <Setter Property="Background" Value="#181F30"/>
-      <Setter Property="BorderBrush" Value="#2A344B"/>
-      <Setter Property="Foreground" Value="#F3F5F8"/>
+      <Setter Property="Background" Value="{DynamicResource SubBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCol}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
       <Setter Property="Padding" Value="13,5"/>
       <Setter Property="FontSize" Value="12.5"/>
     </Style>
     <Style x:Key="InputBox" TargetType="TextBox">
       <Setter Property="Padding" Value="8,5"/>
-      <Setter Property="FontSize" Value="13"/>
-      <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Background" Value="{DynamicResource InputBg}"/>
       <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+      <Setter Property="CaretBrush" Value="{DynamicResource TextPrimary}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCol}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style TargetType="CheckBox">
       <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Margin" Value="0,3,14,3"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent">
+              <Border x:Name="box" Width="18" Height="18" CornerRadius="5" Margin="0,0,7,0"
+                      Background="{DynamicResource InputBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1.5">
+                <Path x:Name="mark" Data="M3,8.5 L6.5,12 L13,4.5" Stroke="White" StrokeThickness="2.1"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                      Visibility="Collapsed" Width="12" Height="12" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
+            </StackPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="box" Property="BorderBrush" Value="#3B82F6"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="box" Property="Background" Value="#0078D4"/>
+                <Setter TargetName="box" Property="BorderBrush" Value="#0078D4"/>
+                <Setter TargetName="mark" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ComboBoxItem">
+      <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+      <Setter Property="Padding" Value="10,7"/>
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBoxItem">
+            <Border x:Name="bd" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="6" Margin="3,1">
+              <ContentPresenter VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsHighlighted" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="{DynamicResource HoverBg}"/>
+              </Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="{DynamicResource SelectedBg}"/>
+                <Setter Property="Foreground" Value="{DynamicResource SelectedFg}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="Background" Value="{DynamicResource InputBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCol}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="10,5"/>
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="SnapsToDevicePixels" Value="True"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <ToggleButton x:Name="ToggleButton" Focusable="False" ClickMode="Press"
+                            IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                <ToggleButton.Template>
+                  <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="cbBorder" Background="{DynamicResource InputBg}" BorderBrush="{DynamicResource BorderBrushCol}"
+                            BorderThickness="1" CornerRadius="8">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="26"/>
+                        </Grid.ColumnDefinitions>
+                        <Path Grid.Column="1" Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource TextMuted}" StrokeThickness="1.6"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True">
+                        <Setter TargetName="cbBorder" Property="BorderBrush" Value="#3B82F6"/>
+                      </Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </ToggleButton.Template>
+              </ToggleButton>
+              <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False"
+                                Content="{TemplateBinding SelectionBoxItem}"
+                                ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                Margin="10,5,28,5" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+              <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
+                <Border x:Name="DropDownBorder" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                        Margin="0,3,0,0" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderBrushCol}"
+                        BorderThickness="1" CornerRadius="8" Padding="2,4">
+                  <ScrollViewer SnapsToDevicePixels="True" VerticalScrollBarVisibility="Auto">
+                    <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained"/>
+                  </ScrollViewer>
+                </Border>
+              </Popup>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Width" Value="9"/>
+      <Setter Property="MinWidth" Value="9"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Grid Background="Transparent" Margin="1">
+              <Track x:Name="PART_Track" IsDirectionReversed="True">
+                <Track.Thumb>
+                  <Thumb>
+                    <Thumb.Template>
+                      <ControlTemplate TargetType="Thumb">
+                        <Border Background="{DynamicResource ScrollThumbBg}" CornerRadius="4" Opacity="0.72"/>
+                      </ControlTemplate>
+                    </Thumb.Template>
+                  </Thumb>
+                </Track.Thumb>
+              </Track>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="Orientation" Value="Horizontal">
+          <Setter Property="Width" Value="Auto"/>
+          <Setter Property="MinWidth" Value="0"/>
+          <Setter Property="Height" Value="9"/>
+          <Setter Property="MinHeight" Value="9"/>
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="ScrollBar">
+                <Grid Background="Transparent" Margin="1">
+                  <Track x:Name="PART_Track" IsDirectionReversed="False">
+                    <Track.Thumb>
+                      <Thumb>
+                        <Thumb.Template>
+                          <ControlTemplate TargetType="Thumb">
+                            <Border Background="{DynamicResource ScrollThumbBg}" CornerRadius="4" Opacity="0.72"/>
+                          </ControlTemplate>
+                        </Thumb.Template>
+                      </Thumb>
+                    </Track.Thumb>
+                  </Track>
+                </Grid>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Trigger>
+      </Style.Triggers>
     </Style>
   </Window.Resources>
 
@@ -398,27 +585,23 @@ function Select-ScreenRegion {
           <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <Border Background="#0067C0" CornerRadius="10" Width="34" Height="34" Margin="0,0,12,0" VerticalAlignment="Center">
-            <Path Data="M4,6 L4,3 L8,3 M12,3 L16,3 L16,6 M4,13 L4,16 L8,16 M12,16 L16,16 L16,13 M6,9.5 L14,9.5"
-                  Stroke="White" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                  HorizontalAlignment="Center" VerticalAlignment="Center" Width="20" Height="20" Stretch="Uniform" Margin="7"/>
-          </Border>
+          <Image x:Name="ImgHeaderBrand" Width="36" Height="36" Margin="0,0,12,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
           <StackPanel VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock Text="MLPocr" Foreground="{DynamicResource TextPrimary}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
               <Border Background="{DynamicResource BadgeBg}" CornerRadius="6" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="v1.10.6" Foreground="{DynamicResource BadgeFg}" FontSize="11" FontWeight="SemiBold"/>
+                <TextBlock Text="v1.10.6" Foreground="{DynamicResource BadgeFg}" FontSize="11.5" FontWeight="SemiBold"/>
               </Border>
             </StackPanel>
-            <TextBlock Text="Hardware-First Screen, PDF &amp; Multi-Key AI Vision" Foreground="{DynamicResource TextMuted}" FontSize="11.5" Margin="0,1,0,0"/>
+            <TextBlock Text="Offline OCR, PDF &amp; Handwriting Studio" Foreground="{DynamicResource TextMuted}" FontSize="11.5" Margin="0,1,0,0"/>
           </StackPanel>
         </StackPanel>
         <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
           <Button x:Name="BtnHeaderUpdate" Content="Checking..." Style="{StaticResource BtnBase}" Visibility="Collapsed" Margin="0,2,8,2"/>
-          <Button x:Name="BtnHeaderPill" Style="{StaticResource BtnDark}" Padding="13,6" FontSize="12.5" Margin="0,2,8,2" ToolTip="Float an always-on-top mini capture pill over any app (Global Hotkey: Ctrl+Shift+F)">
+          <Button x:Name="BtnHeaderPill" Style="{StaticResource BtnBase}" Padding="13,6" FontSize="12.5" Margin="0,2,8,2" ToolTip="Float an always-on-top mini capture pill over any app (Global Hotkey: Ctrl+Shift+F)">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <Path Data="M2,4 A2,2 0 0,1 4,2 L12,2 A2,2 0 0,1 14,4 L14,10 A2,2 0 0,1 12,12 L4,12 A2,2 0 0,1 2,10 Z M5,6 L11,6 M8,4 L8,8"
-                    Stroke="White" StrokeThickness="1.4" Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    Stroke="{DynamicResource TextPrimary}" StrokeThickness="1.4" Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
               <TextBlock x:Name="TxtHeaderPillLabel" Text="Float Pill" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
@@ -449,128 +632,66 @@ function Select-ScreenRegion {
       </Grid>
     </Border>
 
-    <!-- Unified Scrollable Workspace (Separated Calm Fluent / Apple Card Surfaces) -->
+    <!-- Calm Result-First Scrollable Workspace -->
     <ScrollViewer x:Name="MainWorkspaceScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Margin="0,4,0,6">
-        <!-- Card 1: Auto Multi-Page Capture & Precise Viewport Alignment -->
-        <Border Style="{StaticResource CardStyle}" Padding="18,14" Margin="18,10,18,8">
-      <StackPanel>
-        <DockPanel Margin="0,0,0,10">
-          <TextBlock DockPanel.Dock="Right" Text="Per-Monitor DPI Calibrated" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="11"/>
-          <TextBlock Text="1. Auto Multi-Page Capture &amp; Window Calibration"
-                     FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource TextHeading}" VerticalAlignment="Center"/>
-        </DockPanel>
-
-        <Grid Margin="0,0,0,10">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="*"/>
-          </Grid.ColumnDefinitions>
-          <Button x:Name="BtnRegion" Grid.Column="0" Content="Select Screen Area" Style="{StaticResource BtnPrimary}" Margin="0,0,8,0"/>
-          <Button x:Name="BtnPickWindow" Grid.Column="1" Content="Snap Window Viewport..." Style="{StaticResource BtnBase}" Margin="0,0,10,0" ToolTip="Auto-detect &amp; snap cleanly to an open Browser or PDF viewer client viewport (prevents cut pages)"/>
-          <Border Grid.Column="2" Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="8"
-                  Padding="10,6" VerticalAlignment="Center">
-            <TextBlock x:Name="LblRegion" Text="Area: Full Primary Screen" Foreground="{DynamicResource TextMuted}" FontSize="12" TextTrimming="CharacterEllipsis"/>
-          </Border>
-        </Grid>
-
-        <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
-          <CheckBox x:Name="ChkDuplicateStop" Content="Auto-stop on last page (no change)" IsChecked="True" FontSize="12" Margin="0,2,18,2" VerticalAlignment="Center"/>
-          <CheckBox x:Name="ChkAutoDetectEnd" Content="Capture until end of document (max 50)" IsChecked="False" FontSize="12" Margin="0,2,0,2" VerticalAlignment="Center"/>
-        </WrapPanel>
-
-        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal" Margin="0,3,12,3" VerticalAlignment="Center">
-            <TextBlock Text="Pages:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0" FontSize="12"/>
-            <TextBox x:Name="TxtPages" Width="52" Text="5" Style="{StaticResource InputBox}"/>
-          </StackPanel>
-
-          <StackPanel Orientation="Horizontal" Margin="0,3,12,3" VerticalAlignment="Center">
-            <TextBlock Text="Advance:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0" FontSize="12"/>
-            <ComboBox x:Name="CmbAction" Width="185" SelectedIndex="0" FontSize="12.5" Padding="8,4">
-              <ComboBoxItem Content="Page Down ({PGDN})"/>
-              <ComboBoxItem Content="Right Arrow ({RIGHT})"/>
-              <ComboBoxItem Content="Down Arrow ({DOWN})"/>
-              <ComboBoxItem Content="Spacebar ( )"/>
-              <ComboBoxItem Content="Mouse Wheel (Calibrated)"/>
-            </ComboBox>
-          </StackPanel>
-
-          <StackPanel Orientation="Horizontal" Margin="0,3,12,3" VerticalAlignment="Center">
-            <TextBlock Text="Wait (ms):" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0" FontSize="12"/>
-            <TextBox x:Name="TxtDelay" Width="62" Text="1200" Style="{StaticResource InputBox}"/>
-          </StackPanel>
-
-          <StackPanel Orientation="Horizontal" Margin="0,3,12,3" VerticalAlignment="Center">
-            <TextBlock Text="Mode:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0" FontSize="12"/>
-            <ComboBox x:Name="CmbCaptureGoal" Width="178" SelectedIndex="0" FontSize="12.5" Padding="8,4" ToolTip="Choose whether captured pages auto-extract text or save directly as JPG/PNG images without running OCR">
-              <ComboBoxItem Content="Extract Text (OCR)"/>
-              <ComboBoxItem Content="Images Only (Skip OCR)"/>
-            </ComboBox>
-          </StackPanel>
-
-          <StackPanel Orientation="Horizontal" Margin="0,3,12,3" VerticalAlignment="Center">
-            <ComboBox x:Name="CmbImageFormat" Width="76" SelectedIndex="0" FontSize="12.5" Padding="8,4" ToolTip="Image format used when saving captures">
-              <ComboBoxItem Content="PNG"/>
-              <ComboBoxItem Content="JPG"/>
-            </ComboBox>
-          </StackPanel>
-
-          <Button x:Name="BtnAutoCapture" Content="Start Auto-Capture (3s)" Style="{StaticResource BtnSuccess}" Padding="16,7" Margin="0,3,0,3"/>
-        </WrapPanel>
-      </StackPanel>
-    </Border>
-
-    <!-- Card 2: Queue, Intelligent Hardware Routing & Export -->
-    <Border Style="{StaticResource CardStyle}" Padding="18,14" Margin="18,0,18,8">
+      <StackPanel Margin="0,6,0,8">
+        <!-- Card 1: Capture Pages (Primary Action Zone + Reserved Queue Strip + Collapsible Auto-Capture) -->
+        <Border Style="{StaticResource CardStyle}" Padding="18,14" Margin="18,8,18,8">
       <StackPanel>
         <DockPanel Margin="0,0,0,10">
           <Border DockPanel.Dock="Right" Background="{DynamicResource BadgeBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="11,4" VerticalAlignment="Center">
             <TextBlock x:Name="LblQueue" Text="Queued: 0" FontWeight="SemiBold" Foreground="{DynamicResource BadgeFg}" FontSize="12"/>
           </Border>
-          <TextBlock Text="2. Queue, Smart Hardware Routing &amp; Direct Image Capture"
-                     FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource TextHeading}" VerticalAlignment="Center"/>
+          <TextBlock Text="1. Capture pages"
+                     FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextHeading}" VerticalAlignment="Center"/>
         </DockPanel>
 
         <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
-          <Button x:Name="BtnSnapAdd" Content="+ Snap Area (3s)" Style="{StaticResource BtnBase}" Margin="0,3,6,3"/>
-          <Button x:Name="BtnFloatingPill" Content="Float Pill" Style="{StaticResource BtnDark}" Margin="0,3,6,3" ToolTip="Open always-on-top Floating Capture Pill to snap screenshots over any app (Ctrl+Shift+F)"/>
-          <Button x:Name="BtnPasteAdd" Content="+ Paste Image" Style="{StaticResource BtnBase}" Margin="0,3,6,3"/>
-          <Button x:Name="BtnLoadFiles" Content="+ Images..." Style="{StaticResource BtnBase}" Margin="0,3,6,3"/>
-          <Button x:Name="BtnLoadPdf" Content="+ PDF File..." Style="{StaticResource BtnBase}" Margin="0,3,14,3"/>
+          <Button x:Name="BtnPasteAdd" Visibility="Collapsed" Style="{StaticResource BtnBase}" Margin="0" ToolTip="Paste screenshot from clipboard (Ctrl+V)">
+            <StackPanel Orientation="Horizontal"><Path Data="M5,3 L11,3 L11,5 L5,5 Z M3,4 L5,4 M11,4 L13,4 L13,14 L3,14 Z" Stroke="{DynamicResource TextPrimary}" StrokeThickness="1.4" Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0"/><TextBlock Text="Paste (Ctrl+V)"/></StackPanel>
+          </Button>
+          <Button x:Name="BtnLoadFiles" Visibility="Collapsed" Style="{StaticResource BtnBase}" Margin="0" ToolTip="Import PNG, JPG, or WebP images">
+            <StackPanel Orientation="Horizontal"><Path Data="M2,3 L14,3 L14,13 L2,13 Z M2,10 L6,6 L10,10 L12,8 L14,10" Stroke="{DynamicResource TextPrimary}" StrokeThickness="1.4" Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0"/><TextBlock Text="Images"/></StackPanel>
+          </Button>
+          <Button x:Name="BtnLoadPdf" Visibility="Collapsed" Style="{StaticResource BtnBase}" Margin="0" ToolTip="Load a multi-page PDF locally on this PC">
+            <StackPanel Orientation="Horizontal"><Path Data="M3,2 L10,2 L13,5 L13,14 L3,14 Z M10,2 L10,5 L13,5 M5,9 L11,9 M5,11.5 L9,11.5" Stroke="{DynamicResource TextPrimary}" StrokeThickness="1.4" Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0"/><TextBlock Text="PDF"/></StackPanel>
+          </Button>
+          <Button x:Name="BtnSnapAdd" Style="{StaticResource BtnBase}" Margin="0,3,8,3" ToolTip="Snap a screen region in 3 seconds">
+            <StackPanel Orientation="Horizontal"><Path Data="M2,5 L2,2 L5,2 M11,2 L14,2 L14,5 M14,11 L14,14 L11,14 M5,14 L2,14 L2,11" Stroke="{DynamicResource TextPrimary}" StrokeThickness="1.4" Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0"/><TextBlock Text="Snap Area"/></StackPanel>
+          </Button>
+          <Button x:Name="BtnFloatingPill" Content="Float Pill" Visibility="Collapsed" Style="{StaticResource BtnBase}" Margin="0"/>
 
-          <Button x:Name="BtnRunQueue" Content="OCR Queue &amp; Copy" Style="{StaticResource BtnTeal}" Margin="0,3,6,3"/>
-          <Button x:Name="BtnSaveImagesNow" Content="Save Images..." Style="{StaticResource BtnBase}" Margin="0,3,6,3" ToolTip="Save all queued captures directly as JPG or PNG files without running OCR"/>
-          <Button x:Name="BtnClearQueue" Content="Clear Queue" Style="{StaticResource BtnBase}" Margin="0,3,0,3"/>
+          <Button x:Name="BtnRunQueue" Content="Extract Text" Style="{StaticResource BtnPrimary}" Padding="18,7" Margin="0,3,6,3" IsEnabled="False" ToolTipService.ShowOnDisabled="True" ToolTip="Add an image, PDF, or screenshot first (Ctrl+Enter)"/>
+          <Button x:Name="BtnSaveImagesNow" Content="Save Images" Style="{StaticResource BtnBase}" Margin="0,3,6,3" ToolTip="Save all queued captures directly as JPG or PNG without running OCR"/>
+          <Button x:Name="BtnClearQueue" Content="Clear" Style="{StaticResource BtnBase}" Margin="0,3,0,3" ToolTip="Clear queued pages"/>
         </WrapPanel>
 
         <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
           <StackPanel Orientation="Horizontal" Margin="0,3,8,3" VerticalAlignment="Center">
             <TextBlock Text="Engine:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0" FontSize="12"/>
-            <ComboBox x:Name="CmbOcrEngine" Width="260" SelectedIndex="0" FontSize="12.5" Padding="8,4" ToolTip="Smart Auto executes local hardware OCR first in milliseconds and only calls AI Vision when needed (handwriting, math, tables, translate)">
-              <ComboBoxItem Content="Smart Auto (Local Hardware First)"/>
-              <ComboBoxItem Content="Local Hardware Only (Zero API)"/>
-              <ComboBoxItem Content="AI Vision Always (Gemini / Ollama)"/>
+            <ComboBox x:Name="CmbOcrEngine" Width="230" SelectedIndex="0" FontSize="12.5" Padding="8,4" ToolTip="Smart Auto runs fast offline OCR first and only uses AI Vision for handwriting or math">
+              <ComboBoxItem Content="Smart Auto (Offline first)"/>
+              <ComboBoxItem Content="Offline (on this PC)"/>
+              <ComboBoxItem Content="AI Vision (handwriting &amp; math)"/>
             </ComboBox>
           </StackPanel>
-          <Button x:Name="BtnSetupVision" Content="AI Vision Keys (0)..." Style="{StaticResource BtnBase}" Padding="12,4" FontSize="12" Margin="0,3,12,3"/>
+          <Button x:Name="BtnSetupVision" Content="AI Keys" Style="{StaticResource BtnBase}" Padding="12,5" FontSize="12" Margin="0,3,12,3" ToolTip="Configure optional Gemini API keys (multi-key failover) or local Ollama"/>
           <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,0,3">
             <TextBlock Text="Output:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0" FontSize="12"/>
-            <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="14" Padding="2">
+            <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="2">
               <WrapPanel Orientation="Horizontal">
-                <Button x:Name="BtnFmtNormal" Content="Normal Text" Style="{StaticResource BtnPrimary}" Padding="11,4" FontSize="12" Margin="1"/>
-                <Button x:Name="BtnFmtMarkdown" Content="Markdown (.md)" Style="{StaticResource BtnBase}" BorderThickness="0" Padding="11,4" FontSize="12" Margin="1"/>
+                <Button x:Name="BtnFmtNormal" Content="Normal Text" Style="{StaticResource BtnSelected}" Padding="11,4" FontSize="12" Margin="1"/>
+                <Button x:Name="BtnFmtMarkdown" Content="Markdown" Style="{StaticResource BtnBase}" BorderThickness="0" Padding="11,4" FontSize="12" Margin="1"/>
                 <Button x:Name="BtnFmtTable" Content="Table (CSV)" Style="{StaticResource BtnBase}" BorderThickness="0" Padding="11,4" FontSize="12" Margin="1"/>
                 <Button x:Name="BtnFmtLatex" Content="LaTeX Math" Style="{StaticResource BtnBase}" BorderThickness="0" Padding="11,4" FontSize="12" Margin="1"/>
               </WrapPanel>
             </Border>
-            <Button x:Name="BtnToggleAdvOpts" Content="More Options" Style="{StaticResource BtnBase}" Padding="12,4" FontSize="12" Margin="8,2,0,2"/>
+            <Button x:Name="BtnToggleAdvOpts" Content="More Options" Style="{StaticResource BtnBase}" Padding="12,5" FontSize="12" Margin="8,2,0,2"/>
           </WrapPanel>
         </WrapPanel>
 
-        <!-- Language Switcher + 1-Click OCR & Translate -->
-        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,4">
+        <!-- Language Switcher + Translate + Quick Hotkey Hint -->
+        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
           <StackPanel Orientation="Horizontal" Margin="0,3,12,3" VerticalAlignment="Center">
             <TextBlock Text="Language:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0" FontSize="12"/>
             <ComboBox x:Name="CmbOcrLang" Width="195" FontSize="12" Padding="8,4" ToolTip="OCR recognition language / script (Windows Offline + AI Vision)"/>
@@ -590,64 +711,156 @@ function Select-ScreenRegion {
               <ComboBoxItem Content="Arabic" Tag="Arabic"/>
             </ComboBox>
           </StackPanel>
-          <TextBlock Text="Hotkeys: Ctrl+Shift+O Quick-Snap  •  Ctrl+Shift+F Pill" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="11.5" Margin="0,3,0,3"/>
+          <TextBlock Text="Quick-Snap: Ctrl+Shift+O  •  Pill: Ctrl+Shift+F" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="11.5" Margin="0,3,0,3"/>
         </WrapPanel>
 
-        <!-- Selected Image / PDF Visual Confirmation & Thumbnail Strip -->
-        <Border x:Name="PanelQueuePreview" Visibility="Collapsed" Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="10,8" Margin="0,6,0,4">
-          <StackPanel>
-            <TextBlock x:Name="LblSelectedBanner" Text="Selected 0 item(s)" Foreground="#10B981" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,6"/>
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-              <StackPanel x:Name="PnlThumbnails" Orientation="Horizontal"/>
-            </ScrollViewer>
-          </StackPanel>
-        </Border>
+        <!-- Unified Click / Drag-Drop / Paste Zone + Side-by-Side More Options -->
+        <Grid Margin="0,4,0,4">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <Border x:Name="PanelQueuePreview" Grid.Column="0" Height="148" AllowDrop="True" Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1.5" CornerRadius="12" Padding="12,9" ToolTip="Click to browse images or PDF, drag &amp; drop files, or press Ctrl+V to paste">
+            <Grid>
+              <StackPanel x:Name="PanelQueueEmpty" VerticalAlignment="Center" HorizontalAlignment="Center" Cursor="Hand" Background="Transparent">
+                <Path Data="M12,3 L12,13 M8,7 L12,3 L16,7 M4,14 L4,18 C4,19.1 4.9,20 6,20 L18,20 C19.1,20 20,19.1 20,18 L20,14"
+                      Stroke="{DynamicResource TextHeading}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                      Width="26" Height="26" Stretch="Uniform" HorizontalAlignment="Center" Margin="0,0,0,6"/>
+                <TextBlock Text="Click to choose Images / PDF, drag &amp; drop, or press Ctrl+V" Foreground="{DynamicResource TextPrimary}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                <TextBlock Text="Supports PNG, JPG, WebP, BMP, TIFF &amp; PDF (up to 50 pages)" Foreground="{DynamicResource TextMuted}" FontSize="11.5" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+              </StackPanel>
+              <StackPanel x:Name="PanelQueueItems" Visibility="Collapsed">
+                <DockPanel Margin="0,0,0,6">
+                  <TextBlock DockPanel.Dock="Right" Text="+ Drop / Click to add more" Foreground="{DynamicResource TextHeading}" FontSize="11.5" FontWeight="SemiBold" Cursor="Hand" x:Name="LblAddMoreLink" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="LblSelectedBanner" Text="Selected 0 item(s)" Foreground="#10B981" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                  <StackPanel x:Name="PnlThumbnails" Orientation="Horizontal"/>
+                </ScrollViewer>
+              </StackPanel>
+            </Grid>
+          </Border>
 
-        <!-- Progressive Disclosure: Image Save, Searchable PDF & Processing Flags -->
-        <Border x:Name="PanelAdvOptions" Visibility="Collapsed" Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="0,6,0,0">
-          <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <CheckBox x:Name="ChkBoostInk" Content="Boost faded ink" IsChecked="False" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
-            <CheckBox x:Name="ChkIncludeHeaders" Content="Include page labels" IsChecked="False" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
-            <CheckBox x:Name="ChkStripWatermarks" Content="Strip headers (3+)" IsChecked="True" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
-            <CheckBox x:Name="ChkIncludeFigures" Content="Include diagram crops (images)" IsChecked="False" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center" ToolTip="Only when checked: auto-crops non-text diagrams/figures/circuits into the Rich View editor and embeds them directly in Save Text PDF"/>
-            <CheckBox x:Name="ChkScanQr" Content="Scan QR / Barcodes" IsChecked="True" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
-            <CheckBox x:Name="ChkSavePngs" Content="Auto-save captures" IsChecked="False" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
-            <CheckBox x:Name="ChkAutoResetQueue" Content="Auto-reset queue" IsChecked="True" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
-            <CheckBox x:Name="ChkAppendMode" Content="Append output" IsChecked="False" FontSize="12" Margin="0,3,14,3" VerticalAlignment="Center"/>
-            <Button x:Name="BtnSaveQueuePng" Content="Save PNGs..." Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,3,6,3" ToolTip="Save all queued screenshots as PNG files"/>
-            <Button x:Name="BtnSaveQueueJpg" Content="Save JPGs..." Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,3,6,3" ToolTip="Save all queued screenshots as JPG files"/>
-            <Button x:Name="BtnSaveQueuePdf" Content="Save Images PDF..." Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,3,6,3" ToolTip="Export queued images into a multi-page Searchable PDF"/>
-            <Button x:Name="BtnOpenCaptures" Content="Open captures/" Style="{StaticResource BtnBase}" Padding="10,4" FontSize="12" Margin="0,3,0,3"/>
-          </WrapPanel>
-        </Border>
+          <!-- Side-by-Side More Options Panel (opens right beside Drop Zone with zero vertical shift) -->
+          <Border x:Name="PanelAdvOptions" Grid.Column="1" Visibility="Collapsed" Width="388" Height="148" Margin="10,0,0,0" Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource SelectedBorder}" BorderThickness="1.5" CornerRadius="12" Padding="12,9">
+            <StackPanel VerticalAlignment="Center">
+              <UniformGrid Columns="2" Margin="0,0,0,8">
+                <CheckBox x:Name="ChkBoostInk" Content="Boost faded ink" IsChecked="False" FontSize="11.5" Margin="0,2,6,2"/>
+                <CheckBox x:Name="ChkIncludeHeaders" Content="Page labels" IsChecked="False" FontSize="11.5" Margin="0,2,0,2"/>
+                <CheckBox x:Name="ChkStripWatermarks" Content="Strip headers (3+)" IsChecked="True" FontSize="11.5" Margin="0,2,6,2"/>
+                <CheckBox x:Name="ChkIncludeFigures" Content="Diagram crops" IsChecked="False" FontSize="11.5" Margin="0,2,0,2" ToolTip="Only when checked: auto-crops non-text diagrams/figures/circuits into Rich View &amp; Save PDF"/>
+                <CheckBox x:Name="ChkScanQr" Content="Scan QR / Barcodes" IsChecked="True" FontSize="11.5" Margin="0,2,6,2"/>
+                <CheckBox x:Name="ChkSavePngs" Content="Auto-save captures" IsChecked="False" FontSize="11.5" Margin="0,2,0,2"/>
+                <CheckBox x:Name="ChkAutoResetQueue" Content="Auto-reset queue" IsChecked="True" FontSize="11.5" Margin="0,2,6,2"/>
+                <CheckBox x:Name="ChkAppendMode" Content="Append output" IsChecked="False" FontSize="11.5" Margin="0,2,0,2"/>
+              </UniformGrid>
+              <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                <Button x:Name="BtnSaveQueuePng" Content="Save PNGs" Style="{StaticResource BtnBase}" Padding="9,3" FontSize="11.5" Margin="0,0,6,0" ToolTip="Save queued screenshots as PNG files"/>
+                <Button x:Name="BtnSaveQueueJpg" Content="Save JPGs" Style="{StaticResource BtnBase}" Padding="9,3" FontSize="11.5" Margin="0,0,6,0" ToolTip="Save queued screenshots as JPG files"/>
+                <Button x:Name="BtnSaveQueuePdf" Content="Searchable PDF" Style="{StaticResource BtnSelected}" Padding="9,3" FontSize="11.5" Margin="0,0,6,0" ToolTip="Export queued images into a multi-page Ctrl+F Searchable PDF"/>
+                <Button x:Name="BtnOpenCaptures" Content="captures/" Style="{StaticResource BtnBase}" Padding="9,3" FontSize="11.5"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <!-- Collapsible Multi-Page Auto-Capture (Progressive Disclosure — collapsed by default) -->
+        <Expander x:Name="ExpAutoCapture" IsExpanded="False" Margin="0,6,0,0" Foreground="{DynamicResource TextHeading}" FontWeight="SemiBold" FontSize="12.5">
+          <Expander.Header>
+            <TextBlock Text="Auto-Capture scrolling slides &amp; PDFs (advanced)" Foreground="{DynamicResource TextHeading}" FontWeight="SemiBold" FontSize="12.5"/>
+          </Expander.Header>
+          <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,6,0,0">
+            <StackPanel>
+              <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Button x:Name="BtnRegion" Grid.Column="0" Content="Select Screen Area" Style="{StaticResource BtnBase}" Margin="0,0,8,0"/>
+                <Button x:Name="BtnPickWindow" Grid.Column="1" Content="Snap Window" Style="{StaticResource BtnBase}" Margin="0,0,10,0" ToolTip="Auto-detect &amp; snap cleanly to an open Browser or PDF viewer viewport (prevents cut pages)"/>
+                <Border Grid.Column="2" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="8" Padding="10,5" VerticalAlignment="Center">
+                  <TextBlock x:Name="LblRegion" Text="Area: Full Primary Screen" Foreground="{DynamicResource TextMuted}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                </Border>
+              </Grid>
+
+              <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                <CheckBox x:Name="ChkDuplicateStop" Content="Auto-stop on last page (no change)" IsChecked="True" FontSize="12"/>
+                <CheckBox x:Name="ChkAutoDetectEnd" Content="Capture until end (max 50)" IsChecked="False" FontSize="12"/>
+              </WrapPanel>
+
+              <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Margin="0,3,10,3" VerticalAlignment="Center">
+                  <TextBlock Text="Pages:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0" FontSize="12"/>
+                  <TextBox x:Name="TxtPages" Width="52" Text="5" Style="{StaticResource InputBox}"/>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Margin="0,3,10,3" VerticalAlignment="Center">
+                  <TextBlock Text="Scroll key:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0" FontSize="12"/>
+                  <ComboBox x:Name="CmbAction" Width="155" SelectedIndex="0" FontSize="12">
+                    <ComboBoxItem Content="Page Down"/>
+                    <ComboBoxItem Content="Right Arrow"/>
+                    <ComboBoxItem Content="Down Arrow"/>
+                    <ComboBoxItem Content="Spacebar"/>
+                    <ComboBoxItem Content="Mouse Wheel"/>
+                  </ComboBox>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Margin="0,3,10,3" VerticalAlignment="Center">
+                  <TextBlock Text="Wait (ms):" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0" FontSize="12"/>
+                  <TextBox x:Name="TxtDelay" Width="62" Text="1200" Style="{StaticResource InputBox}"/>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Margin="0,3,10,3" VerticalAlignment="Center">
+                  <TextBlock Text="Mode:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" Margin="0,0,6,0" FontSize="12"/>
+                  <ComboBox x:Name="CmbCaptureGoal" Width="168" SelectedIndex="0" FontSize="12" ToolTip="Choose whether captured pages auto-extract text or save directly as JPG/PNG without OCR">
+                    <ComboBoxItem Content="Extract Text (OCR)"/>
+                    <ComboBoxItem Content="Images Only"/>
+                  </ComboBox>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Margin="0,3,10,3" VerticalAlignment="Center">
+                  <ComboBox x:Name="CmbImageFormat" Width="76" SelectedIndex="0" FontSize="12" ToolTip="Image format used when saving captures">
+                    <ComboBoxItem Content="PNG"/>
+                    <ComboBoxItem Content="JPG"/>
+                  </ComboBox>
+                </StackPanel>
+
+                <Button x:Name="BtnAutoCapture" Content="Start Auto-Capture (3s)" Style="{StaticResource BtnSelected}" Padding="14,6" Margin="0,3,0,3"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </Expander>
+
+        <!-- Options moved side-by-side beside Drop Zone -->
       </StackPanel>
     </Border>
 
-    <!-- Card 3: Built-in Live Streaming Text Editor & Export -->
-    <Border Style="{StaticResource CardStyle}" Margin="18,0,18,12" Padding="18,14" MinHeight="230">
+    <!-- Card 2: Result (Big Editor with Empty State & Crisp Compare Photo) -->
+    <Border Style="{StaticResource CardStyle}" Margin="18,0,18,10" Padding="18,12" MinHeight="210">
       <Grid>
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto"/>
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <DockPanel Grid.Row="0" Margin="0,0,0,8">
+        <DockPanel Grid.Row="0" Margin="0,0,0,8" MinHeight="30">
           <TextBlock x:Name="LblStats" DockPanel.Dock="Right" Text="0 chars • 0 lines" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="10,0,0,0"/>
           <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock Text="3. Live Text Editor &amp; PDF Export" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource TextHeading}" VerticalAlignment="Center" Margin="0,2,10,2"/>
+            <TextBlock Text="2. Result" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextHeading}" VerticalAlignment="Center" Margin="0,2,10,2"/>
             <Border x:Name="BadgeLiveStream" Visibility="Collapsed" Background="#0F766E" CornerRadius="8" Padding="9,2" Margin="0,2,8,2" VerticalAlignment="Center">
-              <TextBlock x:Name="LblStreamBadge" Text="LIVE STREAMING" Foreground="White" FontWeight="Bold" FontSize="10.5"/>
+              <TextBlock x:Name="LblStreamBadge" Text="LIVE STREAMING" Foreground="White" FontWeight="Bold" FontSize="11"/>
             </Border>
             <Border Background="{DynamicResource BadgeBg}" CornerRadius="8" Padding="10,3" Margin="0,2,8,2" VerticalAlignment="Center">
-              <TextBlock x:Name="LblNextStep" Text="Step 1: Select Area, Snap, or load Images/PDF" Foreground="{DynamicResource BadgeFg}" FontWeight="SemiBold" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="LblNextStep" Text="Step 1/3: Paste Ctrl+V, drop Images/PDF, or Snap Area" Foreground="{DynamicResource BadgeFg}" FontWeight="SemiBold" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
             </Border>
             <Button x:Name="BtnToggleCompare" Content="Compare Photo" Style="{StaticResource BtnBase}" Padding="10,3" FontSize="11.5" Margin="0,2,6,2" Visibility="Collapsed"/>
-            <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="12" Padding="2" Margin="0,2,6,2">
+            <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="2" Margin="0,2,6,2">
               <StackPanel Orientation="Horizontal">
-                <Button x:Name="BtnEditorPlain" Content="Text" Style="{StaticResource BtnPrimary}" Padding="10,2" FontSize="11" Margin="1"/>
-                <Button x:Name="BtnEditorRich" Content="Rich View (Images)" Style="{StaticResource BtnBase}" BorderThickness="0" Padding="10,2" FontSize="11" Margin="1" ToolTip="Preview &amp; inspect inline cropped diagrams right where they appeared in the document"/>
+                <Button x:Name="BtnEditorPlain" Content="Text" Style="{StaticResource BtnSelected}" Padding="10,2" FontSize="11.5" Margin="1"/>
+                <Button x:Name="BtnEditorRich" Content="Rich View (Images)" Style="{StaticResource BtnBase}" BorderThickness="0" Padding="10,2" FontSize="11.5" Margin="1" ToolTip="Preview &amp; inspect inline cropped diagrams right where they appeared in the document"/>
               </StackPanel>
             </Border>
-            <Button x:Name="BtnInsertImage" Content="+ Image..." Style="{StaticResource BtnBase}" Padding="10,3" FontSize="11" Margin="0,2,0,2" ToolTip="Manually insert an image/diagram inline at the end of the editor (exports straight into Save Text PDF)"/>
+            <Button x:Name="BtnInsertImage" Content="+ Image" Style="{StaticResource BtnBase}" Padding="10,3" FontSize="11.5" Margin="0,2,0,2" ToolTip="Manually insert an image/diagram inline at the end of the editor (exports straight into Save Text PDF)"/>
           </WrapPanel>
         </DockPanel>
         <Grid Grid.Row="1">
@@ -655,31 +868,43 @@ function Select-ScreenRegion {
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
           </Grid.ColumnDefinitions>
-          <Border x:Name="PanelComparePhoto" Grid.Column="0" Width="280" MaxWidth="340" MaxHeight="260" Visibility="Collapsed" Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,12,0">
+          <Border x:Name="PanelComparePhoto" Grid.Column="0" Width="340" MaxWidth="420" MaxHeight="380" Visibility="Collapsed" Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,12,0">
             <Grid>
               <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
               </Grid.RowDefinitions>
               <DockPanel Grid.Row="0" Margin="0,0,0,6">
-                <TextBlock x:Name="LblComparePhoto" Text="Photo (1/1)" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="LblComparePhoto" Text="Photo (1/1)" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                   <Button x:Name="BtnComparePrev" Content="&lt;" Style="{StaticResource BtnBase}" Padding="8,2" FontSize="12" Margin="0,0,4,0"/>
                   <Button x:Name="BtnCompareNext" Content="&gt;" Style="{StaticResource BtnBase}" Padding="8,2" FontSize="12"/>
                 </StackPanel>
               </DockPanel>
               <Image x:Name="ImgComparePreview" Grid.Row="1" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+              <DockPanel Grid.Row="2" Margin="0,6,0,0">
+                <Button x:Name="BtnCompareLoadText" DockPanel.Dock="Right" Content="Show Page Text" Style="{StaticResource BtnSelected}" Padding="8,2" FontSize="11" ToolTip="Display this cached snapshot's exact OCR output"/>
+                <TextBlock x:Name="LblCompareMeta" Text="Session cache ready" FontSize="11" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,6,0"/>
+              </DockPanel>
             </Grid>
           </Border>
           <Grid Grid.Column="1">
-            <TextBox x:Name="TxtOut" MinHeight="185" MaxHeight="460" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+            <TextBox x:Name="TxtOut" MinHeight="170" MaxHeight="520" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                      HorizontalScrollBarVisibility="Auto" FontFamily="Consolas, Cascadia Mono, Segoe UI" FontSize="13.5" Padding="12"
                      Background="{DynamicResource InputBg}" Foreground="{DynamicResource TextPrimary}"
+                     CaretBrush="{DynamicResource TextPrimary}"
                      BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1"/>
-            <RichTextBox x:Name="RtbRichOut" Visibility="Collapsed" IsReadOnly="True" MinHeight="185" MaxHeight="460"
-                         VerticalScrollBarVisibility="Auto" FontFamily="Segoe UI" FontSize="13.5" Padding="12"
+            <RichTextBox x:Name="RtbRichOut" Visibility="Collapsed" IsReadOnly="True" MinHeight="170" MaxHeight="520"
+                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" FontFamily="Segoe UI" FontSize="13.5" Padding="12"
                          Background="{DynamicResource InputBg}" Foreground="{DynamicResource TextPrimary}"
                          BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1"/>
+            <StackPanel x:Name="PanelEditorEmpty" IsHitTestVisible="False" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20">
+              <Path Data="M4,2 L12,2 L16,6 L16,18 L4,18 Z M12,2 L12,6 L16,6 M7,10 L13,10 M7,13 L11,13"
+                    Stroke="{DynamicResource TextMuted}" StrokeThickness="1.4" Width="32" Height="32" Stretch="Uniform" Opacity="0.5" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+              <TextBlock Text="Extracted text will appear here" Foreground="{DynamicResource TextMuted}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+              <TextBlock Text="Add an image or PDF above, press Ctrl+V, or use Ctrl+Shift+O anywhere" Foreground="{DynamicResource TextMuted}" FontSize="12" HorizontalAlignment="Center" Margin="0,4,0,0" Opacity="0.82"/>
+            </StackPanel>
           </Grid>
         </Grid>
       </Grid>
@@ -687,30 +912,30 @@ function Select-ScreenRegion {
       </StackPanel>
     </ScrollViewer>
 
-    <!-- Bottom Status, Animated Progress & Contextual Export Actions -->
+    <!-- Bottom Status, Animated Progress & Always-Visible Export Actions -->
     <Border Grid.Row="3" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="0,1,0,0">
       <StackPanel>
         <ProgressBar x:Name="PbOcrProgress" Height="3.5" Minimum="0" Maximum="100" Value="0"
                      Foreground="#0067C0" Background="Transparent" BorderThickness="0" Visibility="Collapsed"/>
         <StackPanel Margin="20,10">
-          <TextBlock x:Name="LblStatus" Text="Ready. Select Screen Area, Snap Window Viewport, Paste (Ctrl+V), or load Images/PDF."
+          <TextBlock x:Name="LblStatus" Text="Ready. Drop an image/PDF, paste (Ctrl+V), or press Ctrl+Shift+O to quick-snap."
                      VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12" TextTrimming="CharacterEllipsis"/>
-          <WrapPanel x:Name="PanelOutputActions" Orientation="Horizontal" Visibility="Collapsed" Margin="0,8,0,0">
-            <Button x:Name="BtnCopyAll" Content="Copy All Text" Style="{StaticResource BtnPrimary}" Margin="0,2,8,2"/>
-            <Button x:Name="BtnSaveTextPdf" Content="Save Text PDF..." Style="{StaticResource BtnBase}" Margin="0,2,8,2" ToolTip="Compile and save your edited text directly as a formatted multi-page A4 PDF"/>
-            <Button x:Name="BtnCopyExcel" Content="Copy Excel" Style="{StaticResource BtnBase}" Margin="0,2,8,2" ToolTip="Copy extracted tables as spreadsheet columns (TSV) for Excel or Sheets"/>
-            <Button x:Name="BtnSaveCsv" Content="Save .csv..." Style="{StaticResource BtnBase}" Margin="0,2,8,2"/>
-            <Button x:Name="BtnSaveMd" Content="Save .md..." Style="{StaticResource BtnBase}" Margin="0,2,8,2" ToolTip="Save clean Markdown note (.md) for Notion or Obsidian"/>
-            <Button x:Name="BtnSaveTxt" Content="Save .txt..." Style="{StaticResource BtnBase}" Margin="0,2,8,2"/>
-            <Button x:Name="BtnCleanText" Content="Clean" Style="{StaticResource BtnBase}" Margin="0,2,8,2"/>
-            <Button x:Name="BtnClearText" Content="Clear" Style="{StaticResource BtnDanger}" Margin="0,2,0,2"/>
+          <WrapPanel x:Name="PanelOutputActions" Orientation="Horizontal" Visibility="Visible" Margin="0,8,0,0">
+            <Button x:Name="BtnCopyAll" Content="Copy All" Style="{StaticResource BtnBase}" Margin="0,2,8,2" IsEnabled="False"/>
+            <Button x:Name="BtnSaveTextPdf" Content="Save PDF" Style="{StaticResource BtnBase}" Margin="0,2,8,2" IsEnabled="False" ToolTip="Compile and save your edited text directly as a formatted multi-page A4 PDF"/>
+            <Button x:Name="BtnCopyExcel" Content="Copy Excel" Style="{StaticResource BtnBase}" Margin="0,2,8,2" IsEnabled="False" ToolTip="Copy extracted tables as spreadsheet columns (TSV) for Excel or Sheets"/>
+            <Button x:Name="BtnSaveCsv" Content="Save .csv" Style="{StaticResource BtnBase}" Margin="0,2,8,2" IsEnabled="False"/>
+            <Button x:Name="BtnSaveMd" Content="Save .md" Style="{StaticResource BtnBase}" Margin="0,2,8,2" IsEnabled="False" ToolTip="Save clean Markdown note (.md) for Notion or Obsidian"/>
+            <Button x:Name="BtnSaveTxt" Content="Save .txt" Style="{StaticResource BtnBase}" Margin="0,2,8,2" IsEnabled="False"/>
+            <Button x:Name="BtnCleanText" Content="Clean" Style="{StaticResource BtnBase}" Margin="0,2,8,2" IsEnabled="False"/>
+            <Button x:Name="BtnClearText" Content="Clear" Style="{StaticResource BtnDanger}" Margin="0,2,0,2" IsEnabled="False"/>
           </WrapPanel>
         </StackPanel>
       </StackPanel>
     </Border>
 
     <!-- In-Window Settings Sub-Page Overlay -->
-    <Grid x:Name="PanelSettingsOverlay" Grid.Row="0" Grid.RowSpan="4" Visibility="Collapsed" Background="#99000000">
+    <Grid x:Name="PanelSettingsOverlay" Grid.Row="0" Grid.RowSpan="4" Visibility="Collapsed" Background="#C4000000">
       <Border x:Name="SettingsBackdrop" Background="Transparent"/>
       <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="20" VerticalAlignment="Center" HorizontalAlignment="Center">
       <Border Width="780" Height="525"
@@ -759,9 +984,9 @@ function Select-ScreenRegion {
                         <Grid.ColumnDefinitions><ColumnDefinition Width="165"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <TextBlock Text="Default OCR Engine:" VerticalAlignment="Center" FontSize="12.5"/>
                         <ComboBox x:Name="CmbSetEngine" Grid.Column="1" Padding="8,5">
-                          <ComboBoxItem Content="Smart Auto (Local Hardware First)"/>
-                          <ComboBoxItem Content="Local Hardware Only (Zero API)"/>
-                          <ComboBoxItem Content="AI Vision Always (Gemini / Ollama)"/>
+                          <ComboBoxItem Content="Smart Auto (Offline first)"/>
+                          <ComboBoxItem Content="Offline (on this PC)"/>
+                          <ComboBoxItem Content="AI Vision (handwriting &amp; math)"/>
                         </ComboBox>
                       </Grid>
                       <Grid Margin="0,0,0,10">
@@ -1022,6 +1247,12 @@ function Sync-WindowThemeIcon {
                 if ($bestFrame.CanFreeze -and -not $bestFrame.IsFrozen) { $bestFrame.Freeze() }
                 $window.Icon = $bestFrame
             }
+            $headerFrame = $icoDecoder.Frames | Sort-Object PixelWidth -Descending | Select-Object -First 1
+            if ($headerFrame) {
+                if ($headerFrame.CanFreeze -and -not $headerFrame.IsFrozen) { $headerFrame.Freeze() }
+                $hdrImg = $window.FindName("ImgHeaderBrand")
+                if ($hdrImg) { $hdrImg.Source = $headerFrame }
+            }
         } finally {
             $icoMs.Dispose()
         }
@@ -1116,6 +1347,13 @@ $BtnToggleAdvOpts = $window.FindName("BtnToggleAdvOpts")
 $PanelAdvOptions  = $window.FindName("PanelAdvOptions")
 $ChkBoostInk      = $window.FindName("ChkBoostInk")
 $ChkIncludeHeaders = $window.FindName("ChkIncludeHeaders")
+$ImgHeaderBrand   = $window.FindName("ImgHeaderBrand")
+$LblAddMoreLink     = $window.FindName("LblAddMoreLink")
+$LblCompareMeta     = $window.FindName("LblCompareMeta")
+$BtnCompareLoadText = $window.FindName("BtnCompareLoadText")
+$PanelQueueEmpty    = $window.FindName("PanelQueueEmpty")
+$PanelQueueItems  = $window.FindName("PanelQueueItems")
+$PanelEditorEmpty = $window.FindName("PanelEditorEmpty")
 $PanelQueuePreview = $window.FindName("PanelQueuePreview")
 $LblSelectedBanner = $window.FindName("LblSelectedBanner")
 $PnlThumbnails     = $window.FindName("PnlThumbnails")
@@ -1225,27 +1463,37 @@ function Apply-Theme {
     $script:ThemeMode = $Mode
     $isDark = Resolve-IsDarkTheme -Mode $Mode
     if ($isDark) {
-        Set-ThemeBrush "AppBg"          "#0D1117"
-        Set-ThemeBrush "CardBg"         "#161B22"
-        Set-ThemeBrush "SubBg"          "#1C222B"
-        Set-ThemeBrush "InputBg"        "#0D1117"
-        Set-ThemeBrush "BorderBrushCol" "#30363D"
-        Set-ThemeBrush "TextPrimary"    "#F0F6FC"
-        Set-ThemeBrush "TextHeading"    "#58A6FF"
-        Set-ThemeBrush "TextMuted"      "#8B949E"
-        Set-ThemeBrush "BadgeBg"        "#12263F"
-        Set-ThemeBrush "BadgeFg"        "#79C0FF"
+        Set-ThemeBrush "AppBg"          "#0B0F17"
+        Set-ThemeBrush "CardBg"         "#131A26"
+        Set-ThemeBrush "SubBg"          "#1A2232"
+        Set-ThemeBrush "InputBg"        "#0B0F17"
+        Set-ThemeBrush "BorderBrushCol" "#2B3648"
+        Set-ThemeBrush "TextPrimary"    "#F1F5F9"
+        Set-ThemeBrush "TextHeading"    "#60A5FA"
+        Set-ThemeBrush "TextMuted"      "#A5B1C2"
+        Set-ThemeBrush "BadgeBg"        "#152C4A"
+        Set-ThemeBrush "BadgeFg"        "#93C5FD"
+        Set-ThemeBrush "SelectedBg"     "#173459"
+        Set-ThemeBrush "SelectedBorder" "#3B82F6"
+        Set-ThemeBrush "SelectedFg"     "#BFDBFE"
+        Set-ThemeBrush "HoverBg"        "#243045"
+        Set-ThemeBrush "ScrollThumbBg"  "#3E4C63"
     } else {
         Set-ThemeBrush "AppBg"          "#F3F5F8"
         Set-ThemeBrush "CardBg"         "#FFFFFF"
         Set-ThemeBrush "SubBg"          "#F8FAFC"
         Set-ThemeBrush "InputBg"        "#FFFFFF"
-        Set-ThemeBrush "BorderBrushCol" "#E2E8F0"
+        Set-ThemeBrush "BorderBrushCol" "#CBD5E1"
         Set-ThemeBrush "TextPrimary"    "#0F172A"
         Set-ThemeBrush "TextHeading"    "#0067C0"
-        Set-ThemeBrush "TextMuted"      "#5B6577"
+        Set-ThemeBrush "TextMuted"      "#475569"
         Set-ThemeBrush "BadgeBg"        "#EAF3FC"
-        Set-ThemeBrush "BadgeFg"        "#0067C0"
+        Set-ThemeBrush "BadgeFg"        "#005A9E"
+        Set-ThemeBrush "SelectedBg"     "#E6F2FC"
+        Set-ThemeBrush "SelectedBorder" "#2B88D8"
+        Set-ThemeBrush "SelectedFg"     "#005A9E"
+        Set-ThemeBrush "HoverBg"        "#EDF2F7"
+        Set-ThemeBrush "ScrollThumbBg"  "#B6C2D2"
     }
     Sync-WindowThemeIcon -IsDark $isDark
     Save-AppSettings
@@ -1371,13 +1619,44 @@ function ConvertTo-WpfThumb {
     } finally { $ms.Dispose() }
 }
 
+function ConvertTo-WpfPreview {
+    param(
+        [System.Drawing.Bitmap]$Bitmap,
+        [int]$MaxSide = 920
+    )
+    $ms = New-Object System.IO.MemoryStream
+    try {
+        $scale = [Math]::Min(1.0, [double]$MaxSide / [Math]::Max(1, [Math]::Max($Bitmap.Width, $Bitmap.Height)))
+        $pw = [Math]::Max(1, [int]([Math]::Round($Bitmap.Width * $scale)))
+        $ph = [Math]::Max(1, [int]([Math]::Round($Bitmap.Height * $scale)))
+        $scaled = New-Object System.Drawing.Bitmap($pw, $ph)
+        $g = [System.Drawing.Graphics]::FromImage($scaled)
+        try {
+            $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+            $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+            $g.DrawImage($Bitmap, 0, 0, $pw, $ph)
+        } finally { $g.Dispose() }
+        $scaled.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+        $scaled.Dispose()
+        $ms.Position = 0
+        $bi = New-Object System.Windows.Media.Imaging.BitmapImage
+        $bi.BeginInit()
+        $bi.CacheOption = [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+        $bi.StreamSource = $ms
+        $bi.EndInit()
+        $bi.Freeze()
+        return $bi
+    } finally { $ms.Dispose() }
+}
+
 function Update-FormatPillsUI {
-    $primaryStyle = $window.Resources["BtnPrimary"]
+    $selectedStyle = $window.Resources["BtnSelected"]
     $baseStyle = $window.Resources["BtnBase"]
-    if ($BtnFmtNormal)   { $BtnFmtNormal.Style   = if (-not $script:SavedTableMode -and -not $script:SavedMathLatex -and -not $script:SavedMarkdownMode) { $primaryStyle } else { $baseStyle } }
-    if ($BtnFmtMarkdown) { $BtnFmtMarkdown.Style = if ($script:SavedMarkdownMode) { $primaryStyle } else { $baseStyle } }
-    if ($BtnFmtTable)    { $BtnFmtTable.Style    = if ($script:SavedTableMode) { $primaryStyle } else { $baseStyle } }
-    if ($BtnFmtLatex)    { $BtnFmtLatex.Style    = if ($script:SavedMathLatex) { $primaryStyle } else { $baseStyle } }
+    if ($BtnFmtNormal)   { $BtnFmtNormal.Style   = if (-not $script:SavedTableMode -and -not $script:SavedMathLatex -and -not $script:SavedMarkdownMode) { $selectedStyle } else { $baseStyle } }
+    if ($BtnFmtMarkdown) { $BtnFmtMarkdown.Style = if ($script:SavedMarkdownMode) { $selectedStyle } else { $baseStyle } }
+    if ($BtnFmtTable)    { $BtnFmtTable.Style    = if ($script:SavedTableMode) { $selectedStyle } else { $baseStyle } }
+    if ($BtnFmtLatex)    { $BtnFmtLatex.Style    = if ($script:SavedMathLatex) { $selectedStyle } else { $baseStyle } }
 }
 
 function Set-OutputFormatMode {
@@ -1409,7 +1688,8 @@ function Clear-LastSnapshots {
 }
 
 function Update-ComparePhotoUI {
-    $src = if ($script:Queue.Count -gt 0) { $script:Queue } else { $script:LastSnapshots }
+    # Prefer in-memory OCR Compare Cache when cached results exist (even across queue resets), else queued items
+    $src = if ($script:LastSnapshots.Count -gt 0 -and ($script:Queue.Count -eq 0 -or $script:PreferCompareCache)) { $script:LastSnapshots } elseif ($script:Queue.Count -gt 0) { $script:Queue } else { $script:LastSnapshots }
     if ($BtnToggleCompare) {
         $BtnToggleCompare.Visibility = if ($src.Count -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
     }
@@ -1421,7 +1701,14 @@ function Update-ComparePhotoUI {
     $cur = $src[$script:CompareIdx]
     if ($LblComparePhoto) { $LblComparePhoto.Text = "Photo ($($script:CompareIdx + 1)/$($src.Count)): $($cur.Label)" }
     if ($ImgComparePreview -and $cur.Bitmap) {
-        try { $ImgComparePreview.Source = ConvertTo-WpfThumb -Bitmap $cur.Bitmap } catch {}
+        try { $ImgComparePreview.Source = ConvertTo-WpfPreview -Bitmap $cur.Bitmap -MaxSide 1000 } catch {}
+    }
+    $hasCachedText = ($cur.ContainsKey("OutputText") -and -not [string]::IsNullOrWhiteSpace([string]$cur.OutputText))
+    if ($LblCompareMeta) {
+        $LblCompareMeta.Text = if ($hasCachedText) { "Synced OCR: $([string]$cur.OutputText.Length) chars" } else { "Preview only (run Extract Text)" }
+    }
+    if ($BtnCompareLoadText) {
+        $BtnCompareLoadText.Visibility = if ($hasCachedText) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
     }
     if ($BtnComparePrev) { $BtnComparePrev.IsEnabled = ($script:CompareIdx -gt 0) }
     if ($BtnCompareNext) { $BtnCompareNext.IsEnabled = ($script:CompareIdx -lt ($src.Count - 1)) }
@@ -1492,21 +1779,9 @@ function Get-FloatingPillXaml {
 function Update-FloatingPillState {
     $isActive = ($null -ne $script:FloatingPillWindow -and $script:FloatingPillWindow.IsVisible)
     $label = if ($isActive) { "Pill: Active" } else { "Float Pill" }
-    $bgHex = if ($isActive) { "#0067C0" } else { "#0F2D52" }
-    $bdHex = if ($isActive) { "#38BDF8" } else { "#1E4B85" }
     if ($TxtHeaderPillLabel) { $TxtHeaderPillLabel.Text = $label }
     if ($BtnHeaderPill) {
-        try {
-            $BtnHeaderPill.Background = (New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.ColorConverter]::ConvertFromString($bgHex)))
-            $BtnHeaderPill.BorderBrush = (New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.ColorConverter]::ConvertFromString($bdHex)))
-        } catch {}
-    }
-    if ($BtnFloatingPill) {
-        try {
-            $BtnFloatingPill.Content = $label
-            $BtnFloatingPill.Background = (New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.ColorConverter]::ConvertFromString($bgHex)))
-            $BtnFloatingPill.BorderBrush = (New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.ColorConverter]::ConvertFromString($bdHex)))
-        } catch {}
+        $BtnHeaderPill.Style = if ($isActive) { $window.Resources["BtnSelected"] } else { $window.Resources["BtnBase"] }
     }
     if (-not $isActive) { return }
     try {
@@ -1751,16 +2026,27 @@ function Update-GuidedHighlight {
     $isTableOut = ([bool]$script:SavedTableMode) -or (($outTxt -match '\|[^\r\n]+\|') -and ($outTxt -match '(?m)^\|?\s*-{2,}'))
     $isMarkdownOut = ([bool]$script:SavedMarkdownMode) -and (-not $isTableOut)
 
-    # Contextual Output Action Bar + One Primary CTA
+    # Always-visible Export Action Bar (disabled cleanly when empty so users discover exports immediately)
+    $hasOut = -not [string]::IsNullOrWhiteSpace($outTxt)
     if ($PanelOutputActions) {
-        $PanelOutputActions.Visibility = if ([string]::IsNullOrWhiteSpace($outTxt)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+        $PanelOutputActions.Visibility = [System.Windows.Visibility]::Visible
+    }
+    if ($PanelEditorEmpty) {
+        $PanelEditorEmpty.Visibility = if ($hasOut) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    }
+    foreach ($expBtn in @($BtnCopyAll, $BtnSaveTextPdf, $BtnCopyExcel, $BtnSaveCsv, $BtnSaveMd, $BtnSaveTxt, $BtnCleanText, $BtnClearText)) {
+        if ($expBtn) { $expBtn.IsEnabled = $hasOut }
+    }
+    if ($BtnRunQueue) {
+        $BtnRunQueue.IsEnabled = ($qCount -gt 0)
+        $BtnRunQueue.ToolTip = if ($qCount -gt 0) { "Extract text from $qCount queued page(s) (Ctrl+Enter)" } else { "Add an image, PDF, or screenshot first (Ctrl+Enter)" }
     }
     if ($BtnCopyAll -and $BtnCopyExcel) {
-        $BtnCopyAll.Style = if ($isTableOut) { $window.Resources["BtnBase"] } else { $window.Resources["BtnPrimary"] }
-        $BtnCopyExcel.Style = if ($isTableOut) { $window.Resources["BtnPrimary"] } else { $window.Resources["BtnBase"] }
+        $BtnCopyAll.Style = if ($hasOut -and -not $isTableOut) { $window.Resources["BtnSelected"] } else { $window.Resources["BtnBase"] }
+        $BtnCopyExcel.Style = if ($hasOut -and $isTableOut) { $window.Resources["BtnSelected"] } else { $window.Resources["BtnBase"] }
     }
     if ($BtnSaveMd) {
-        $BtnSaveMd.Style = if ($isMarkdownOut) { $window.Resources["BtnPrimary"] } else { $window.Resources["BtnBase"] }
+        $BtnSaveMd.Style = if ($hasOut -and $isMarkdownOut) { $window.Resources["BtnSelected"] } else { $window.Resources["BtnBase"] }
     }
     if (-not $script:ShowGuidedHighlights) {
         if ($LblNextStep -and $LblNextStep.Parent) { $LblNextStep.Parent.Visibility = [System.Windows.Visibility]::Collapsed }
@@ -1770,7 +2056,7 @@ function Update-GuidedHighlight {
 
     if ($qCount -gt 0 -and $isImagesOnly) {
         & $applyGlow $BtnSaveImagesNow
-        if ($LblNextStep) { $LblNextStep.Text = "Next: Click 'Save Images...' or run 'OCR Queue & Copy' if you want text" }
+        if ($LblNextStep) { $LblNextStep.Text = "Next: Click 'Save Images' or 'Extract Text'" }
         return
     }
     if ($qCount -gt 0 -and $needsVisionKey) {
@@ -1780,7 +2066,7 @@ function Update-GuidedHighlight {
     }
     if ($qCount -gt 0) {
         & $applyGlow $BtnRunQueue
-        if ($LblNextStep) { $LblNextStep.Text = "Step 2/3: Click 'OCR Queue & Copy' (Ctrl+Enter)" }
+        if ($LblNextStep) { $LblNextStep.Text = "Step 2/3: Click 'Extract Text' (Ctrl+Enter)" }
         return
     }
     if (-not [string]::IsNullOrWhiteSpace($outTxt)) {
@@ -1810,7 +2096,9 @@ function Update-QueueUI {
     $LblQueue.Text = "Queued: $count"
     if ($PnlThumbnails) { $PnlThumbnails.Children.Clear() }
     if ($count -le 0) {
-        if ($PanelQueuePreview) { $PanelQueuePreview.Visibility = [System.Windows.Visibility]::Collapsed }
+        if ($PanelQueuePreview) { $PanelQueuePreview.Visibility = [System.Windows.Visibility]::Visible }
+        if ($PanelQueueEmpty)   { $PanelQueueEmpty.Visibility = [System.Windows.Visibility]::Visible }
+        if ($PanelQueueItems)   { $PanelQueueItems.Visibility = [System.Windows.Visibility]::Collapsed }
         Update-ComparePhotoUI
         Update-GuidedHighlight
         Update-FloatingPillState
@@ -1818,9 +2106,11 @@ function Update-QueueUI {
     }
 
     if ($PanelQueuePreview) { $PanelQueuePreview.Visibility = [System.Windows.Visibility]::Visible }
+    if ($PanelQueueEmpty)   { $PanelQueueEmpty.Visibility = [System.Windows.Visibility]::Collapsed }
+    if ($PanelQueueItems)   { $PanelQueueItems.Visibility = [System.Windows.Visibility]::Visible }
     $names = ($script:Queue | ForEach-Object { $_.Label } | Select-Object -First 3) -join ", "
     if ($count -gt 3) { $names += " +$($count - 3) more" }
-    $LblSelectedBanner.Text = "Selected $count item(s): $names — Ready for 'OCR Queue & Copy' or 'Save Images'"
+    $LblSelectedBanner.Text = "Ready: $count page(s) — $names"
 
     for ($idx = 0; $idx -lt $count; $idx++) {
         $q = $script:Queue[$idx]
@@ -1888,6 +2178,9 @@ function Update-OutputStats {
     $txt = $TxtOut.Text
     $lines = if ([string]::IsNullOrEmpty($txt)) { 0 } else { ($txt -split "\r?\n").Count }
     $LblStats.Text = "$($txt.Length) chars • $lines lines"
+    if ($PanelEditorEmpty) {
+        $PanelEditorEmpty.Visibility = if ([string]::IsNullOrWhiteSpace($txt)) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
 }
 
 function Clear-QueueInternal {
@@ -1908,10 +2201,10 @@ function Set-ExtractingProgressState {
         $PbOcrProgress.IsIndeterminate = $Indeterminate
         if (-not $Indeterminate) { $PbOcrProgress.Value = [Math]::Max(0, [Math]::Min(100, $Percent)) }
     }
-    $BtnRunQueue.IsEnabled = (-not $Active)
+    $BtnRunQueue.IsEnabled = (-not $Active -and $script:Queue.Count -gt 0)
     $BtnAutoCapture.IsEnabled = (-not $Active)
     $BtnClearQueue.IsEnabled = (-not $Active)
-    $BtnRunQueue.Content = if ($Active) { "Extracting..." } else { "OCR Queue & Copy" }
+    $BtnRunQueue.Content = if ($Active) { "Extracting..." } else { "Extract Text" }
     if (-not [string]::IsNullOrEmpty($Status)) { $LblStatus.Text = $Status }
     Pump-UI
 }
@@ -1985,13 +2278,17 @@ function Pump-UI {
 function Update-VisionStatusUI {
     $keysCount = if (Get-Command Split-VisionApiKeys -ErrorAction SilentlyContinue) { (Split-VisionApiKeys -RawKeys $script:VisionApiKey).Count } else { 0 }
     if ($script:VisionProvider -eq "Custom") {
-        $BtnSetupVision.Content = "AI Keys: Ollama / Custom"
+        $BtnSetupVision.Content = "AI Keys: Ollama"
+        $BtnSetupVision.ToolTip = "Using local Ollama / custom OpenAI-compatible endpoint"
     } elseif ($keysCount -gt 1) {
-        $BtnSetupVision.Content = "AI Vision ($keysCount Keys • Failover)"
+        $BtnSetupVision.Content = "AI Keys ($keysCount)"
+        $BtnSetupVision.ToolTip = "$keysCount Gemini API keys configured with automatic failover"
     } elseif ($keysCount -eq 1) {
-        $BtnSetupVision.Content = "AI Vision (1 Key Ready)"
+        $BtnSetupVision.Content = "AI Keys (1)"
+        $BtnSetupVision.ToolTip = "1 Gemini API key ready — click to add backup keys for failover"
     } else {
-        $BtnSetupVision.Content = "Add AI API Keys..."
+        $BtnSetupVision.Content = "AI Keys"
+        $BtnSetupVision.ToolTip = "Optional: add Gemini API keys or local Ollama for handwriting & math"
     }
     $BtnSetupVision.IsEnabled = $true
 }
@@ -2576,6 +2873,8 @@ function Render-RichOutputFromTxtOut {
     try {
         $doc = New-Object System.Windows.Documents.FlowDocument
         $doc.PagePadding = New-Object System.Windows.Thickness(4)
+        $doc.ColumnWidth = 9999
+        $doc.PageWidth = if ($RtbRichOut.ActualWidth -gt 80) { $RtbRichOut.ActualWidth - 36 } else { 780 }
         $doc.FontFamily = New-Object System.Windows.Media.FontFamily("Segoe UI")
         $doc.FontSize = [double]$script:EditorFontSize
         $raw = [string]$TxtOut.Text
@@ -2649,12 +2948,12 @@ function Set-OutputEditorView {
         Render-RichOutputFromTxtOut
         $TxtOut.Visibility = [System.Windows.Visibility]::Collapsed
         $RtbRichOut.Visibility = [System.Windows.Visibility]::Visible
-        if ($BtnEditorRich) { $BtnEditorRich.Style = $window.Resources["BtnPrimary"] }
+        if ($BtnEditorRich) { $BtnEditorRich.Style = $window.Resources["BtnSelected"] }
         if ($BtnEditorPlain) { $BtnEditorPlain.Style = $window.Resources["BtnBase"]; $BtnEditorPlain.BorderThickness = New-Object System.Windows.Thickness(0) }
     } else {
         $RtbRichOut.Visibility = [System.Windows.Visibility]::Collapsed
         $TxtOut.Visibility = [System.Windows.Visibility]::Visible
-        if ($BtnEditorPlain) { $BtnEditorPlain.Style = $window.Resources["BtnPrimary"] }
+        if ($BtnEditorPlain) { $BtnEditorPlain.Style = $window.Resources["BtnSelected"] }
         if ($BtnEditorRich) { $BtnEditorRich.Style = $window.Resources["BtnBase"]; $BtnEditorRich.BorderThickness = New-Object System.Windows.Thickness(0) }
     }
 }
@@ -2662,7 +2961,7 @@ function Set-OutputEditorView {
 $script:IncludeFiguresCount = 0
 function Run-OcrOnQueue {
     if ($script:Queue.Count -eq 0) {
-        [System.Windows.MessageBox]::Show($window, "Nothing is in the queue yet.`n`nAdd a screenshot or document using '+ Snap Area', '+ Paste Image', '+ Images...', or '+ PDF File...' first.", "Queue Empty", "OK", "Information") | Out-Null
+        $LblStatus.Text = "Queue is empty — drop an image or PDF, press Ctrl+V, or click Snap Area first."
         return
     }
     try {
@@ -2704,13 +3003,26 @@ function Run-OcrOnQueue {
             New-Item -ItemType Directory -Path $sessionDir -Force | Out-Null
         }
 
-        Clear-LastSnapshots
+        # Record run start index in session Compare Cache (never loses prior snaps until Clear / Exit)
+        if (-not $script:LastSnapshots) { $script:LastSnapshots = New-Object System.Collections.Generic.List[hashtable] }
+        $cacheStartIdx = $script:LastSnapshots.Count
         foreach ($qItem in $script:Queue) {
             if ($qItem.Bitmap) {
-                $script:LastSnapshots.Add(@{ Label = $qItem.Label; Bitmap = (New-Object System.Drawing.Bitmap($qItem.Bitmap)) })
+                while ($script:LastSnapshots.Count -ge $script:MaxCompareCache) {
+                    try { if ($script:LastSnapshots[0].Bitmap) { $script:LastSnapshots[0].Bitmap.Dispose() } } catch {}
+                    $script:LastSnapshots.RemoveAt(0)
+                    $cacheStartIdx = [Math]::Max(0, $cacheStartIdx - 1)
+                }
+                $script:LastSnapshots.Add(@{
+                    Label      = $qItem.Label
+                    Bitmap     = (New-Object System.Drawing.Bitmap($qItem.Bitmap))
+                    OutputText = ""
+                    Timestamp  = (Get-Date).ToString("HH:mm:ss")
+                })
             }
         }
-        $script:CompareIdx = 0
+        $script:CompareIdx = [Math]::Max(0, [Math]::Min($cacheStartIdx, $script:LastSnapshots.Count - 1))
+        $script:PreferCompareCache = $true
         Update-ComparePhotoUI
 
         $boost = [bool]$ChkBoostInk.IsChecked
@@ -2807,6 +3119,10 @@ function Run-OcrOnQueue {
                 }
             }
             $rawPages.Add($text)
+            $ci = $cacheStartIdx + $i
+            if ($ci -ge 0 -and $ci -lt $script:LastSnapshots.Count) {
+                $script:LastSnapshots[$ci].OutputText = [string]$text
+            }
 
             # Live page-by-page stream render so user can read completed pages immediately while remaining pages extract
             $streamSb = New-Object System.Text.StringBuilder
@@ -2837,6 +3153,10 @@ function Run-OcrOnQueue {
                 $fixedBatch = Invoke-VisionTextProofread -PageTexts $batchTexts -Provider $script:VisionProvider -ApiKey $script:VisionApiKey -ApiKeys $keyList -CustomEndpoint $script:VisionEndpoint -CustomModel $script:VisionModel
                 for ($bi = 0; $bi -lt $batchIdxs.Count; $bi++) {
                     $rawPages[$batchIdxs[$bi]] = [string]$fixedBatch[$bi]
+                    $ciFix = $cacheStartIdx + $batchIdxs[$bi]
+                    if ($ciFix -ge 0 -and $ciFix -lt $script:LastSnapshots.Count) {
+                        $script:LastSnapshots[$ciFix].OutputText = [string]$fixedBatch[$bi]
+                    }
                 }
                 $proofreadCount++
             }
@@ -2862,6 +3182,10 @@ function Run-OcrOnQueue {
             $sb = New-Object System.Text.StringBuilder
             for ($i = 0; $i -lt $total; $i++) {
                 [string]$body = if ($i -lt $cleanedPages.Count) { [string]$cleanedPages[$i] } else { "" }
+                $ciWm = $cacheStartIdx + $i
+                if ($ciWm -ge 0 -and $ciWm -lt $script:LastSnapshots.Count) {
+                    $script:LastSnapshots[$ciWm].OutputText = [string]$body
+                }
                 if ($includeHdrs) {
                     $null = $sb.AppendLine("===== $($script:Queue[$i].Label) =====")
                     if ([string]::IsNullOrWhiteSpace($body)) { $null = $sb.AppendLine("[No text detected]") } else { $null = $sb.AppendLine($body) }
@@ -2885,7 +3209,13 @@ function Run-OcrOnQueue {
                 " [Local Fast: $localHandledCount, AI Vision: $aiHandledCount$prNote]"
             } else { "" }
             $figNote = if ($croppedFigCount -gt 0) { " • $croppedFigCount diagram(s) embedded" } else { "" }
-            $LblStatus.Text = "Done! $total page(s) streamed & $clipNote$routeSummary$figNote$extra"
+            $autoCopyTip = ""
+            if ($copied -and -not $script:SeenAutoCopyHint) {
+                $script:SeenAutoCopyHint = $true
+                Save-AppSettings
+                $autoCopyTip = " • Tip: text auto-copies to Clipboard after OCR."
+            }
+            $LblStatus.Text = "Done! $total page(s) streamed & $clipNote$routeSummary$figNote$extra$autoCopyTip"
             if ($croppedFigCount -gt 0) { Set-OutputEditorView -View "Rich" } elseif ($RtbRichOut -and $RtbRichOut.Visibility -eq [System.Windows.Visibility]::Visible) { Render-RichOutputFromTxtOut }
             if ($engIdx -eq 1 -and (Test-LikelyMathOrMatrixContent -Text $TxtOut.Text)) {
                 Set-ExtractingProgressState -Active:$false
@@ -2936,6 +3266,114 @@ $ChkAutoDetectEnd.Add_Unchecked({
 })
 
 $TxtOut.Add_TextChanged({ Update-OutputStats; Update-GuidedHighlight })
+if ($RtbRichOut) {
+    $RtbRichOut.Add_SizeChanged({
+        if ($RtbRichOut.Document -and $RtbRichOut.ActualWidth -gt 80) {
+            $RtbRichOut.Document.PageWidth = $RtbRichOut.ActualWidth - 36
+        }
+    })
+}
+function Import-FilesIntoQueue {
+    param([string[]]$Paths)
+    if (-not $Paths -or $Paths.Count -eq 0) { return }
+    $imgExts = @(".png",".jpg",".jpeg",".bmp",".webp",".gif",".tif",".tiff")
+    $loadedImgs = 0
+    $loadedPdfPages = 0
+    try {
+        foreach ($file in ($Paths | Sort-Object)) {
+            if ([string]::IsNullOrWhiteSpace($file) -or -not (Test-Path -LiteralPath $file)) { continue }
+            $ext = [System.IO.Path]::GetExtension($file).ToLowerInvariant()
+            if ($ext -eq ".pdf") {
+                Set-ExtractingProgressState -Active:$true -Indeterminate:$true -Status "Rendering PDF pages from $([System.IO.Path]::GetFileName($file))..."
+                $pages = Convert-PdfToBitmaps -PdfPath $file -MaxPages 50
+                foreach ($pg in $pages) { $script:Queue.Add($pg) }
+                $loadedPdfPages += $pages.Count
+            } elseif ($imgExts -contains $ext) {
+                $fs = [System.IO.File]::OpenRead($file)
+                try {
+                    $bmp = ConvertTo-OpaqueBitmapFromStream -Stream $fs
+                } finally {
+                    $fs.Dispose()
+                }
+                $script:Queue.Add(@{ Label = [System.IO.Path]::GetFileName($file); Bitmap = $bmp })
+                $loadedImgs++
+            }
+        }
+        $script:PreferCompareCache = $false
+        Update-QueueUI
+        $parts = @()
+        if ($loadedImgs -gt 0) { $parts += "$loadedImgs image(s)" }
+        if ($loadedPdfPages -gt 0) { $parts += "$loadedPdfPages PDF page(s)" }
+        if ($parts.Count -gt 0) {
+            $LblStatus.Text = "Added $($parts -join ' + ') to queue. Click 'Extract Text' (Ctrl+Enter)."
+        } else {
+            $LblStatus.Text = "No supported image or PDF files found in selection."
+        }
+    } catch {
+        $LblStatus.Text = "File load error: $($_.Exception.Message)"
+        [System.Windows.MessageBox]::Show($window, "Could not load selected file(s):`n$($_.Exception.Message)", "Import Error", "OK", "Warning") | Out-Null
+    } finally {
+        Set-ExtractingProgressState -Active:$false
+    }
+}
+
+function Invoke-UnifiedFilePicker {
+    $dlg = New-Object System.Windows.Forms.OpenFileDialog
+    $dlg.Multiselect = $true
+    $dlg.Title = "Select Images or PDF"
+    $dlg.Filter = "All Supported (Images & PDF)|*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.gif;*.tif;*.tiff;*.pdf|Images (*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.gif;*.tif;*.tiff)|*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.gif;*.tif;*.tiff|PDF Documents (*.pdf)|*.pdf"
+    try {
+        if ($dlg.ShowDialog() -eq "OK") {
+            Import-FilesIntoQueue -Paths $dlg.FileNames
+        }
+    } finally {
+        $dlg.Dispose()
+    }
+}
+
+if ($PanelQueueEmpty) {
+    $PanelQueueEmpty.Add_MouseLeftButtonUp({ Invoke-UnifiedFilePicker })
+}
+if ($LblAddMoreLink) {
+    $LblAddMoreLink.Add_MouseLeftButtonUp({ Invoke-UnifiedFilePicker })
+}
+if ($PanelQueuePreview) {
+    $PanelQueuePreview.Add_DragEnter({
+        param($s, $e)
+        if ($e.Data.GetDataPresent([System.Windows.DataFormats]::FileDrop)) {
+            $e.Effects = [System.Windows.DragDropEffects]::Copy
+            $PanelQueuePreview.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, "SelectedBorder")
+        } else {
+            $e.Effects = [System.Windows.DragDropEffects]::None
+        }
+        $e.Handled = $true
+    })
+    $PanelQueuePreview.Add_DragLeave({
+        $PanelQueuePreview.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, "BorderBrushCol")
+    })
+    $PanelQueuePreview.Add_Drop({
+        param($s, $e)
+        $PanelQueuePreview.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, "BorderBrushCol")
+        if ($e.Data.GetDataPresent([System.Windows.DataFormats]::FileDrop)) {
+            $files = [string[]]$e.Data.GetData([System.Windows.DataFormats]::FileDrop)
+            Import-FilesIntoQueue -Paths $files
+        }
+        $e.Handled = $true
+    })
+}
+if ($BtnCompareLoadText) {
+    $BtnCompareLoadText.Add_Click({
+        $src = if ($script:LastSnapshots.Count -gt 0 -and ($script:Queue.Count -eq 0 -or $script:PreferCompareCache)) { $script:LastSnapshots } else { $script:Queue }
+        if ($src.Count -gt 0 -and $script:CompareIdx -ge 0 -and $script:CompareIdx -lt $src.Count) {
+            $cur = $src[$script:CompareIdx]
+            if ($cur.ContainsKey("OutputText") -and -not [string]::IsNullOrWhiteSpace([string]$cur.OutputText)) {
+                $TxtOut.Text = [string]$cur.OutputText
+                Update-OutputStats
+                $LblStatus.Text = "Loaded cached OCR output for '$($cur.Label)' (Snapshot $($script:CompareIdx + 1)/$($src.Count))."
+            }
+        }
+    })
+}
 if ($BtnEditorPlain) { $BtnEditorPlain.Add_Click({ Set-OutputEditorView -View "Plain" }) }
 if ($BtnEditorRich)  { $BtnEditorRich.Add_Click({ Set-OutputEditorView -View "Rich" }) }
 if ($BtnInsertImage) {
@@ -3145,7 +3583,7 @@ $BtnSnapAdd.Add_Click({
     $idx = $script:Queue.Count + 1
     $script:Queue.Add(@{ Label = "Snap $idx"; Bitmap = $bmp })
     Update-QueueUI
-    $LblStatus.Text = "Added Snap $idx to queue. Scroll manually & snap again, or click 'OCR Queue & Copy'."
+    $LblStatus.Text = "Added Snap $idx to queue. Scroll manually & snap again, or click 'Extract Text'."
 })
 
 function Invoke-PasteFromClipboard {
@@ -3195,7 +3633,7 @@ $BtnLoadFiles.Add_Click({
                 $script:Queue.Add(@{ Label = [System.IO.Path]::GetFileName($file); Bitmap = $bmp })
             }
             Update-QueueUI
-            $LblStatus.Text = "Loaded $($dlg.FileNames.Count) image(s) into queue. Click 'OCR Queue & Copy'."
+            $LblStatus.Text = "Loaded $($dlg.FileNames.Count) image(s) into queue. Click 'Extract Text'."
         }
     } catch {
         $LblStatus.Text = "Image load error: $($_.Exception.Message)"
@@ -3218,7 +3656,7 @@ $BtnLoadPdf.Add_Click({
             } else {
                 foreach ($pg in $pages) { $script:Queue.Add($pg) }
                 Update-QueueUI
-                $LblStatus.Text = "Rendered $($pages.Count) PDF page(s) into queue. Click 'OCR Queue & Copy'."
+                $LblStatus.Text = "Rendered $($pages.Count) PDF page(s) into queue. Click 'Extract Text'."
             }
         } catch {
             $LblStatus.Text = "PDF load failed: $($_.Exception.Message)"
@@ -3236,9 +3674,9 @@ $CmbOcrEngine.Add_SelectionChanged({
     Update-VisionStatusUI
     Update-GuidedHighlight
     $LblStatus.Text = switch ($CmbOcrEngine.SelectedIndex) {
-        0 { "Smart Auto active: executes Local Hardware OCR first and only uses AI Vision when needed." }
-        1 { "Local Hardware Only active: 100% offline Windows.Media.Ocr (zero AI quota used)." }
-        default { "AI Vision Always active (with multi-key automatic failover)." }
+        0 { "Smart Auto active: runs offline OCR first and uses AI Vision only when needed." }
+        1 { "Offline (on this PC) active: 100% local Windows.Media.Ocr (zero AI quota used)." }
+        default { "AI Vision active (handwriting, math & translation)." }
     }
 })
 
@@ -3287,18 +3725,12 @@ $BtnToggleAdvOpts.Add_Click({
     $isOpen = ($PanelAdvOptions.Visibility -eq [System.Windows.Visibility]::Visible)
     $PanelAdvOptions.Visibility = if ($isOpen) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
     $BtnToggleAdvOpts.Content = if ($isOpen) { "More Options" } else { "Hide Options" }
-    if (-not $isOpen -and $PanelAdvOptions) {
-        $window.Dispatcher.BeginInvoke([Action]{
-            try {
-                $PanelAdvOptions.UpdateLayout()
-                $PanelAdvOptions.BringIntoView()
-            } catch {}
-        }) | Out-Null
-    }
+    $BtnToggleAdvOpts.Style = if ($isOpen) { $window.Resources["BtnBase"] } else { $window.Resources["BtnSelected"] }
 })
 $BtnToggleCompare.Add_Click({
     $isOpen = ($PanelComparePhoto.Visibility -eq [System.Windows.Visibility]::Visible)
     $PanelComparePhoto.Visibility = if ($isOpen) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    $BtnToggleCompare.Style = if ($isOpen) { $window.Resources["BtnBase"] } else { $window.Resources["BtnSelected"] }
     Update-ComparePhotoUI
 })
 $BtnComparePrev.Add_Click({ $script:CompareIdx = [Math]::Max(0, $script:CompareIdx - 1); Update-ComparePhotoUI })
@@ -3504,15 +3936,15 @@ function Show-UserGuideDialog {
     Show-FormattedDialog -Title "Complete Step-by-Step User Guide" -Subtitle "Every Feature Explained Simply (v$($script:AppVersion))" -Sections @(
         @{
             Heading = "1. Auto Multi-Page Capture (Browser PDFs, Slides & Books)"
-            Body = "• Step 1: Open your browser/PDF viewer and zoom out cleanly (Ctrl + -) so a full slide fits.`n• Step 2: Click 'Select Slide / PDF Area' and drag over the page body (skip browser tabs).`n• Step 3: Set 'Pages' or tick 'Auto-detect total pages', choose 'Next-Page Action' (Page Down / Right Arrow / Mouse Wheel Scroll), then click 'Start Auto-Capture + OCR (3s delay)' and switch to your reader window."
+            Body = "• Expand 'Auto-Capture scrolling slides & PDFs (advanced)' inside section 1.`n• Click 'Select Screen Area' (or 'Snap Window') and lock onto the page body.`n• Set Pages, Scroll key, and Wait (ms), then click 'Start Auto-Capture (3s)' and switch to your reader window."
         },
         @{
-            Heading = "2. Manual Queue, Clipboard & Local PDFs"
-            Body = "• '+ Snap Area (3s)': Manually snap scrolled screens one by one.`n• '+ Paste Image' or Ctrl+V: Paste screenshots straight from Windows Snipping Tool (Win+Shift+S).`n• '+ Images...' / '+ PDF File...': Queue up to 50 photos or render local multi-page PDFs offline.`n• 'OCR Queue & Copy' (Ctrl+Enter): Extracts all queued pages in order and copies text automatically."
+            Heading = "2. Unified Drop Zone, Clipboard & Local PDFs"
+            Body = "• Click the large drop box to pick Images or a PDF (up to 50 pages), drag & drop files directly onto it, or press Ctrl+V to paste screenshots.`n• 'Snap Area' captures a screen region in 3 seconds.`n• 'Extract Text' (Ctrl+Enter) runs OCR and auto-copies text to your clipboard."
         },
         @{
             Heading = "3. Table Mode -> Excel / Google Sheets / CSV"
-            Body = "• Select 'Table (Excel/CSV)' in the Output pills (uses AI Vision for clean | Col 1 | Col 2 | Markdown tables).`n• Click 'OCR Queue & Copy' (Ctrl+Enter).`n• Click 'Copy Excel' to paste straight into Excel/Sheets columns, or click 'Save .csv...' for UTF-8 BOM CSV with Hindi/Tamil/currency preserved."
+            Body = "• Select 'Table (CSV)' in Output (uses AI Vision for clean | Col 1 | Col 2 | tables).`n• Click 'Extract Text' (Ctrl+Enter).`n• Click 'Copy Excel' to paste straight into Excel/Sheets columns, or 'Save .csv' for UTF-8 CSV with Hindi/Tamil/currency preserved."
         },
         @{
             Heading = "4. Handwriting, Math Equations & Image Toggles"
@@ -3526,18 +3958,18 @@ function Show-UserGuideDialog {
 }
 
 function Show-WhatsNewDialog {
-    Show-FormattedDialog -Title "What's New in MLPocr v$($script:AppVersion)" -Subtitle "Hardware-First Smart Routing, Multi-Key Failover, Live Streaming & Fluent UI" -Sections @(
+    Show-FormattedDialog -Title "What's New in MLPocr v$($script:AppVersion)" -Subtitle "Fluent Redesign, Unified Drop Zone, Side-by-Side Options & Compare Cache" -Sections @(
         @{
-            Heading = "1. Hardware-First Smart Routing & Multi-Key AI Failover"
-            Body = "Smart Auto executes Windows Hardware OCR first (zero API calls on clean printed pages) and automatically escalates only complex handwriting, math, or translations to AI Vision. Add multiple Gemini API keys (1 per line) so large batches fail over automatically if one key hits its limit."
+            Heading = "1. Cleaner, Result-First Fluent UI + Theme-Adaptive Icon"
+            Body = "Unified click/drag-drop/Ctrl+V upload box, collapsible Auto-Capture, single primary Extract Text CTA, dark/light native dropdowns & scrollbars, always-visible export bar, and the real Fluent Layers icon in the header."
         },
         @{
-            Heading = "2. Live Streaming Output, Direct Text-to-PDF & Images-Only Capture"
-            Body = "Extracted text streams into the editor page-by-page immediately so you never have to wait for a full PDF batch. Edit text right in the box and export straight to A4 PDF via 'Save Text PDF...', or capture cleanly as JPG/PNG without running OCR."
+            Heading = "2. Side-by-Side More Options & In-Memory Compare Cache"
+            Body = "More Options now opens neatly right beside the drop zone with zero vertical jump. Compare Photo keeps up to 40 snapshots paired with their exact OCR output in session memory for crisp 1-click verification."
         },
         @{
-            Heading = "3. Per-Monitor DPI Calibration & Fluent Desktop Design"
-            Body = "Use 'Snap Window Viewport...' to lock onto open browser or PDF reader windows cleanly without clipped edges, with a redesigned Fluent/Apple-inspired uncluttered layout and vector icons."
+            Heading = "3. Better Accuracy & Android v1.10.6 Sync"
+            Body = "Ink-aware overlap detection stops false heading crops on shared-background slides, bullet glitch cleanup, full-width Rich View, top-line AI Vision accuracy, and Android bumped to v1.10.6 to fix the update loop."
         }
     )
 }
@@ -4209,7 +4641,7 @@ function Initialize-SettingsSubPage {
         @{ Id="TogglePill";   Key="Ctrl + Shift + F"; Title="Toggle Floating Capture Pill"; Desc="Always-on-top mini bar for manual repeat area snaps" },
         @{ Id="Snap";         Key="Ctrl + Shift + S"; Title="Snap Screen Area (3s)";      Desc="Capture a single screen shot into queue" },
         @{ Id="Paste";        Key="Ctrl + V";         Title="Paste Clipboard Image";      Desc="Import screenshot(s) from Windows clipboard" },
-        @{ Id="RunOcr";       Key="Ctrl + Enter";     Title="Run OCR Queue & Copy";       Desc="Extract text from queued items & copy" },
+        @{ Id="RunOcr";       Key="Ctrl + Enter";     Title="Extract Text";               Desc="Extract text from queued items & copy" },
         @{ Id="AutoCapture";  Key="Ctrl + Shift + A"; Title="Start Auto-Capture Slides";  Desc="Auto-turn pages & extract multi-page slides" },
         @{ Id="SelectRegion"; Key="Ctrl + Shift + R"; Title="Select Slide / PDF Region";  Desc="Draw custom screen capture rectangle" },
         @{ Id="AddImages";    Key="Ctrl + O";         Title="Add Image Files...";         Desc="Pick PNG, JPG, or WebP files into queue" },
