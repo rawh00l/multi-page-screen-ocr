@@ -504,7 +504,10 @@ if ($guiText -match '(?s)(function Get-FloatingPillXaml \{.*?\r?\n\})') {
     throw "Get-FloatingPillXaml function not found."
 }
 if ($guiText -notmatch 'MinWidth="660"' -or $guiText -notmatch '<WrapPanel x:Name="PanelOutputActions"' -or $guiText -notmatch 'MainWorkspaceScroll' -or $guiText -match 'MaxHeight="395"' -or $guiText -notmatch 'BtnHeaderPill' -or $guiText -notmatch 'PanelAdvOptions" Grid\.Column="1"') {
-    throw "MultiPageOCR.ps1 responsive workspace / Floating Pill header / Options BringIntoView check failed."
+    throw "MultiPageOCR.ps1 responsive workspace / Floating Pill header / Options side-by-side check failed."
+}
+if ($guiText -match '=\s*if\s*\([^\r\n]*\)\s*\{\s*\$script:(LastSnapshots|Queue)') {
+    throw "Regression: expression-assigned if returning List[hashtable] unrolls 1-item lists in PowerShell 5.1!"
 }
 
 # 27. Verify v1.10.4 Multi-Key Failover, Smart Hardware Routing, JPG/PNG Export & Text-to-PDF Writer

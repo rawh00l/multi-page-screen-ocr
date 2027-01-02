@@ -195,7 +195,7 @@
     } else if (isWin && titleEl && subEl && linkEl) {
       titleEl.textContent = "Recommended for your Windows PC — Get MLPocr on Microsoft Store";
       subEl.textContent =
-        "Official Store install (zero SmartScreen warning, automatic updates). Direct v1.10.6 EXE installer & portable ZIP also available below.";
+        "Official Store install (zero SmartScreen warning, automatic updates). Direct v1.10.8 EXE installer & portable ZIP also available below.";
       linkEl.href = "https://apps.microsoft.com/detail/9pppq0kt4zn6";
       linkEl.setAttribute("target", "_blank");
       linkEl.setAttribute("rel", "noopener");

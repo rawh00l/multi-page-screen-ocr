@@ -18,7 +18,7 @@ if (-not $script:OcrEngine) {
     exit 1
 }
 
-$script:AppVersion = "1.10.6"
+$script:AppVersion = "1.10.8"
 $script:Queue = New-Object System.Collections.Generic.List[hashtable]
 $script:LastSnapshots = New-Object System.Collections.Generic.List[hashtable]
 $script:CompareIdx = 0
@@ -30,7 +30,7 @@ $script:TargetWindowTitle = ""
 $script:PendingUpdateRelease = $null
 $script:StagedUpdate = $null
 $script:UpdateDownloadInProgress = $false
-$script:UpdateStatusText = "Up to date (v1.10.6)"
+$script:UpdateStatusText = "Up to date (v1.10.8)"
 $script:TrayIcon = $null
 $script:FloatingPillWindow = $null
 $script:FloatingPillControls = @{}
@@ -291,7 +291,7 @@ function Select-ScreenRegion {
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="MLPocr — Multi-Page &amp; Handwriting OCR"
         Width="1080" Height="760" MinWidth="660" MinHeight="480"
-        WindowStartupLocation="CenterScreen"
+        WindowStartupLocation="CenterScreen" WindowStyle="None"
         Background="{DynamicResource AppBg}" Foreground="{DynamicResource TextPrimary}"
         FontFamily="Segoe UI Variable, Segoe UI" UseLayoutRounding="True">
   <Window.Resources>
@@ -311,6 +311,47 @@ function Select-ScreenRegion {
     <SolidColorBrush x:Key="HoverBg" Color="#EDF2F7"/>
     <SolidColorBrush x:Key="ScrollThumbBg" Color="#B6C2D2"/>
 
+    <Style x:Key="WinCapBtn" TargetType="Button">
+      <Setter Property="Width" Value="42"/>
+      <Setter Property="Height" Value="36"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FontFamily" Value="Segoe UI"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="wcb" Background="{TemplateBinding Background}" CornerRadius="6" Margin="1,2">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="wcb" Property="Background" Value="{DynamicResource HoverBg}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="WinCloseBtn" TargetType="Button" BasedOn="{StaticResource WinCapBtn}">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="wcb" Background="{TemplateBinding Background}" CornerRadius="6" Margin="1,2">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="wcb" Property="Background" Value="#E81123"/>
+                <Setter Property="Foreground" Value="#FFFFFF"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="CardStyle" TargetType="Border">
       <Setter Property="Background" Value="{DynamicResource CardBg}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushCol}"/>
@@ -569,6 +610,7 @@ function Select-ScreenRegion {
     </Style>
   </Window.Resources>
 
+  <Border x:Name="RootChromeBorder" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" Background="{DynamicResource AppBg}">
   <Grid>
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
@@ -577,46 +619,61 @@ function Select-ScreenRegion {
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
 
-    <!-- Header Bar (Clean Fluent / Apple Desktop Toolbar) -->
-    <Border Grid.Row="0" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="0,0,0,1" Padding="20,12">
-      <Grid>
+    <!-- Option B: Seamless Unified Frameless Titlebar (44px, whisper-soft fading hairline bottom) -->
+    <StackPanel x:Name="UnifiedHeaderBar" Grid.Row="0" Background="Transparent">
+      <Grid Height="44" Margin="14,0,6,0">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*"/>
           <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <Image x:Name="ImgHeaderBrand" Width="36" Height="36" Margin="0,0,12,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
-          <StackPanel VerticalAlignment="Center">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <TextBlock Text="MLPocr" Foreground="{DynamicResource TextPrimary}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
-              <Border Background="{DynamicResource BadgeBg}" CornerRadius="6" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="v1.10.6" Foreground="{DynamicResource BadgeFg}" FontSize="11.5" FontWeight="SemiBold"/>
-              </Border>
-            </StackPanel>
-            <TextBlock Text="Offline OCR, PDF &amp; Handwriting Studio" Foreground="{DynamicResource TextMuted}" FontSize="11.5" Margin="0,1,0,0"/>
-          </StackPanel>
+        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+          <Image x:Name="ImgHeaderBrand" Width="22" Height="22" Margin="0,0,9,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <TextBlock Text="MLPocr" Foreground="{DynamicResource TextPrimary}" FontSize="14.5" FontWeight="Bold" VerticalAlignment="Center"/>
+          <Ellipse Width="6" Height="6" Fill="#10B981" Margin="10,1,6,0" VerticalAlignment="Center"/>
+          <TextBlock Text="Offline OCR Studio" Foreground="{DynamicResource TextMuted}" FontSize="12" VerticalAlignment="Center"/>
         </StackPanel>
-        <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
-          <Button x:Name="BtnHeaderUpdate" Content="Checking..." Style="{StaticResource BtnBase}" Visibility="Collapsed" Margin="0,2,8,2"/>
-          <Button x:Name="BtnHeaderPill" Style="{StaticResource BtnBase}" Padding="13,6" FontSize="12.5" Margin="0,2,8,2" ToolTip="Float an always-on-top mini capture pill over any app (Global Hotkey: Ctrl+Shift+F)">
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="BtnHeaderUpdate" Content="Checking..." Style="{StaticResource BtnBase}" Visibility="Collapsed" Padding="10,4" FontSize="11.5" Margin="0,0,6,0" WindowChrome.IsHitTestVisibleInChrome="True"/>
+          <Button x:Name="BtnHeaderPill" Style="{StaticResource BtnBase}" Padding="11,4" FontSize="12" Margin="0,0,6,0" WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Float an always-on-top mini capture pill over any app (Ctrl+Shift+F)">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <Path Data="M2,4 A2,2 0 0,1 4,2 L12,2 A2,2 0 0,1 14,4 L14,10 A2,2 0 0,1 12,12 L4,12 A2,2 0 0,1 2,10 Z M5,6 L11,6 M8,4 L8,8"
-                    Stroke="{DynamicResource TextPrimary}" StrokeThickness="1.4" Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    Stroke="{DynamicResource TextPrimary}" StrokeThickness="1.35" Width="12" Height="12" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center"/>
               <TextBlock x:Name="TxtHeaderPillLabel" Text="Float Pill" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
-          <Button x:Name="BtnWhatsNew" Content="Release Notes" Style="{StaticResource BtnBase}" Padding="13,6" FontSize="12.5" Margin="0,2,8,2"/>
-          <Button x:Name="BtnSettings" Style="{StaticResource BtnBase}" Padding="13,6" FontSize="12.5" Margin="0,2,0,2" ToolTip="Open Settings (Ctrl+,)">
+          <Button x:Name="BtnWhatsNew" Content="Release Notes" Visibility="Collapsed" Style="{StaticResource BtnBase}"/>
+          <Button x:Name="BtnSettings" Style="{StaticResource BtnBase}" Padding="11,4" FontSize="12" Margin="0,0,8,0" WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Settings &amp; Release Notes (Ctrl+,)">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <Path Data="M8,5.2 A2.8,2.8 0 1,1 7.99,5.2 Z M8,1 L8,2.8 M8,13.2 L8,15 M1,8 L2.8,8 M13.2,8 L15,8 M3,3 L4.3,4.3 M11.7,11.7 L13,13 M13,3 L11.7,4.3 M4.3,11.7 L3,13"
-                    Stroke="{DynamicResource TextPrimary}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                    Width="14" Height="14" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    Stroke="{DynamicResource TextPrimary}" StrokeThickness="1.35" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                    Width="13" Height="13" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center"/>
               <TextBlock Text="Settings" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
-        </WrapPanel>
+          <Border Width="1" Height="18" Background="{DynamicResource BorderBrushCol}" Opacity="0.65" Margin="0,0,4,0" VerticalAlignment="Center"/>
+          <Button x:Name="BtnWinMin" Style="{StaticResource WinCapBtn}" WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Minimize">
+            <Path Data="M0,0 L10,0" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+          </Button>
+          <Button x:Name="BtnWinMax" Style="{StaticResource WinCapBtn}" WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Maximize / Restore">
+            <Path x:Name="PathWinMaxIcon" Data="M0.5,0.5 L9.5,0.5 L9.5,9.5 L0.5,9.5 Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+          </Button>
+          <Button x:Name="BtnWinClose" Style="{StaticResource WinCloseBtn}" WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Close">
+            <Path Data="M0,0 L9.5,9.5 M9.5,0 L0,9.5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.25" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+          </Button>
+        </StackPanel>
       </Grid>
-    </Border>
+      <!-- Whisper-soft fading hairline instead of harsh flat border -->
+      <Rectangle Height="1" Margin="20,0">
+        <Rectangle.Fill>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#0094A3B8" Offset="0.0"/>
+            <GradientStop Color="#3A94A3B8" Offset="0.18"/>
+            <GradientStop Color="#3A94A3B8" Offset="0.82"/>
+            <GradientStop Color="#0094A3B8" Offset="1.0"/>
+          </LinearGradientBrush>
+        </Rectangle.Fill>
+      </Rectangle>
+    </StackPanel>
 
     <!-- New Update Notification Banner -->
     <Border x:Name="PanelUpdateBanner" Grid.Row="1" Visibility="Collapsed" Background="{DynamicResource BadgeBg}" BorderBrush="#0067C0" BorderThickness="0,0,0,1" Padding="20,8">
@@ -661,7 +718,6 @@ function Select-ScreenRegion {
           </Button>
           <Button x:Name="BtnFloatingPill" Content="Float Pill" Visibility="Collapsed" Style="{StaticResource BtnBase}" Margin="0"/>
 
-          <Button x:Name="BtnRunQueue" Content="Extract Text" Style="{StaticResource BtnPrimary}" Padding="18,7" Margin="0,3,6,3" IsEnabled="False" ToolTipService.ShowOnDisabled="True" ToolTip="Add an image, PDF, or screenshot first (Ctrl+Enter)"/>
           <Button x:Name="BtnSaveImagesNow" Content="Save Images" Style="{StaticResource BtnBase}" Margin="0,3,6,3" ToolTip="Save all queued captures directly as JPG or PNG without running OCR"/>
           <Button x:Name="BtnClearQueue" Content="Clear" Style="{StaticResource BtnBase}" Margin="0,3,0,3" ToolTip="Clear queued pages"/>
         </WrapPanel>
@@ -720,23 +776,33 @@ function Select-ScreenRegion {
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
-          <Border x:Name="PanelQueuePreview" Grid.Column="0" Height="148" AllowDrop="True" Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1.5" CornerRadius="12" Padding="12,9" ToolTip="Click to browse images or PDF, drag &amp; drop files, or press Ctrl+V to paste">
+          <Border x:Name="PanelQueuePreview" Grid.Column="0" Height="148" AllowDrop="True" Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1.5" CornerRadius="12" Padding="14,9" ToolTip="Click to browse images or PDF, drag &amp; drop files, or press Ctrl+V to paste">
             <Grid>
-              <StackPanel x:Name="PanelQueueEmpty" VerticalAlignment="Center" HorizontalAlignment="Center" Cursor="Hand" Background="Transparent">
-                <Path Data="M12,3 L12,13 M8,7 L12,3 L16,7 M4,14 L4,18 C4,19.1 4.9,20 6,20 L18,20 C19.1,20 20,19.1 20,18 L20,14"
-                      Stroke="{DynamicResource TextHeading}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                      Width="26" Height="26" Stretch="Uniform" HorizontalAlignment="Center" Margin="0,0,0,6"/>
-                <TextBlock Text="Click to choose Images / PDF, drag &amp; drop, or press Ctrl+V" Foreground="{DynamicResource TextPrimary}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                <TextBlock Text="Supports PNG, JPG, WebP, BMP, TIFF &amp; PDF (up to 50 pages)" Foreground="{DynamicResource TextMuted}" FontSize="11.5" HorizontalAlignment="Center" Margin="0,3,0,0"/>
-              </StackPanel>
-              <StackPanel x:Name="PanelQueueItems" Visibility="Collapsed">
-                <DockPanel Margin="0,0,0,6">
-                  <TextBlock DockPanel.Dock="Right" Text="+ Drop / Click to add more" Foreground="{DynamicResource TextHeading}" FontSize="11.5" FontWeight="SemiBold" Cursor="Hand" x:Name="LblAddMoreLink" VerticalAlignment="Center"/>
-                  <TextBlock x:Name="LblSelectedBanner" Text="Selected 0 item(s)" Foreground="#10B981" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                </DockPanel>
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                  <StackPanel x:Name="PnlThumbnails" Orientation="Horizontal"/>
-                </ScrollViewer>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <Grid Grid.Column="0" Margin="0,0,12,0">
+                <StackPanel x:Name="PanelQueueEmpty" VerticalAlignment="Center" HorizontalAlignment="Center" Cursor="Hand" Background="Transparent">
+                  <Path Data="M12,3 L12,13 M8,7 L12,3 L16,7 M4,14 L4,18 C4,19.1 4.9,20 6,20 L18,20 C19.1,20 20,19.1 20,18 L20,14"
+                        Stroke="{DynamicResource TextHeading}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                        Width="26" Height="26" Stretch="Uniform" HorizontalAlignment="Center" Margin="0,0,0,6"/>
+                  <TextBlock Text="Click or drop Images / PDF  •  Paste (Ctrl+V)" Foreground="{DynamicResource TextPrimary}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+                  <TextBlock Text="PNG, JPG, WebP, BMP, TIFF &amp; PDF (up to 50 pages)" Foreground="{DynamicResource TextMuted}" FontSize="11.5" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                </StackPanel>
+                <StackPanel x:Name="PanelQueueItems" Visibility="Collapsed">
+                  <DockPanel Margin="0,0,0,6">
+                    <TextBlock DockPanel.Dock="Right" Text="+ Add more" Foreground="{DynamicResource TextHeading}" FontSize="11.5" FontWeight="SemiBold" Cursor="Hand" x:Name="LblAddMoreLink" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    <TextBlock x:Name="LblSelectedBanner" Text="Selected 0 item(s)" Foreground="#10B981" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                  <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="PnlThumbnails" Orientation="Horizontal"/>
+                  </ScrollViewer>
+                </StackPanel>
+              </Grid>
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                <Button x:Name="BtnRunQueue" Content="Extract Text →" Style="{StaticResource BtnPrimary}" Padding="20,11" FontSize="13.5" MinWidth="156" IsEnabled="False" ToolTipService.ShowOnDisabled="True" ToolTip="Add an image, PDF, or screenshot first (Ctrl+Enter)"/>
+                <TextBlock Text="Ctrl + Enter" Foreground="{DynamicResource TextMuted}" FontSize="11" HorizontalAlignment="Center" Margin="0,6,0,0" Opacity="0.82"/>
               </StackPanel>
             </Grid>
           </Border>
@@ -868,7 +934,7 @@ function Select-ScreenRegion {
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
           </Grid.ColumnDefinitions>
-          <Border x:Name="PanelComparePhoto" Grid.Column="0" Width="340" MaxWidth="420" MaxHeight="380" Visibility="Collapsed" Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,12,0">
+          <Border x:Name="PanelComparePhoto" Grid.Column="0" Width="320" MaxWidth="400" MaxHeight="315" Visibility="Collapsed" Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,12,0">
             <Grid>
               <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -1073,7 +1139,7 @@ function Select-ScreenRegion {
                   <Border Background="{DynamicResource SubBg}" BorderBrush="{DynamicResource BorderBrushCol}" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
                     <StackPanel>
                       <TextBlock Text="About MLPocr Desktop" FontWeight="Bold" FontSize="13" Margin="0,0,0,6"/>
-                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.10.6 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
+                      <TextBlock x:Name="LblSetAppVersion" Text="MLPocr Desktop v1.10.8 • MIT Open Source • rahool.me" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,0,0,8"/>
                       <WrapPanel>
                         <Button x:Name="BtnSetAbout" Content="About &amp; Feature Summary" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,4"/>
                         <Button x:Name="BtnSetReleases" Content="Download &amp; Release History (GitHub)" Style="{StaticResource BtnBase}" Padding="11,5" Margin="0,0,8,4"/>
@@ -1199,10 +1265,40 @@ function Select-ScreenRegion {
       </Border>
     </Grid>
   </Grid>
+  </Border>
 </Window>
 '@
 
 $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
+try {
+    # Unified frameless Windows 11 WindowChrome (single 44px seamless bar — no stacked solid Win32 titlebar)
+    $chrome = New-Object System.Windows.Shell.WindowChrome
+    $chrome.CaptionHeight = 44
+    $chrome.CornerRadius = New-Object System.Windows.CornerRadius(10)
+    $chrome.GlassFrameThickness = New-Object System.Windows.Thickness(0)
+    $chrome.ResizeBorderThickness = New-Object System.Windows.Thickness(6)
+    $chrome.UseAeroCaptionButtons = $false
+    [System.Windows.Shell.WindowChrome]::SetWindowChrome($window, $chrome)
+} catch {}
+$BtnWinMin = $window.FindName("BtnWinMin")
+$BtnWinMax = $window.FindName("BtnWinMax")
+$BtnWinClose = $window.FindName("BtnWinClose")
+$PathWinMaxIcon = $window.FindName("PathWinMaxIcon")
+$RootChromeBorder = $window.FindName("RootChromeBorder")
+if ($BtnWinMin)   { $BtnWinMin.Add_Click({ $window.WindowState = [System.Windows.WindowState]::Minimized }) }
+if ($BtnWinMax)   { $BtnWinMax.Add_Click({ $window.WindowState = if ($window.WindowState -eq [System.Windows.WindowState]::Maximized) { [System.Windows.WindowState]::Normal } else { [System.Windows.WindowState]::Maximized } }) }
+if ($BtnWinClose) { $BtnWinClose.Add_Click({ $window.Close() }) }
+$window.Add_StateChanged({
+    $isMax = ($window.WindowState -eq [System.Windows.WindowState]::Maximized)
+    if ($RootChromeBorder) {
+        $RootChromeBorder.BorderThickness = if ($isMax) { New-Object System.Windows.Thickness(0) } else { New-Object System.Windows.Thickness(1) }
+        $RootChromeBorder.Padding = if ($isMax) { New-Object System.Windows.Thickness(6) } else { New-Object System.Windows.Thickness(0) }
+    }
+    if ($PathWinMaxIcon) {
+        $geom = if ($isMax) { "M2,0.5 L9.5,0.5 L9.5,8 M0.5,2.5 L8,2.5 L8,9.5 L0.5,9.5 Z" } else { "M0.5,0.5 L9.5,0.5 L9.5,9.5 L0.5,9.5 Z" }
+        $PathWinMaxIcon.Data = [System.Windows.Media.Geometry]::Parse($geom)
+    }
+})
 try {
     $waInit = [System.Windows.SystemParameters]::WorkArea
     if ($waInit.Width -gt 400 -and $waInit.Height -gt 400) {
@@ -1689,23 +1785,31 @@ function Clear-LastSnapshots {
 
 function Update-ComparePhotoUI {
     # Prefer in-memory OCR Compare Cache when cached results exist (even across queue resets), else queued items
-    $src = if ($script:LastSnapshots.Count -gt 0 -and ($script:Queue.Count -eq 0 -or $script:PreferCompareCache)) { $script:LastSnapshots } elseif ($script:Queue.Count -gt 0) { $script:Queue } else { $script:LastSnapshots }
-    if ($BtnToggleCompare) {
-        $BtnToggleCompare.Visibility = if ($src.Count -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    # Use statement if/else (never expression `$src = if(...)`) so PowerShell 5.1 does not unroll a 1-item List[hashtable] into a bare Hashtable!
+    if ($script:LastSnapshots.Count -gt 0 -and ($script:Queue.Count -eq 0 -or $script:PreferCompareCache)) {
+        $src = $script:LastSnapshots
+    } elseif ($script:Queue.Count -gt 0) {
+        $src = $script:Queue
+    } else {
+        $src = $script:LastSnapshots
     }
-    if ($src.Count -eq 0) {
+    if ($BtnToggleCompare) {
+        $BtnToggleCompare.Visibility = if ($src -and $src.Count -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+    if (-not $src -or $src.Count -eq 0) {
         if ($PanelComparePhoto) { $PanelComparePhoto.Visibility = [System.Windows.Visibility]::Collapsed }
         return
     }
     $script:CompareIdx = [Math]::Max(0, [Math]::Min($script:CompareIdx, $src.Count - 1))
     $cur = $src[$script:CompareIdx]
+    if (-not $cur) { return }
     if ($LblComparePhoto) { $LblComparePhoto.Text = "Photo ($($script:CompareIdx + 1)/$($src.Count)): $($cur.Label)" }
     if ($ImgComparePreview -and $cur.Bitmap) {
         try { $ImgComparePreview.Source = ConvertTo-WpfPreview -Bitmap $cur.Bitmap -MaxSide 1000 } catch {}
     }
-    $hasCachedText = ($cur.ContainsKey("OutputText") -and -not [string]::IsNullOrWhiteSpace([string]$cur.OutputText))
+    $hasCachedText = ($cur -is [System.Collections.IDictionary] -and $cur.ContainsKey("OutputText") -and -not [string]::IsNullOrWhiteSpace([string]$cur.OutputText))
     if ($LblCompareMeta) {
-        $LblCompareMeta.Text = if ($hasCachedText) { "Synced OCR: $([string]$cur.OutputText.Length) chars" } else { "Preview only (run Extract Text)" }
+        $LblCompareMeta.Text = if ($hasCachedText) { "Synced OCR: $(([string]$cur.OutputText).Length) chars" } else { "Preview only (run Extract Text)" }
     }
     if ($BtnCompareLoadText) {
         $BtnCompareLoadText.Visibility = if ($hasCachedText) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
@@ -2204,7 +2308,7 @@ function Set-ExtractingProgressState {
     $BtnRunQueue.IsEnabled = (-not $Active -and $script:Queue.Count -gt 0)
     $BtnAutoCapture.IsEnabled = (-not $Active)
     $BtnClearQueue.IsEnabled = (-not $Active)
-    $BtnRunQueue.Content = if ($Active) { "Extracting..." } else { "Extract Text" }
+    $BtnRunQueue.Content = if ($Active) { "Extracting..." } else { "Extract Text →" }
     if (-not [string]::IsNullOrEmpty($Status)) { $LblStatus.Text = $Status }
     Pump-UI
 }
@@ -3216,6 +3320,7 @@ function Run-OcrOnQueue {
                 $autoCopyTip = " • Tip: text auto-copies to Clipboard after OCR."
             }
             $LblStatus.Text = "Done! $total page(s) streamed & $clipNote$routeSummary$figNote$extra$autoCopyTip"
+            Update-ComparePhotoUI
             if ($croppedFigCount -gt 0) { Set-OutputEditorView -View "Rich" } elseif ($RtbRichOut -and $RtbRichOut.Visibility -eq [System.Windows.Visibility]::Visible) { Render-RichOutputFromTxtOut }
             if ($engIdx -eq 1 -and (Test-LikelyMathOrMatrixContent -Text $TxtOut.Text)) {
                 Set-ExtractingProgressState -Active:$false
@@ -3363,10 +3468,14 @@ if ($PanelQueuePreview) {
 }
 if ($BtnCompareLoadText) {
     $BtnCompareLoadText.Add_Click({
-        $src = if ($script:LastSnapshots.Count -gt 0 -and ($script:Queue.Count -eq 0 -or $script:PreferCompareCache)) { $script:LastSnapshots } else { $script:Queue }
-        if ($src.Count -gt 0 -and $script:CompareIdx -ge 0 -and $script:CompareIdx -lt $src.Count) {
+        if ($script:LastSnapshots.Count -gt 0 -and ($script:Queue.Count -eq 0 -or $script:PreferCompareCache)) {
+            $src = $script:LastSnapshots
+        } else {
+            $src = $script:Queue
+        }
+        if ($src -and $src.Count -gt 0 -and $script:CompareIdx -ge 0 -and $script:CompareIdx -lt $src.Count) {
             $cur = $src[$script:CompareIdx]
-            if ($cur.ContainsKey("OutputText") -and -not [string]::IsNullOrWhiteSpace([string]$cur.OutputText)) {
+            if ($cur -is [System.Collections.IDictionary] -and $cur.ContainsKey("OutputText") -and -not [string]::IsNullOrWhiteSpace([string]$cur.OutputText)) {
                 $TxtOut.Text = [string]$cur.OutputText
                 Update-OutputStats
                 $LblStatus.Text = "Loaded cached OCR output for '$($cur.Label)' (Snapshot $($script:CompareIdx + 1)/$($src.Count))."
@@ -3958,18 +4067,18 @@ function Show-UserGuideDialog {
 }
 
 function Show-WhatsNewDialog {
-    Show-FormattedDialog -Title "What's New in MLPocr v$($script:AppVersion)" -Subtitle "Fluent Redesign, Unified Drop Zone, Side-by-Side Options & Compare Cache" -Sections @(
+    Show-FormattedDialog -Title "What's New in MLPocr v$($script:AppVersion)" -Subtitle "Unified Frameless Header, Drop-Zone Extract Button, Crash Fix & Compare Cache" -Sections @(
         @{
-            Heading = "1. Cleaner, Result-First Fluent UI + Theme-Adaptive Icon"
-            Body = "Unified click/drag-drop/Ctrl+V upload box, collapsible Auto-Capture, single primary Extract Text CTA, dark/light native dropdowns & scrollbars, always-visible export bar, and the real Fluent Layers icon in the header."
+            Heading = "1. Seamless 44px Frameless Header (Option B)"
+            Body = "Merged the old solid Windows titlebar and app toolbar into ONE sleek frameless bar with a soft fading bottom hairline, Float Pill, Settings, and custom Min/Max/Close buttons — giving you 56px more workspace."
         },
         @{
-            Heading = "2. Side-by-Side More Options & In-Memory Compare Cache"
-            Body = "More Options now opens neatly right beside the drop zone with zero vertical jump. Compare Photo keeps up to 40 snapshots paired with their exact OCR output in session memory for crisp 1-click verification."
+            Heading = "2. Natural Drop-Zone Flow & Side-by-Side More Options"
+            Body = "Click, drag-and-drop, or paste (Ctrl+V) images/PDFs in one unified zone with 'Extract Text ->' right beside your queue. More Options expands horizontally beside the drop zone with zero vertical jump."
         },
         @{
-            Heading = "3. Better Accuracy & Android v1.10.6 Sync"
-            Body = "Ink-aware overlap detection stops false heading crops on shared-background slides, bullet glitch cleanup, full-width Rich View, top-line AI Vision accuracy, and Android bumped to v1.10.6 to fix the update loop."
+            Heading = "3. 1-Item Import/OCR Crash Fix & In-Memory Compare Cache"
+            Body = "Fixed the PowerShell 5.1 single-item list unrolling bug causing null-valued expression errors on import/OCR. Compare Photo caches up to 40 snaps paired with their exact OCR output, and multi-page slides keep every heading intact."
         }
     )
 }
